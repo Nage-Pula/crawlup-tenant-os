@@ -1,0 +1,12 @@
+# OPTIONAL. mysqldump of the managed database: daily 02:00 IST = 20:30 UTC. Needs mysql-client on the instance and BACKUP_DIR in backend/.env. Install it only if you want it (docs/DEPLOY_AWS.md, step K). Lightsail also takes its own automatic snapshots of the managed database.
+[Unit]
+Description=CrawlUP db_backup, daily 02:00 IST (20:30 UTC), optional
+
+[Timer]
+OnCalendar=*-*-* 20:30:00 UTC
+Persistent=true
+AccuracySec=1min
+Unit=crawlup-job@db_backup.service
+
+[Install]
+WantedBy=timers.target

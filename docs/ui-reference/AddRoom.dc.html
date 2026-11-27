@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Add room</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Space+Grotesk:wght@500;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:inherit;text-decoration:none}
+input::placeholder{color:#6B7A94}
+input:focus,select:focus{border-color:#F37021 !important;outline:none}
+</style>
+</helmet>
+<div style="width: 320px; height: 1180px; box-sizing: border-box; position: relative; overflow: hidden; background: linear-gradient(180deg, #E4EEFF 0%, #F5F8FE 36%, #FFF0E3 100%); font-family: 'Inter', system-ui, sans-serif; color: #0F2547; padding: 20px 16px 24px; display: flex; flex-direction: column; gap: 16px">
+
+  <div style="display: flex; align-items: center; gap: 12px">
+    <a href="Rooms.dc.html" aria-label="Back to rooms" style="width: 44px; height: 44px; border-radius: 22px; border: 1px solid #D3DBEA; background: #FFFFFF; display: flex; align-items: center; justify-content: center; flex-shrink: 0">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#0F2547" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"></path></svg>
+    </a>
+    <div style="display: flex; flex-direction: column; gap: 2px">
+      <span style="font-size: 12px; color: #4A5A73">Demo Residency, Main Building</span>
+      <h1 style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 26px">Add room</h1>
+    </div>
+  </div>
+
+  <div style="background: linear-gradient(180deg, #FFFFFF 0%, #EEF4FF 100%); border: 1px solid #E1E7F2; border-radius: 24px; padding: 18px 14px; display: flex; flex-direction: column; gap: 16px">
+
+    <div style="display: flex; flex-direction: column; gap: 6px">
+      <label for="rname" style="font-size: 13px; font-weight: 600; color: #34456B">Room name</label>
+      <input id="rname" placeholder="101" style="min-height: 48px; box-sizing: border-box; padding: 0 14px; border-radius: 14px; border: 1.5px solid #CBD6EC; background: #FFFFFF; font: 500 15px 'Inter', sans-serif; color: #0F2547">
+    </div>
+
+    <div style="display: flex; flex-direction: column; gap: 6px">
+      <label for="rfloor" style="font-size: 13px; font-weight: 600; color: #34456B">Floor</label>
+      <select id="rfloor" style="min-height: 48px; box-sizing: border-box; padding: 0 12px; border-radius: 14px; border: 1.5px solid #CBD6EC; background: #FFFFFF; font: 500 15px 'Inter', sans-serif; color: #0F2547">
+        <option>Floor 1</option><option>Floor 2</option><option>Floor 3</option>
+      </select>
+    </div>
+
+    <div style="display: flex; flex-direction: column; gap: 8px">
+      <span style="font-size: 13px; font-weight: 600; color: #34456B">Sharing type</span>
+      <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px">
+        <sc-for list="{{sharing}}" as="s" hint-placeholder-count="4">
+          <button onClick="{{ s.pick }}" style="{{ s.style }}">{{ s.label }}</button>
+        </sc-for>
+      </div>
+      <span style="font-size: 12px; color: #4A5A73">Capacity: {{ capacity }} {{ bedWord }}</span>
+    </div>
+
+    <div style="display: flex; flex-direction: column; gap: 6px">
+      <label for="rrent" style="font-size: 13px; font-weight: 600; color: #34456B">Rent per bed, per month</label>
+      <div style="display: flex; align-items: center; min-height: 48px; box-sizing: border-box; border-radius: 14px; border: 1.5px solid #CBD6EC; background: #FFFFFF; overflow: hidden">
+        <span style="padding: 0 12px; font-weight: 600; color: #4A5A73; background: #EEF4FF; align-self: stretch; display: flex; align-items: center">₹</span>
+        <input id="rrent" inputmode="numeric" placeholder="9,000" style="flex: 1; min-width: 0; border: none; padding: 0 14px; height: 44px; font: 500 15px 'Inter', sans-serif; color: #0F2547; background: transparent; outline: none">
+      </div>
+    </div>
+
+    <div style="display: flex; flex-direction: column; gap: 6px">
+      <label for="rmeter" style="font-size: 13px; font-weight: 600; color: #34456B">Meter group (optional)</label>
+      <select id="rmeter" style="min-height: 48px; box-sizing: border-box; padding: 0 12px; border-radius: 14px; border: 1.5px solid #CBD6EC; background: #FFFFFF; font: 500 15px 'Inter', sans-serif; color: #0F2547">
+        <option>None</option><option>Meter group A</option><option>Meter group B</option>
+      </select>
+    </div>
+  </div>
+
+  <div style="background: linear-gradient(180deg, #FFFFFF 0%, #EEF4FF 100%); border: 1px solid #E1E7F2; border-radius: 24px; padding: 18px 14px; display: flex; flex-direction: column; gap: 12px">
+    <div style="display: flex; justify-content: space-between; align-items: center">
+      <span style="font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 16px">Beds created automatically</span>
+    </div>
+    <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px">
+      <sc-for list="{{styles}}" as="t" hint-placeholder-count="2">
+        <button onClick="{{ t.pick }}" style="{{ t.style }}">{{ t.label }}</button>
+      </sc-for>
+    </div>
+    <div style="display: flex; gap: 8px; flex-wrap: wrap">
+      <sc-for list="{{beds}}" as="b" hint-placeholder-count="2">
+        <div style="width: 48px; height: 48px; border-radius: 14px; border: 1.5px dashed #6B7FA3; background: #FFFFFF; display: flex; align-items: center; justify-content: center; font-weight: 600; font-size: 14px; color: #2B3F66">{{ b.label }}</div>
+      </sc-for>
+    </div>
+    <span style="font-size: 12px; color: #4A5A73">New beds start as vacant. You can rename or add beds later.</span>
+  </div>
+
+  <a href="Rooms.dc.html" style="min-height: 54px; border-radius: 27px; background: linear-gradient(135deg, #1B4FC0 0%, #3A7BE6 100%); color: #FFFFFF; font-weight: 600; font-size: 16px; display: flex; align-items: center; justify-content: center; gap: 8px; box-shadow: 0 12px 24px rgba(31,79,191,0.35)">
+    Save room
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7"></path></svg>
+  </a>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":320,"height":1180}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { type: 'double', style: 'alpha' };
+  }
+  renderVals() {
+    const caps = { single: 1, double: 2, triple: 3, four: 4 };
+    const cap = caps[this.state.type];
+    const sel = 'background: linear-gradient(135deg, #1B4FC0 0%, #3A7BE6 100%); color: #FFFFFF; border: 1px solid #1B4FC0;';
+    const off = 'background: #FFFFFF; color: #0F2547; border: 1px solid #CBD6EC;';
+    const base = 'min-height: 44px; border-radius: 14px; font: 600 12px Inter, sans-serif; cursor: pointer; ';
+    const sharing = ['single', 'double', 'triple', 'four'].map((k) => ({
+      label: k.charAt(0).toUpperCase() + k.slice(1),
+      pick: () => this.setState({ type: k }),
+      style: base + (this.state.type === k ? sel : off)
+    }));
+    const styles = [['alpha', 'A, B, C'], ['numeric', '1, 2, 3']].map((x) => ({
+      label: x[1],
+      pick: () => this.setState({ style: x[0] }),
+      style: base + (this.state.style === x[0] ? sel : off)
+    }));
+    const beds = [];
+    for (let i = 0; i < cap; i += 1) {
+      beds.push({ label: this.state.style === 'alpha' ? String.fromCharCode(65 + i) : String(i + 1) });
+    }
+    return { sharing, styles, beds, capacity: cap, bedWord: cap === 1 ? 'bed' : 'beds' };
+  }
+}
+</script>
+</body>
+</html>

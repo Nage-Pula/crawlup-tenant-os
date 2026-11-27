@@ -1,0 +1,22 @@
+{
+  "cleanUrls": true,
+  "trailingSlash": false,
+  "redirects": [
+    { "source": "/:path*", "has": [{ "type": "host", "value": "www.crawlup.in" }], "destination": "https://crawlup.in/:path*", "permanent": true },
+    { "source": "/privacy", "destination": "/privacy-policy", "permanent": true },
+    { "source": "/terms-of-service", "destination": "/terms", "permanent": true },
+    { "source": "/terms-and-conditions", "destination": "/terms", "permanent": true },
+    { "source": "/refund", "destination": "/refund-policy", "permanent": true },
+    { "source": "/refunds", "destination": "/refund-policy", "permanent": true },
+    { "source": "/security-policy", "destination": "/security", "permanent": true },
+    { "source": "/grievance-officer", "destination": "/grievance", "permanent": true },
+    { "source": "/school", "destination": "/school-os", "permanent": true },
+    { "source": "/products", "destination": "https://tenant.crawlup.in/", "permanent": true },
+    { "source": "/pricing", "destination": "https://tenant.crawlup.in/#pricing", "permanent": true },
+    { "source": "/about", "destination": "/#company", "permanent": true },
+    { "source": "/index.html", "destination": "/", "permanent": true }
+  ],
+  "headers": [
+    { "source": "/assets/(.*)", "headers": [{ "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }] }
+  ]
+}

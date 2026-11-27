@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Dashboard</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Space+Grotesk:wght@500;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:inherit;text-decoration:none}
+</style>
+</helmet>
+<div style="width: 320px; height: 1480px; box-sizing: border-box; position: relative; background: linear-gradient(180deg, #E4EEFF 0%, #F5F8FE 36%, #FFF0E3 100%); font-family: 'Inter', system-ui, sans-serif; color: #0F2547; padding: 20px 16px 104px; display: flex; flex-direction: column; gap: 16px; overflow: hidden">
+
+  <div style="display: flex; align-items: center; justify-content: space-between">
+    <div style="display: flex; flex-direction: column; gap: 4px">
+      <div style="display: flex; align-items: center; gap: 8px"><img src="../crawlup-logo.png" alt="CrawlUP logo" style="width: 40px; height: 38px; object-fit: contain"><span style="font-size: 13px; color: #4A5A73">Good evening, Nage</span></div>
+      <button style="display: flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 12px; border: 1px solid #D3DBEA; background: #FFFFFF; border-radius: 22px; font: 600 12px 'Inter', sans-serif; color: #0F2547; cursor: pointer">
+        Demo Residency, Kukatpally
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#0F2547" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg>
+      </button>
+    </div>
+    <button aria-label="Notifications, 3 new" style="position: relative; width: 44px; height: 44px; border-radius: 22px; border: 1px solid #D3DBEA; background: #FFFFFF; display: flex; align-items: center; justify-content: center; cursor: pointer">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#0F2547" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 10-12 0c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.7 21a2 2 0 01-3.4 0"></path></svg>
+      <span style="position: absolute; top: 8px; right: 9px; width: 9px; height: 9px; border-radius: 5px; background: #F59E0B; border: 2px solid #FFFFFF"></span>
+    </button>
+  </div>
+
+  <div style="background: linear-gradient(135deg, #14327F 0%, #2A66D9 58%, #F37021 135%); border-radius: 24px; padding: 20px; color: #FFFFFF; box-shadow: 0 12px 28px rgba(31,79,191,0.28); display: flex; flex-direction: column; gap: 14px">
+    <div style="display: flex; justify-content: space-between; align-items: center">
+      <span style="font-size: 13px; color: #E3ECFF">Collected in November</span>
+      <span style="font-size: 12px; font-weight: 600; background: rgba(255,255,255,0.2); color: #FFFFFF; padding: 4px 10px; border-radius: 12px">+8.2% vs Oct</span>
+    </div>
+    <div style="font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 34px; letter-spacing: -0.5px">₹3,42,500</div>
+    <svg viewBox="0 0 326 56" width="100%" height="56" role="img" aria-label="Daily collections trend rising through the month">
+      <defs><linearGradient id="spark" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFFFFF" stop-opacity="0.4"></stop><stop offset="1" stop-color="#FFFFFF" stop-opacity="0"></stop></linearGradient></defs>
+      <path d="M0 46 L28 40 L56 43 L84 30 L112 34 L140 22 L168 26 L196 16 L224 20 L252 10 L290 14 L326 4 L326 56 L0 56 Z" fill="url(#spark)"></path>
+      <path d="M0 46 L28 40 L56 43 L84 30 L112 34 L140 22 L168 26 L196 16 L224 20 L252 10 L290 14 L326 4" fill="none" stroke="#FFFFFF" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"></path>
+    </svg>
+    <div style="display: flex; flex-direction: column; gap: 6px">
+      <div style="height: 8px; border-radius: 4px; background: rgba(255,255,255,0.28); overflow: hidden"><div style="width: 83%; height: 100%; background: linear-gradient(90deg, #FFD0A6, #FF8A3D); border-radius: 4px"></div></div>
+      <div style="display: flex; justify-content: space-between; font-size: 12px; color: #E3ECFF"><span>83% of ₹4,10,000 due</span><span>8 days left</span></div>
+    </div>
+  </div>
+
+  <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px">
+    <div style="background: linear-gradient(180deg, #FFFFFF 0%, #EEF4FF 100%); border-radius: 20px; padding: 12px 8px; display: flex; flex-direction: column; align-items: center; gap: 8px; border: 1px solid #E1E7F2">
+      <svg width="64" height="64" viewBox="0 0 80 80" role="img" aria-label="Occupancy 78 percent">
+        <circle cx="40" cy="40" r="32" fill="none" stroke="#E1E7F2" stroke-width="10"></circle>
+        <circle cx="40" cy="40" r="32" fill="none" stroke="{{accent}}" stroke-width="10" stroke-linecap="round" stroke-dasharray="157 201" transform="rotate(-90 40 40)"></circle>
+        <text x="40" y="46" text-anchor="middle" font-family="Space Grotesk, sans-serif" font-weight="700" font-size="18" fill="#0F2547">78%</text>
+      </svg>
+      <span style="font-size: 12px; color: #4A5A73">Occupancy</span>
+    </div>
+    <div style="background: linear-gradient(180deg, #FFFFFF 0%, #EEF4FF 100%); border-radius: 20px; padding: 12px 8px; display: flex; flex-direction: column; justify-content: space-between; gap: 8px; border: 1px solid #E1E7F2">
+      <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#1F5FD0" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 18v-6a3 3 0 013-3h12a3 3 0 013 3v6"></path><path d="M3 18h18M5 9V6a2 2 0 012-2h10a2 2 0 012 2v3"></path></svg>
+      <div style="display: flex; flex-direction: column; gap: 2px"><span style="font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 24px">9</span><span style="font-size: 12px; color: #4A5A73">Vacant beds</span></div>
+    </div>
+    <div style="background: #FFF4DD; border-radius: 20px; padding: 12px 8px; display: flex; flex-direction: column; justify-content: space-between; gap: 8px; border: 1px solid #F3DDAA">
+      <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#8A5300" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg>
+      <div style="display: flex; flex-direction: column; gap: 2px"><span style="font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 16px; color: #6B3F00">₹67,500</span><span style="font-size: 12px; color: #6B3F00">Dues pending</span></div>
+    </div>
+  </div>
+
+  <div style="background: linear-gradient(180deg, #FFFFFF 0%, #EEF4FF 100%); border-radius: 24px; padding: 18px 16px; border: 1px solid #E1E7F2; display: flex; flex-direction: column; gap: 12px">
+    <div style="display: flex; justify-content: space-between; align-items: baseline">
+      <span style="font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 17px">Rent collected, last 6 months</span>
+      <span style="font-size: 12px; color: #4A5A73">in lakh ₹</span>
+    </div>
+    <svg viewBox="0 0 326 124" width="100%" role="img" aria-label="Bar chart of monthly rent collected from June to November, rising from 2.6 to 3.4 lakh rupees">
+      <line x1="0" y1="100" x2="326" y2="100" stroke="#E1E7F2"></line>
+      <defs><linearGradient id="barG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5D93EE"></stop><stop offset="1" stop-color="#C3D8FA"></stop></linearGradient><linearGradient id="barO" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F37021"></stop><stop offset="1" stop-color="#FFB46E"></stop></linearGradient></defs><g fill="url(#barG)">
+        <rect x="8" y="31" width="34" height="69" rx="8"></rect>
+        <rect x="60" y="23" width="34" height="77" rx="8"></rect>
+        <rect x="112" y="18" width="34" height="82" rx="8"></rect>
+        <rect x="164" y="20" width="34" height="80" rx="8"></rect>
+        <rect x="216" y="13" width="34" height="87" rx="8"></rect>
+      </g>
+      <rect x="268" y="10" width="34" height="90" rx="8" fill="url(#barO)"></rect>
+      <g font-family="Inter, sans-serif" font-size="11" fill="#4A5A73" text-anchor="middle">
+        <text x="25" y="116">Jun</text><text x="77" y="116">Jul</text><text x="129" y="116">Aug</text><text x="181" y="116">Sep</text><text x="233" y="116">Oct</text><text x="285" y="116" font-weight="600" fill="#0F2547">Nov</text>
+      </g>
+      <text x="285" y="6" font-family="Inter, sans-serif" font-size="11" font-weight="600" fill="#0F2547" text-anchor="middle">3.4</text>
+    </svg>
+  </div>
+
+  <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px">
+    <button style="min-height: 76px; border: 1px solid #E1E7F2; border-radius: 18px; background: linear-gradient(160deg, #FFFFFF 0%, #E3EDFF 62%, #FFE6D2 130%); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; font: 500 11px 'Inter', sans-serif; color: #0F2547; cursor: pointer">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#1F5FD0" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="4"></circle><path d="M2 21v-1a6 6 0 0112 0v1M19 8v6M16 11h6"></path></svg>Add tenant</button>
+    <button style="min-height: 76px; border: 1px solid #E1E7F2; border-radius: 18px; background: linear-gradient(160deg, #FFFFFF 0%, #E3EDFF 62%, #FFE6D2 130%); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; font: 500 11px 'Inter', sans-serif; color: #0F2547; cursor: pointer">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#1F5FD0" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="6" width="20" height="13" rx="3"></rect><path d="M2 11h20M6 15h3"></path></svg>Collect rent</button>
+    <button style="min-height: 76px; border: 1px solid #E1E7F2; border-radius: 18px; background: linear-gradient(160deg, #FFFFFF 0%, #E3EDFF 62%, #FFE6D2 130%); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; font: 500 11px 'Inter', sans-serif; color: #0F2547; cursor: pointer">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#1F5FD0" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21V8l9-5 9 5v13"></path><path d="M12 11v6M9 14h6"></path></svg>Add room</button>
+    <button style="min-height: 76px; border: 1px solid #E1E7F2; border-radius: 18px; background: linear-gradient(160deg, #FFFFFF 0%, #E3EDFF 62%, #FFE6D2 130%); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; font: 500 11px 'Inter', sans-serif; color: #0F2547; cursor: pointer">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#1F5FD0" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"></path></svg>Reports</button>
+  </div>
+
+  <div style="background: linear-gradient(180deg, #FFFFFF 0%, #EEF4FF 100%); border-radius: 24px; padding: 18px 16px; border: 1px solid #E1E7F2; display: flex; flex-direction: column; gap: 4px">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px">
+      <span style="font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 17px">Recent activity</span>
+      <a href="Activity.dc.html" style="font-size: 13px; font-weight: 600; color: #1F5FD0; min-height: 44px; display: flex; align-items: center">See all</a>
+    </div>
+    <div style="display: flex; gap: 12px; align-items: center; padding: 10px 0; border-top: 1px solid #EBEFF7">
+      <div style="width: 38px; height: 38px; border-radius: 19px; background: #DCE9FD; display: flex; align-items: center; justify-content: center; flex-shrink: 0"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#1F5FD0" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7"></path></svg></div>
+      <div style="flex: 1; min-width: 0; display: flex; flex-direction: column"><span style="font-size: 14px; font-weight: 600">Rent received, Room 101</span><span style="font-size: 12px; color: #4A5A73">Bed A paid via UPI, 10 min ago</span></div>
+      <span style="font-size: 14px; font-weight: 600; color: #1F5FD0">+₹9,000</span>
+    </div>
+    <div style="display: flex; gap: 12px; align-items: center; padding: 10px 0; border-top: 1px solid #EBEFF7">
+      <div style="width: 38px; height: 38px; border-radius: 19px; background: #FFE9D6; display: flex; align-items: center; justify-content: center; flex-shrink: 0"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#B84A00" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="4"></circle><path d="M2 21v-1a6 6 0 0112 0v1M19 8v6M16 11h6"></path></svg></div>
+      <div style="flex: 1; min-width: 0; display: flex; flex-direction: column"><span style="font-size: 14px; font-weight: 600">New tenant moved in</span><span style="font-size: 12px; color: #4A5A73">Room 204, Bed B, 2 hours ago</span></div>
+    </div>
+    <div style="display: flex; gap: 12px; align-items: center; padding: 10px 0; border-top: 1px solid #EBEFF7">
+      <div style="width: 38px; height: 38px; border-radius: 19px; background: #FFF0CC; display: flex; align-items: center; justify-content: center; flex-shrink: 0"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#8A5300" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg></div>
+      <div style="flex: 1; min-width: 0; display: flex; flex-direction: column"><span style="font-size: 14px; font-weight: 600">Rent overdue, Room 303</span><span style="font-size: 12px; color: #4A5A73">3 days late, reminder queued</span></div>
+      <span style="font-size: 14px; font-weight: 600; color: #8A5300">₹7,500</span>
+    </div>
+  </div>
+
+  <nav aria-label="Main" style="position: absolute; left: 12px; right: 12px; bottom: 16px; height: 68px; background: linear-gradient(135deg, #0F2A6B 18%, #1F4FBF 91%); border-radius: 34px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); padding: 6px">
+    <a href="Main.dc.html" aria-current="page" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; border-radius: 28px; background: linear-gradient(135deg, #FF8A3D 0%, #FFB46E 100%); color: #0F2547; font-size: 11px; font-weight: 600">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#0F2547" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-8 9 8v10H3z"></path></svg>Home</a>
+    <a href="Rooms.dc.html" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; color: #C5D2EA; font-size: 11px; font-weight: 500">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#C5D2EA" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="2"></rect><rect x="14" y="3" width="7" height="7" rx="2"></rect><rect x="3" y="14" width="7" height="7" rx="2"></rect><rect x="14" y="14" width="7" height="7" rx="2"></rect></svg>Rooms</a>
+    <a href="Rent.dc.html" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; color: #C5D2EA; font-size: 11px; font-weight: 500">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#C5D2EA" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="6" width="20" height="13" rx="3"></rect><path d="M2 11h20"></path></svg>Rent</a>
+    <a href="Activity.dc.html" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; color: #C5D2EA; font-size: 11px; font-weight: 500">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#C5D2EA" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h4l3-8 4 16 3-8h4"></path></svg>Activity</a>
+  </nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props="{&quot;accent&quot;:{&quot;editor&quot;:&quot;color&quot;,&quot;default&quot;:&quot;#EC4899&quot;,&quot;options&quot;:[&quot;#F37021&quot;,&quot;#3E7FE5&quot;,&quot;#14B8A6&quot;,&quot;#EC4899&quot;]},&quot;$preview&quot;:{&quot;width&quot;:390,&quot;height&quot;:1480}}">
+class Component extends DCLogic {
+  renderVals() {
+    return { accent: this.props.accent ?? '#F37021' };
+  }
+}
+</script>
+</body>
+</html>

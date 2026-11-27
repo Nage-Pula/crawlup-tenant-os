@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Splash</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:inherit;text-decoration:none}
+</style>
+</helmet>
+<div style="width: 320px; height: 844px; box-sizing: border-box; position: relative; overflow: hidden; background: linear-gradient(165deg, #0F2A6B 0%, #1F55C9 52%, #3A7BE6 78%, #F37021 135%); font-family: 'Inter', system-ui, sans-serif; color: #FFFFFF; display: flex; flex-direction: column; align-items: center; justify-content: space-between; padding: 20px 28px 56px">
+
+  <div style="position: absolute; top: -120px; right: -120px; width: 320px; height: 320px; border-radius: 160px; background: rgba(255,255,255,0.08)"></div>
+  <div style="position: absolute; bottom: 140px; left: -140px; width: 300px; height: 300px; border-radius: 150px; background: rgba(243,112,33,0.28)"></div>
+
+  <div style="position: relative; width: 100%; height: 44px; display: flex; justify-content: flex-end; align-items: center">
+    <sc-if value="{{ notLast }}" hint-placeholder-val="{{ true }}">
+      <a href="Login.dc.html" style="min-height: 44px; padding: 0 12px; display: flex; align-items: center; font-size: 14px; font-weight: 600; color: #E3ECFF">Skip</a>
+    </sc-if>
+  </div>
+
+  <div style="position: relative; display: flex; flex-direction: column; align-items: center; gap: 28px">
+
+    <div style="width: 232px; height: 200px; display: flex; align-items: center; justify-content: center">
+      <sc-if value="{{ isIntro }}" hint-placeholder-val="{{ true }}">
+        <div style="width: 168px; height: 168px; border-radius: 44px; background: #FFFFFF; display: flex; align-items: center; justify-content: center; box-shadow: 0 24px 48px rgba(8,22,64,0.4)">
+          <img src="../crawlup-logo.png" alt="CrawlUP logo" style="width: 124px; height: 120px; object-fit: contain">
+        </div>
+      </sc-if>
+      <sc-if value="{{ isSetup }}" hint-placeholder-val="{{ false }}">
+        <div style="width: 232px; box-sizing: border-box; border-radius: 32px; background: #FFFFFF; padding: 18px; display: flex; flex-direction: column; gap: 12px; box-shadow: 0 24px 48px rgba(8,22,64,0.4); color: #0F2547">
+          <div style="display: flex; justify-content: space-between; align-items: center"><span style="font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 16px">Room 101</span><span style="font-size: 12px; color: #4A5A73">Double sharing</span></div>
+          <div style="display: flex; gap: 8px">
+            <div style="width: 56px; height: 56px; box-sizing: border-box; border-radius: 16px; background: linear-gradient(135deg, #1B4FC0 0%, #3A7BE6 100%); color: #FFFFFF; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 11px"><span>Bed</span><b style="font-size: 15px">A</b></div>
+            <div style="width: 56px; height: 56px; box-sizing: border-box; border-radius: 16px; background: linear-gradient(135deg, #1B4FC0 0%, #3A7BE6 100%); color: #FFFFFF; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 11px"><span>Bed</span><b style="font-size: 15px">B</b></div>
+            <div style="width: 56px; height: 56px; box-sizing: border-box; border-radius: 16px; border: 1.5px dashed #6B7FA3; color: #2B3F66; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 11px"><span>Bed</span><b style="font-size: 15px">C</b></div>
+          </div>
+          <div style="display: flex; align-items: center; gap: 8px; font-size: 12px; color: #4A5A73"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#1F5FD0" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg>Beds are created for you</div>
+        </div>
+      </sc-if>
+      <sc-if value="{{ isRent }}" hint-placeholder-val="{{ false }}">
+        <div style="width: 232px; box-sizing: border-box; border-radius: 32px; background: #FFFFFF; padding: 18px; display: flex; align-items: center; gap: 16px; box-shadow: 0 24px 48px rgba(8,22,64,0.4); color: #0F2547">
+          <svg width="92" height="92" viewBox="0 0 100 100" role="img" aria-label="83 percent of rent collected" style="flex-shrink: 0"><circle cx="50" cy="50" r="38" fill="none" stroke="#1F5FD0" stroke-width="14" stroke-dasharray="198.2 40.6" transform="rotate(-90 50 50)"/><circle cx="50" cy="50" r="38" fill="none" stroke="#F2B53C" stroke-width="14" stroke-dasharray="23.3 215.5" stroke-dashoffset="-198.2" transform="rotate(-90 50 50)"/><circle cx="50" cy="50" r="38" fill="none" stroke="#C62828" stroke-width="14" stroke-dasharray="16 222.8" stroke-dashoffset="-221.5" transform="rotate(-90 50 50)"/><text x="50" y="57" text-anchor="middle" font-family="Space Grotesk, sans-serif" font-weight="700" font-size="22" fill="#0F2547">83%</text></svg>
+          <div style="display: flex; flex-direction: column; gap: 8px; font-size: 12px">
+            <span style="display: flex; align-items: center; gap: 6px"><span style="width: 10px; height: 10px; border-radius: 3px; background: #1F5FD0"></span>Paid</span>
+            <span style="display: flex; align-items: center; gap: 6px"><span style="width: 10px; height: 10px; border-radius: 3px; background: #F2B53C"></span>Pending</span>
+            <span style="display: flex; align-items: center; gap: 6px"><span style="width: 10px; height: 10px; border-radius: 3px; background: #C62828"></span>Overdue</span>
+          </div>
+        </div>
+      </sc-if>
+    </div>
+
+    <div style="display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; min-height: 140px">
+      <h1 style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 30px; letter-spacing: -0.5px; line-height: 36px">{{ title }}</h1>
+      <p style="margin: 0; font-size: 15px; line-height: 22px; color: #E3ECFF; max-width: 270px">{{ body }}</p>
+    </div>
+  </div>
+
+  <div style="position: relative; width: 100%; display: flex; flex-direction: column; align-items: center; gap: 16px">
+    <div style="display: flex; gap: 8px" role="img" aria-label="{{ stepLabel }}">
+      <sc-for list="{{dots}}" as="d" hint-placeholder-count="3">
+        <span style="{{ d.style }}"></span>
+      </sc-for>
+    </div>
+    <sc-if value="{{ notLast }}" hint-placeholder-val="{{ true }}">
+      <button onClick="{{ next }}" style="width: 100%; box-sizing: border-box; min-height: 56px; border: none; border-radius: 28px; background: linear-gradient(135deg, #FF8A3D 0%, #FFB46E 100%); color: #0F2547; font: 600 16px 'Inter', sans-serif; display: flex; align-items: center; justify-content: center; gap: 8px; box-shadow: 0 14px 28px rgba(243,112,33,0.4); cursor: pointer">
+        Next
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#0F2547" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+      </button>
+    </sc-if>
+    <sc-if value="{{ isLast }}" hint-placeholder-val="{{ false }}">
+      <a href="Login.dc.html" style="width: 100%; box-sizing: border-box; min-height: 56px; border-radius: 28px; background: linear-gradient(135deg, #FF8A3D 0%, #FFB46E 100%); color: #0F2547; font-weight: 600; font-size: 16px; display: flex; align-items: center; justify-content: center; gap: 8px; box-shadow: 0 14px 28px rgba(243,112,33,0.4)">
+        Get started
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#0F2547" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+      </a>
+    </sc-if>
+    <span style="font-size: 12px; color: #D3E1FF">A CrawlUP product</span>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":320,"height":844}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { step: 0 };
+  }
+  renderVals() {
+    const step = this.state.step;
+    const slides = [
+      { title: 'PG and rental management', body: 'Rooms, beds, tenants and rent in one place, built for owners in India.' },
+      { title: 'Set up in minutes', body: 'Add your floors and rooms once. Beds are created automatically for every room.' },
+      { title: 'Know who has paid', body: 'See paid, pending and overdue rent at a glance, and collect straight to your own UPI.' }
+    ];
+    const dots = [0, 1, 2].map((i) => ({
+      style: i === step
+        ? 'width: 28px; height: 8px; border-radius: 4px; background: #FFFFFF;'
+        : 'width: 8px; height: 8px; border-radius: 4px; background: rgba(255,255,255,0.45);'
+    }));
+    return {
+      title: slides[step].title,
+      body: slides[step].body,
+      dots,
+      stepLabel: 'Step ' + (step + 1) + ' of 3',
+      isIntro: step === 0,
+      isSetup: step === 1,
+      isRent: step === 2,
+      isLast: step === 2,
+      notLast: step < 2,
+      next: () => this.setState({ step: Math.min(2, step + 1) })
+    };
+  }
+}
+</script>
+</body>
+</html>

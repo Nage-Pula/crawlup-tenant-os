@@ -1,0 +1,36 @@
+'use strict';
+
+// What a staff user can and cannot do, in plain words, in ONE place. The Team screen shows these lines (they travel in the reply of
+// GET /staff), and tests/team.test.js checks every line against the route registry (tests/route_registry.js): a "can" line needs
+// every listed route to allow staff, a "cannot" line needs every listed route to refuse staff. So the copy cannot drift from the
+// real rules. Routes are written without the /api/v1 prefix.
+
+const STAFF_CAN = Object.freeze([
+  { text: 'Add tenants', routes: ['POST /tenants'] },
+  { text: 'Assign a tenant to a unit or bed', routes: ['POST /tenancies'] },
+  { text: 'Record rent payments and share receipts', routes: ['POST /tenancies/:tenancyId/payments'] },
+  { text: 'Approve or reject payment claims (UTR) from tenants', routes: ['POST /payment-submissions/:submissionId/approve', 'POST /payment-submissions/:submissionId/reject'] },
+  { text: 'Enter meter readings and bills, and add a utility bill to the tenants', routes: ['POST /utility-accounts/:utilityAccountId/readings', 'POST /utility-bills', 'POST /utility-bills/:utilityBillId/distribute'] },
+  { text: 'Edit units, floors and beds, mark a unit inactive, hold a bed', routes: ['POST /floors/:floorId/rooms', 'PATCH /floors/:floorId', 'PATCH /rooms/:roomId', 'PATCH /beds/:bedId'] },
+]);
+
+const STAFF_CANNOT = Object.freeze([
+  { text: 'Reverse a payment', routes: ['POST /payments/:paymentId/reverse'] },
+  { text: 'Change the rent of a tenancy', routes: ['POST /tenancies/:tenancyId/rent-change'] },
+  { text: 'End a tenancy', routes: ['POST /tenancies/:tenancyId/end'] },
+  { text: 'Archive or restore a tenant', routes: ['POST /tenants/:tenantId/archive', 'POST /tenants/:tenantId/restore'] },
+  { text: 'See the Activity log', routes: ['GET /activity'] },
+  { text: 'See the System logs', routes: ['GET /system-logs'] },
+  { text: 'Change settings (property settings and UPI details)', routes: ['PATCH /properties/:propertyId/config', 'PATCH /account/me'] },
+  { text: 'Change the rate card (rent by sharing type, deposit, suggested due day, monthly extras, late fee)', routes: ['PUT /properties/:propertyId/sharing-rents', 'POST /properties/:propertyId/recurring-charges', 'PATCH /properties/:propertyId/recurring-charges/:recurringChargeId', 'DELETE /properties/:propertyId/recurring-charges/:recurringChargeId'] },
+  { text: 'Change how utilities are charged, or undo a utility bill that was added', routes: ['PATCH /properties/:propertyId/utilities', 'POST /properties/:propertyId/utility-bills/generate-fixed', 'POST /utility-bills/:utilityBillId/reverse'] },
+  { text: 'Add, deactivate or delete a property', routes: ['POST /properties', 'DELETE /properties/:propertyId'] },
+  { text: 'Import tenants, rooms and beds from a file, and undo an import', routes: ['POST /imports', 'PATCH /imports/:importId/mapping', 'POST /imports/:importId/commit', 'POST /imports/:importId/reverse'] },
+  { text: 'Manage the team', routes: ['GET /staff', 'POST /staff', 'PATCH /staff/:staffId', 'POST /staff/:staffId/authenticator'] },
+]);
+
+function abilitiesForClient() {
+  return { can: STAFF_CAN.map((a) => a.text), cannot: STAFF_CANNOT.map((a) => a.text) };
+}
+
+module.exports = { STAFF_CAN, STAFF_CANNOT, abilitiesForClient };

@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Rooms and beds</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Space+Grotesk:wght@500;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:inherit;text-decoration:none}
+</style>
+</helmet>
+<div style="width: 320px; height: 1480px; box-sizing: border-box; position: relative; background: linear-gradient(180deg, #E4EEFF 0%, #F5F8FE 36%, #FFF0E3 100%); font-family: 'Inter', system-ui, sans-serif; color: #0F2547; padding: 20px 16px 104px; display: flex; flex-direction: column; gap: 16px; overflow: hidden">
+
+  <div style="display: flex; align-items: center; justify-content: space-between">
+    <div style="display: flex; flex-direction: column; gap: 2px">
+      <span style="font-size: 13px; color: #4A5A73">Demo Residency, Main Building</span>
+      <h1 style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 28px">Rooms and beds</h1>
+    </div>
+    <a href="AddRoom.dc.html" aria-label="Add room" style="width: 44px; height: 44px; border-radius: 22px; border: none; background: linear-gradient(135deg, #1B4FC0 0%, #3A7BE6 100%); box-shadow: 0 8px 18px rgba(31,79,191,0.3); display: flex; align-items: center; justify-content: center; cursor: pointer">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>
+    </a>
+  </div>
+
+  <div style="display: flex; gap: 8px">
+    <sc-for list="{{floors}}" as="f" hint-placeholder-count="3">
+      <button onClick="{{ f.pick }}" style="{{ f.style }}">{{ f.label }}</button>
+    </sc-for>
+  </div>
+
+  <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px">
+    <div style="background: linear-gradient(180deg, #FFFFFF 0%, #EEF4FF 100%); border: 1px solid #E1E7F2; border-radius: 18px; padding: 12px; display: flex; flex-direction: column; gap: 2px"><span style="font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 22px">{{ stats.total }}</span><span style="font-size: 12px; color: #4A5A73">Total beds</span></div>
+    <div style="background: linear-gradient(135deg, #1B4FC0 0%, #3A7BE6 100%); border-radius: 18px; padding: 12px; display: flex; flex-direction: column; gap: 2px; color: #FFFFFF"><span style="font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 22px">{{ stats.occupied }}</span><span style="font-size: 12px; color: #DCE9FD">Occupied</span></div>
+    <div style="background: #FFFFFF; border: 1px dashed #7E92B5; border-radius: 18px; padding: 12px; display: flex; flex-direction: column; gap: 2px"><span style="font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 22px">{{ stats.vacant }}</span><span style="font-size: 12px; color: #4A5A73">Vacant</span></div>
+  </div>
+
+  <div style="display: flex; gap: 14px; font-size: 12px; color: #4A5A73; align-items: center; flex-wrap: wrap">
+    <span style="display: flex; align-items: center; gap: 6px"><span style="width: 14px; height: 14px; border-radius: 5px; background: linear-gradient(135deg, #1B4FC0 0%, #3A7BE6 100%)"></span>Occupied</span>
+    <span style="display: flex; align-items: center; gap: 6px"><span style="width: 14px; height: 14px; border-radius: 5px; border: 1.5px dashed #6B7FA3; background: #FFFFFF; box-sizing: border-box"></span>Vacant</span>
+    <span style="display: flex; align-items: center; gap: 6px"><span style="width: 14px; height: 14px; border-radius: 5px; background: #FFF0CC; border: 1.5px solid #E8B64A; box-sizing: border-box"></span>Reserved</span>
+  </div>
+
+  <sc-for list="{{rooms}}" as="r" hint-placeholder-count="4">
+    <div style="background: linear-gradient(180deg, #FFFFFF 0%, #EEF4FF 100%); border: 1px solid #E1E7F2; border-radius: 22px; padding: 16px; display: flex; flex-direction: column; gap: 12px">
+      <div style="display: flex; justify-content: space-between; align-items: flex-start">
+        <div style="display: flex; flex-direction: column; gap: 2px">
+          <span style="font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 20px">Room {{ r.name }}</span>
+          <span style="font-size: 12px; color: #4A5A73">{{ r.sharing }} sharing, {{ r.meter }}</span>
+        </div>
+        <div style="text-align: right; display: flex; flex-direction: column; gap: 2px">
+          <span style="font-weight: 600; font-size: 16px">{{ r.rent }}</span>
+          <span style="font-size: 12px; color: #4A5A73">per bed / month</span>
+        </div>
+      </div>
+      <div style="display: flex; gap: 8px; flex-wrap: wrap">
+        <sc-for list="{{ r.beds }}" as="b" hint-placeholder-count="2">
+          <button aria-label="{{ b.aria }}" style="{{ b.style }}">
+            <span style="font-size: 11px; opacity: 0.85">{{ b.label }}</span>
+            <span style="font-size: 12px; font-weight: 600">{{ b.tag }}</span>
+          </button>
+        </sc-for>
+      </div>
+    </div>
+  </sc-for>
+
+  <nav aria-label="Main" style="position: absolute; left: 12px; right: 12px; bottom: 16px; height: 68px; background: linear-gradient(135deg, #0F2A6B 0%, #1F4FBF 100%); border-radius: 34px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); padding: 6px">
+    <a href="Main.dc.html" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; color: #C5D2EA; font-size: 11px; font-weight: 500">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#C5D2EA" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-8 9 8v10H3z"></path></svg>Home</a>
+    <a href="Rooms.dc.html" aria-current="page" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; border-radius: 28px; background: linear-gradient(135deg, #FF8A3D 0%, #FFB46E 100%); color: #0F2547; font-size: 11px; font-weight: 600">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#0F2547" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="2"></rect><rect x="14" y="3" width="7" height="7" rx="2"></rect><rect x="3" y="14" width="7" height="7" rx="2"></rect><rect x="14" y="14" width="7" height="7" rx="2"></rect></svg>Rooms</a>
+    <a href="Rent.dc.html" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; color: #C5D2EA; font-size: 11px; font-weight: 500">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#C5D2EA" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="6" width="20" height="13" rx="3"></rect><path d="M2 11h20"></path></svg>Rent</a>
+    <a href="Activity.dc.html" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; color: #C5D2EA; font-size: 11px; font-weight: 500">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#C5D2EA" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h4l3-8 4 16 3-8h4"></path></svg>Activity</a>
+  </nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":320,"height":1480}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { floor: 1 };
+  }
+  renderVals() {
+    const data = {
+      1: [
+        { name: '101', sharing: 'Double', meter: 'Meter group A', rent: '₹9,000', beds: [['A', 'RK', 'o'], ['B', 'SM', 'o']] },
+        { name: '102', sharing: 'Triple', meter: 'Meter group A', rent: '₹7,500', beds: [['A', 'PV', 'o'], ['B', '', 'v'], ['C', 'Hold', 'r']] },
+        { name: '103', sharing: 'Single', meter: 'Meter group B', rent: '₹14,000', beds: [['A', '', 'v']] },
+        { name: '104', sharing: 'Four', meter: 'Meter group B', rent: '₹6,000', beds: [['A', 'AK', 'o'], ['B', 'DN', 'o'], ['C', 'TS', 'o'], ['D', '', 'v']] }
+      ],
+      2: [
+        { name: '201', sharing: 'Double', meter: 'Meter group A', rent: '₹9,500', beds: [['A', 'LM', 'o'], ['B', 'GR', 'o']] },
+        { name: '202', sharing: 'Triple', meter: 'Meter group A', rent: '₹7,500', beds: [['A', '', 'v'], ['B', '', 'v'], ['C', 'JB', 'o']] },
+        { name: '204', sharing: 'Double', meter: 'Meter group B', rent: '₹9,000', beds: [['A', 'NH', 'o'], ['B', 'KS', 'o']] }
+      ],
+      3: [
+        { name: '301', sharing: 'Single', meter: 'Meter group B', rent: '₹15,000', beds: [['A', 'VR', 'o']] },
+        { name: '303', sharing: 'Triple', meter: 'Meter group A', rent: '₹7,500', beds: [['A', 'MP', 'o'], ['B', 'Hold', 'r'], ['C', '', 'v']] }
+      ]
+    };
+    const bedStyle = (s) => {
+      const base = 'width: 54px; height: 54px; box-sizing: border-box; border-radius: 16px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-family: Inter, sans-serif; cursor: pointer; ';
+      if (s === 'o') return base + 'background: linear-gradient(135deg, #1B4FC0 0%, #3A7BE6 100%); color: #FFFFFF; border: 1.5px solid #1F5FD0;';
+      if (s === 'r') return base + 'background: #FFF0CC; color: #6B3F00; border: 1.5px solid #E8B64A;';
+      return base + 'background: #FFFFFF; color: #2B3F66; border: 1.5px dashed #6B7FA3;';
+    };
+    const word = { o: 'occupied', v: 'vacant', r: 'reserved' };
+    let total = 0, occupied = 0, vacant = 0;
+    const rooms = data[this.state.floor].map((r) => ({
+      name: r.name, sharing: r.sharing, meter: r.meter, rent: r.rent,
+      beds: r.beds.map((b) => {
+        total += 1;
+        if (b[2] === 'o') occupied += 1;
+        if (b[2] === 'v') vacant += 1;
+        return { label: 'Bed ' + b[0], tag: b[1] || (b[2] === 'v' ? 'Free' : ''), style: bedStyle(b[2]), aria: 'Room ' + r.name + ' bed ' + b[0] + ' ' + word[b[2]] };
+      })
+    }));
+    const floors = [1, 2, 3].map((n) => ({
+      label: 'Floor ' + n,
+      pick: () => this.setState({ floor: n }),
+      style: 'flex: 1; min-height: 44px; border-radius: 22px; font: 600 14px Inter, sans-serif; cursor: pointer; ' + (this.state.floor === n ? 'background: linear-gradient(135deg, #1B4FC0 0%, #3A7BE6 100%); color: #FFFFFF; border: 1px solid #1B4FC0;' : 'background: #FFFFFF; color: #0F2547; border: 1px solid #D3DBEA;')
+    }));
+    return { floors, rooms, stats: { total, occupied, vacant } };
+  }
+}
+</script>
+</body>
+</html>

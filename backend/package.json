@@ -1,0 +1,42 @@
+{
+  "name": "rental-saas-backend",
+  "version": "1.0.0",
+  "private": true,
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "dev": "nodemon src/server.js",
+    "start": "node src/server.js",
+    "migrate": "node src/db/migrate.js",
+    "seed": "node src/db/seed.js",
+    "create-owner": "node src/db/create_owner.js",
+    "reset-owner-password": "node src/db/reset_owner_password.js",
+    "pretest": "node tests/setup.js",
+    "test": "node --test tests/*.test.js",
+    "seed:stress": "node src/db/seed_stress.js",
+    "seed:tenancy": "node src/db/seed_tenancy.js",
+    "dev:sweep": "RATE_LIMIT_API_MAX=100000 RATE_LIMIT_AUTH_MAX=100000 RATE_LIMIT_PUBLIC_IP_MAX=100000 RATE_LIMIT_PUBLIC_TOKEN_MAX=100000 RATE_LIMIT_PUBLIC_SUBMIT_IP_MAX=100000 RATE_LIMIT_PUBLIC_SUBMIT_TOKEN_MAX=100000 nodemon src/server.js"
+  },
+  "dependencies": {
+    "@aws-sdk/client-s3": "^3.1175.0",
+    "@sentry/node": "^11.19.0",
+    "bcryptjs": "^3.0.3",
+    "cors": "^2.8.5",
+    "csv-parse": "7.0.3",
+    "dotenv": "^16.4.5",
+    "express": "^4.19.2",
+    "express-rate-limit": "^8.7.5",
+    "helmet": "^7.1.0",
+    "jsonwebtoken": "^9.0.3",
+    "morgan": "^1.10.0",
+    "multer": "^2.5.0",
+    "mysql2": "^3.9.7",
+    "nodemailer": "^10.6.1",
+    "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz"
+  },
+  "devDependencies": {
+    "nodemon": "^3.1.0",
+    "supertest": "^7.3.2"
+  }
+}

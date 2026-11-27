@@ -1,0 +1,52 @@
+# The API. Installed to /etc/systemd/system/rentos-api.service
+# Logs go to the journal: journalctl -u rentos-api -f
+[Unit]
+Description=Rentos API (Node 22)
+Documentation=file:///srv/rentos/current/deploy/aws/README.md
+After=network-online.target
+Wants=network-online.target
+# Stop trying after 5 failed starts in 2 minutes instead of looping forever (a wrong .env should be fixed, not retried).
+StartLimitIntervalSec=120
+StartLimitBurst=5
+
+[Service]
+Type=simple
+User=rentos
+Group=rentos
+WorkingDirectory=/srv/rentos/current/backend
+# Secrets live only here: /etc/rentos/backend.env, mode 600, owned by rentos. NODE_ENV=production is set inside it.
+EnvironmentFile=/etc/rentos/backend.env
+ExecStart=/usr/bin/node src/server.js
+Restart=on-failure
+RestartSec=3
+TimeoutStopSec=15
+KillSignal=SIGTERM
+SyslogIdentifier=rentos-api
+
+# Hardening. The API only needs the network, its own code (read only) and a private /tmp.
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+ProtectClock=true
+ProtectHostname=true
+RestrictSUIDSGID=true
+RestrictRealtime=true
+RestrictNamespaces=true
+LockPersonality=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+CapabilityBoundingSet=
+AmbientCapabilities=
+SystemCallArchitectures=native
+UMask=0077
+# Only needed when STORAGE_DRIVER=local (screenshots in /var/lib/rentos/files). The "-" ignores a missing folder.
+ReadWritePaths=-/var/lib/rentos
+# MemoryDenyWriteExecute is deliberately NOT set: V8 (Node) needs writable and executable memory for its JIT.
+
+[Install]
+WantedBy=multi-user.target

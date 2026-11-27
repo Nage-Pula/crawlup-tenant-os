@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Rent collection</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:inherit;text-decoration:none}
+</style>
+</helmet>
+<div style="width: 320px; height: 1480px; box-sizing: border-box; position: relative; background: linear-gradient(180deg, #E4EEFF 0%, #F5F8FE 36%, #FFF0E3 100%); font-family: 'Inter', system-ui, sans-serif; color: #0F2547; padding: 20px 16px 104px; display: flex; flex-direction: column; gap: 16px; overflow: hidden">
+
+  <div style="display: flex; align-items: center; justify-content: space-between">
+    <div style="display: flex; flex-direction: column; gap: 2px">
+      <span style="font-size: 13px; color: #4A5A73">November 2026</span>
+      <h1 style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 28px">Rent collection</h1>
+    </div>
+    <button aria-label="Download report" style="width: 44px; height: 44px; border-radius: 22px; border: 1px solid #D3DBEA; background: #FFFFFF; display: flex; align-items: center; justify-content: center; cursor: pointer">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#0F2547" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 11l5 5 5-5M4 21h16"/></svg>
+    </button>
+  </div>
+
+  <div style="background: linear-gradient(180deg, #FFFFFF 0%, #EEF4FF 100%); border: 1px solid #E1E7F2; border-radius: 24px; padding: 16px 14px; display: flex; gap: 12px; align-items: center">
+    <svg width="104" height="104" viewBox="0 0 100 100" role="img" aria-label="Of 4,10,000 rupees due, 83 percent is paid, 10 percent pending and 7 percent overdue" style="flex-shrink: 0">
+      <circle cx="50" cy="50" r="40" fill="none" stroke="#1F5FD0" stroke-width="14" stroke-dasharray="209.9 41.4" transform="rotate(-90 50 50)"/>
+      <circle cx="50" cy="50" r="40" fill="none" stroke="#F2B53C" stroke-width="14" stroke-dasharray="24.5 226.8" stroke-dashoffset="-209.9" transform="rotate(-90 50 50)"/>
+      <circle cx="50" cy="50" r="40" fill="none" stroke="#C62828" stroke-width="14" stroke-dasharray="16.9 234.4" stroke-dashoffset="-234.4" transform="rotate(-90 50 50)"/>
+      <text x="50" y="49" text-anchor="middle" font-family="Space Grotesk, sans-serif" font-weight="700" font-size="20" fill="#0F2547">83%</text>
+      <text x="50" y="62" text-anchor="middle" font-family="Inter, sans-serif" font-size="8" fill="#4A5A73">collected</text>
+    </svg>
+    <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 10px">
+      <div style="display: flex; align-items: center; gap: 8px"><span style="width: 12px; height: 12px; border-radius: 4px; background: #1F5FD0; flex-shrink: 0"></span><div style="display: flex; flex-direction: column"><span style="font-size: 12px; color: #4A5A73">Paid</span><span style="font-weight: 600; font-size: 15px">₹3,42,500</span></div></div>
+      <div style="display: flex; align-items: center; gap: 8px"><span style="width: 12px; height: 12px; border-radius: 4px; background: #F2B53C; flex-shrink: 0"></span><div style="display: flex; flex-direction: column"><span style="font-size: 12px; color: #4A5A73">Pending</span><span style="font-weight: 600; font-size: 15px">₹40,000</span></div></div>
+      <div style="display: flex; align-items: center; gap: 8px"><span style="width: 12px; height: 12px; border-radius: 4px; background: #C62828; flex-shrink: 0"></span><div style="display: flex; flex-direction: column"><span style="font-size: 12px; color: #4A5A73">Overdue</span><span style="font-weight: 600; font-size: 15px">₹27,500</span></div></div>
+    </div>
+  </div>
+
+  <div style="background: linear-gradient(135deg, #14327F 0%, #2A66D9 58%, #F37021 135%); border-radius: 22px; padding: 16px; box-shadow: 0 12px 28px rgba(31,79,191,0.25); display: flex; align-items: center; gap: 12px; color: #FFFFFF">
+    <div style="width: 44px; height: 44px; border-radius: 14px; background: rgba(255,255,255,0.2); display: flex; align-items: center; justify-content: center; flex-shrink: 0">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM20 14v0M17 20h4"/></svg>
+    </div>
+    <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 12px; color: #E3ECFF">Collect via UPI</span><span style="font-weight: 600; font-size: 14px">[YOUR UPI ID]</span></div>
+    <button style="min-height: 44px; padding: 0 16px; border-radius: 22px; border: none; background: #FFFFFF; color: #14327F; font: 600 13px 'Inter', sans-serif; cursor: pointer">Show QR</button>
+  </div>
+
+  <div style="display: flex; gap: 8px">
+    <sc-for list="{{filters}}" as="f" hint-placeholder-count="4">
+      <button onClick="{{ f.pick }}" style="{{ f.style }}">{{ f.label }}</button>
+    </sc-for>
+  </div>
+
+  <div style="display: flex; flex-direction: column; gap: 10px">
+    <sc-for list="{{rows}}" as="t" hint-placeholder-count="5">
+      <a href="Tenant.dc.html" style="color: inherit; background: linear-gradient(180deg, #FFFFFF 0%, #EEF4FF 100%); border: 1px solid #E1E7F2; border-radius: 20px; padding: 12px; display: flex; align-items: center; gap: 10px">
+        <div style="width: 40px; height: 40px; border-radius: 20px; background: linear-gradient(135deg, #DCE9FD, #FFE3CC); display: flex; align-items: center; justify-content: center; font-weight: 600; font-size: 14px; flex-shrink: 0">{{ t.initials }}</div>
+        <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px">
+          <span style="font-size: 15px; font-weight: 600">{{ t.name }}</span>
+          <span style="font-size: 12px; color: #4A5A73">{{ t.where }}, {{ t.due }}</span>
+        </div>
+        <div style="display: flex; flex-direction: column; align-items: flex-end; gap: 6px">
+          <span style="font-size: 15px; font-weight: 600">{{ t.amount }}</span>
+          <span style="{{ t.badge }}">{{ t.status }}</span>
+        </div>
+      </a>
+    </sc-for>
+  </div>
+
+  <nav aria-label="Main" style="position: absolute; left: 12px; right: 12px; bottom: 16px; height: 68px; background: linear-gradient(135deg, #0F2A6B 0%, #1F4FBF 100%); border-radius: 34px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); padding: 6px">
+    <a href="Main.dc.html" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; color: #C5D2EA; font-size: 11px; font-weight: 500">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#C5D2EA" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-8 9 8v10H3z"/></svg>Home</a>
+    <a href="Rooms.dc.html" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; color: #C5D2EA; font-size: 11px; font-weight: 500">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#C5D2EA" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg>Rooms</a>
+    <a href="Rent.dc.html" aria-current="page" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; border-radius: 28px; background: linear-gradient(135deg, #FF8A3D 0%, #FFB46E 100%); color: #0F2547; font-size: 11px; font-weight: 600">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#0F2547" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="6" width="20" height="13" rx="3"/><path d="M2 11h20"/></svg>Rent</a>
+    <a href="Activity.dc.html" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; color: #C5D2EA; font-size: 11px; font-weight: 500">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#C5D2EA" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg>Activity</a>
+  </nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":320,"height":1480}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { filter: 'all' };
+  }
+  renderVals() {
+    const all = [
+      ['Ravi Kumar', 'RK', 'Room 101, Bed A', 'paid on 1 Nov', '₹9,000', 'paid'],
+      ['Sneha Menon', 'SM', 'Room 101, Bed B', 'paid on 2 Nov', '₹9,000', 'paid'],
+      ['Pranav V', 'PV', 'Room 102, Bed A', 'due 25 Nov', '₹7,500', 'pending'],
+      ['Arjun K', 'AK', 'Room 104, Bed A', 'due 25 Nov', '₹6,000', 'pending'],
+      ['Meera P', 'MP', 'Room 303, Bed A', 'was due 19 Nov', '₹7,500', 'overdue'],
+      ['Nikhil H', 'NH', 'Room 204, Bed A', 'paid on 3 Nov', '₹9,000', 'paid'],
+      ['Divya N', 'DN', 'Room 104, Bed B', 'was due 15 Nov', '₹6,000', 'overdue']
+    ];
+    const label = { paid: 'Paid', pending: 'Pending', overdue: 'Overdue' };
+    const badge = {
+      paid: 'font-size: 11px; font-weight: 600; padding: 3px 10px; border-radius: 10px; background: #DCE9FD; color: #174BA6;',
+      pending: 'font-size: 11px; font-weight: 600; padding: 3px 10px; border-radius: 10px; background: #FFF0CC; color: #6B3F00;',
+      overdue: 'font-size: 11px; font-weight: 600; padding: 3px 10px; border-radius: 10px; background: #FDE0DE; color: #9B1C1C;'
+    };
+    const rows = all
+      .filter((r) => this.state.filter === 'all' || r[5] === this.state.filter)
+      .map((r) => ({ name: r[0], initials: r[1], where: r[2], due: r[3], amount: r[4], status: label[r[5]], badge: badge[r[5]] }));
+    const filters = [['all', 'All'], ['paid', 'Paid'], ['pending', 'Pending'], ['overdue', 'Overdue']].map((f) => ({
+      label: f[1],
+      pick: () => this.setState({ filter: f[0] }),
+      style: 'flex: 1; min-height: 44px; border-radius: 22px; font: 600 12px Inter, sans-serif; cursor: pointer; ' + (this.state.filter === f[0] ? 'background: linear-gradient(135deg, #1B4FC0 0%, #3A7BE6 100%); color: #FFFFFF; border: 1px solid #1B4FC0;' : 'background: #FFFFFF; color: #0F2547; border: 1px solid #D3DBEA;')
+    }));
+    return { rows, filters };
+  }
+}
+</script>
+</body>
+</html>

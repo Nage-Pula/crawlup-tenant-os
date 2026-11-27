@@ -1,0 +1,100 @@
+'use strict';
+
+// Action names stored in activity_log.action. Add new names here, never inline.
+const ACTIONS = Object.freeze({
+  AUTH_LOGIN_OTP:      'auth.login_otp',
+  AUTH_LOGIN_PASSWORD: 'auth.login_password',
+  AUTH_PASSWORD_SET:   'auth.password_set',
+  AUTH_LOGIN_BACKUP_CODE:   'auth.login_backup_code',
+  AUTH_LOGIN_TRUSTED:       'auth.login_trusted_device',
+  AUTH_BACKUP_CODES_MADE:   'auth.backup_codes_made',
+  AUTH_DEVICES_REVOKED:     'auth.trusted_devices_revoked',
+  AUTH_LOGIN_WHATSAPP_OTP:  'auth.login_whatsapp_otp',
+  AUTH_2FA_METHOD_SET:      'auth.two_factor_method_set',
+
+  ACCOUNT_UPDATE: 'account.update',
+
+  PROPERTY_CREATE: 'property.create',
+  PROPERTY_UPDATE: 'property.update',
+  PROPERTY_DELETE: 'property.delete',
+  PROPERTY_CONFIG_UPDATE: 'property_config.update',
+
+  BUILDING_CREATE: 'building.create',
+  BUILDING_UPDATE: 'building.update',
+  BUILDING_DELETE: 'building.delete',
+
+  FLOOR_CREATE: 'floor.create',
+  FLOOR_UPDATE: 'floor.update',
+  FLOOR_DELETE: 'floor.delete',
+
+  ROOM_CREATE: 'room.create',
+  ROOM_UPDATE: 'room.update',
+  ROOM_DELETE: 'room.delete',
+
+  BED_CREATE: 'bed.create',
+  BED_UPDATE: 'bed.update',
+  BED_DELETE: 'bed.delete',
+
+  METER_GROUP_CREATE: 'meter_group.create',
+  METER_GROUP_UPDATE: 'meter_group.update',
+  METER_GROUP_DELETE: 'meter_group.delete',
+
+  // Brick T1. The money and agreement ones are written with audit.recordStrict inside the same transaction as the change.
+  TENANT_CREATE:          'tenant.create',
+  TENANT_UPDATE:          'tenant.update',
+  TENANT_ARCHIVE:         'tenant.archive',
+  TENANCY_ASSIGN:         'tenancy.assign',
+  TENANCY_OPENING_APPLIED: 'tenancy.opening_applied',
+  TENANCY_UPDATE:         'tenancy.update',
+  TENANCY_END:            'tenancy.end',
+  TENANCY_RENT_CHANGED:   'tenancy.rent_changed',
+  TENANCY_RENT_ESCALATED: 'tenancy.rent_escalated',
+  RENT_PAYMENT_RECORDED:  'rent.payment_recorded',
+  RENT_PAYMENT_REVERSED:  'rent.payment_reversed',
+  DEPOSIT_REFUNDED:       'deposit.refunded',
+
+  // Brick P1: pay links and payment submissions. Never write a token, a token hash or a screenshot key into the text of these rows.
+  PAYMENT_SUBMISSION_CREATE:  'payment_submission.create',
+  PAYMENT_SUBMISSION_APPROVE: 'payment_submission.approve',
+  PAYMENT_SUBMISSION_REJECT:  'payment_submission.reject',
+  PAY_LINK_CREATE:            'pay_link.create',
+  PAY_LINK_REVOKE:            'pay_link.revoke',
+
+  // Brick OCR1: text read from an agreement. The text itself is never written to the audit trail.
+  TENANCY_DOCUMENT_TEXT: 'tenancy.document_text',
+
+  // Brick U6: the owner's team. The summary shows only the last 4 digits of the phone, never the whole number.
+  STAFF_CREATE:     'staff.create',
+  STAFF_UPDATE:     'staff.update',
+  STAFF_DEACTIVATE: 'staff.deactivate',
+
+  // Brick D1: the rate card. property_config changes of the card use the existing property_config.update.
+  SHARING_RENT_UPDATE:     'sharing_rent.update',
+  RECURRING_CHARGE_UPDATE: 'recurring_charge.update',
+
+  // Brick PA1: what the owner reads when CrawlUP support looks at their account (read only).
+  SUPPORT_VIEWED: 'support.viewed',
+  SUPPORT_ENDED:  'support.ended',
+
+  // Brick IM1: bulk import. One row per batch, with counts. The tenants and rooms it makes also write their own usual rows.
+  IMPORT_COMMITTED: 'import.committed',
+  IMPORT_REVERSED:  'import.reversed',
+
+  // Brick E1: utilities and bills. A bill reaches tenants only through utility_bill.distributed.
+  UTILITY_ACCOUNT_UPDATE:  'utility_account.update',
+  METER_READING_CREATE:    'meter_reading.create',
+  UTILITY_BILL_CREATE:     'utility_bill.create',
+  UTILITY_BILL_UPDATE:     'utility_bill.update',
+  UTILITY_BILL_DISTRIBUTED:'utility_bill.distributed',
+  UTILITY_BILL_REVERSED:   'utility_bill.reversed',
+  UTILITY_BILL_REJECTED:   'utility_bill.rejected',
+});
+
+// Reserved for a later brick. Do not use until the feature exists.
+// It is an agreement event: when added, the audit insert must run INSIDE the same transaction as the data change and
+// must NOT be swallowed on failure (use audit.recordStrict).
+//   agreement.change
+
+const KNOWN = new Set(Object.values(ACTIONS));
+
+module.exports = { ACTIONS, isKnownAction: (name) => KNOWN.has(name) };

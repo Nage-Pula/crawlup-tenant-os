@@ -1,0 +1,34 @@
+# Runs one scheduled job once: systemctl start rentos-job@rent_generation.service
+# Installed to /etc/systemd/system/rentos-job@.service. The timers below start it. Output: journalctl -u 'rentos-job@*'
+[Unit]
+Description=Rentos job %i
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=rentos
+Group=rentos
+WorkingDirectory=/srv/rentos/current/backend
+EnvironmentFile=/etc/rentos/backend.env
+ExecStart=/usr/bin/node src/jobs/run.js %i
+SyslogIdentifier=rentos-job-%i
+# A job also stops itself (JOB_TIME_LIMIT_SECONDS); this is the outer limit.
+TimeoutStartSec=15min
+
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+RestrictNamespaces=true
+LockPersonality=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+CapabilityBoundingSet=
+SystemCallArchitectures=native
+UMask=0077
+ReadWritePaths=-/var/lib/rentos

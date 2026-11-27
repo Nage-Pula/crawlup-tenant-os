@@ -1,0 +1,15 @@
+/* The owner app has global rules for a, h1 to h4, .hero, .nav-item and .btn.block. showcase.css only overrides what the company site
+   styled itself, so what the site left alone leaked in from the app (rounded and shadowed hero, a column nav item, app heading font).
+   These rules put that back to what the company site shows. Loaded after showcase.css. Found by comparing computed styles of the
+   landing here with the company site's /tenant-os page. */
+.ts a { text-decoration: revert; font-family: inherit; }
+.ts h1, .ts h2, .ts h3, .ts h4 { font-family: var(--font); line-height: inherit; }
+.ts .soon { font-family: inherit; line-height: inherit; }
+.ts .hero { border-radius: 0; box-shadow: none; display: block; flex-direction: row; gap: normal; }
+.ts .nav-item { display: block; flex-direction: row; align-items: normal; justify-content: normal; gap: normal; min-width: auto; border-radius: 0; color: inherit; font-size: inherit; font-weight: inherit; }
+.ts .btn { box-shadow: none; }
+.ts { --font-head: var(--font); }
+/* The utility bar link to the company site is for wide screens; the mobile menu has its own. The selector must outweigh
+   ".utility a" (which sets display), or the link shows on a phone and pushes WhatsApp off the screen. */
+.ts .utility a.u-site { display: none; }
+@media (min-width: 900px) { .ts .utility a.u-site { display: inline-flex; margin-left: auto; } .ts .utility a.u-site + .u-wa { margin-left: 8px; } }

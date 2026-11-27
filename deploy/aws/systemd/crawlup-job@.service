@@ -1,0 +1,23 @@
+# Runs one scheduled job once: systemctl start crawlup-job@rent_generation.service
+# Source file. The runbook copies it to /etc/systemd/system/ and replaces the three __PLACEHOLDERS__ with sed (docs/DEPLOY_AWS.md, step K):
+#   __APP_USER__  the deploy user (ubuntu)      __APP_DIR__  the app folder (/home/ubuntu/crawlup)     __NODE_BIN__  absolute path of node (nvm)
+# The job reads its settings from backend/.env (the app loads it from the working directory). Output: journalctl -u 'crawlup-job@*'
+[Unit]
+Description=CrawlUP job %i
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=__APP_USER__
+Group=__APP_USER__
+WorkingDirectory=__APP_DIR__/backend
+Environment=NODE_ENV=production
+Environment=TZ=UTC
+ExecStart=__NODE_BIN__ src/jobs/run.js %i
+SyslogIdentifier=crawlup-job-%i
+# A job also stops itself (JOB_TIME_LIMIT_SECONDS); this is the outer limit.
+TimeoutStartSec=15min
+NoNewPrivileges=true
+PrivateTmp=true
+UMask=0077

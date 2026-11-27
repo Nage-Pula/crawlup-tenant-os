@@ -1,0 +1,79 @@
+'use strict';
+
+const { createRouter } = require('../../http/router');
+const auth = require('./platform.auth');
+const svc = require('./platform.service');
+const session = require('./session');
+const pool = require('../../db/pool');
+const pa = require('./audit');
+
+// The platform surface (Brick PA1). Mounted at /api/v1/platform behind the PLATFORM_ADMIN_ENABLED flag and the optional IP allowlist.
+const router = createRouter();
+router.use(auth.gate);
+
+function handle(fn, status = 200) {
+  return async (req, res, next) => {
+    try { return res.status(status).json(await fn(req)); } catch (err) {
+      if (err.status && err.publicMessage) return res.status(err.status).json({ error: err.publicMessage });
+      return next(err);
+    }
+  };
+}
+
+router.post('/auth/login', handle((req) => auth.login(req.body, req)));
+router.get('/auth/me', auth.requirePlatformAdmin, handle((req) => ({ admin: { public_id: req.admin.public_id, name: req.admin.name }, act_as_enabled: session.actAsEnabled() })));
+router.get('/accounts', auth.requirePlatformAdmin, handle((req) => svc.listAccounts(req.admin, req.query)));
+router.post('/accounts', auth.requirePlatformAdmin, handle((req) => svc.createAccount(req.admin, req.body), 201));
+router.get('/accounts/:accountId', auth.requirePlatformAdmin, handle((req) => svc.getAccount(req.admin, req.params.accountId)));
+router.patch('/accounts/:accountId', auth.requirePlatformAdmin, handle((req) => svc.updateAccount(req.admin, req.params.accountId, req.body)));
+router.post('/accounts/:accountId/impersonate', auth.requirePlatformAdmin, handle((req) => svc.startImpersonation(req.admin, req.params.accountId, req.body), 201));
+router.get('/audit', auth.requirePlatformAdmin, handle((req) => svc.listAudit(req.admin, req.query)));
+router.get('/leads', auth.requirePlatformAdmin, handle((req) => svc.listLeads(req.admin, req.query)));
+router.get('/registrations', auth.requirePlatformAdmin, handle((req) => svc.listRegistrations(req.admin, req.query)));
+router.get('/users', auth.requirePlatformAdmin, handle((req) => svc.listUsers(req.admin, req.query)));
+router.patch('/users/:userId', auth.requirePlatformAdmin, handle((req) => svc.updateUser(req.admin, req.params.userId, req.body)));
+router.post('/users/:userId/reset-authenticator', auth.requirePlatformAdmin, handle((req) => svc.resetAuthenticator(req.admin, req.params.userId, req.body), 201));
+router.get('/analytics/founder-px', auth.requirePlatformAdmin, handle(async (req) => { await pa.recordSoft(null, { adminId: req.admin.id, action: pa.ACTIONS.STATS_VIEWED, meta: { view: 'founder_px' } }); return require('../analytics/founder.service').founderPx(); }));
+
+// Runtime settings vault (Platform > Settings). Values are never written to the audit log, only key names.
+const runtime = require('../../config/runtimeSettings');
+const { TESTS } = require('../runtime_settings/connectionTests');
+const { propError } = require('../properties/errors');
+router.get('/runtime-settings', auth.requirePlatformAdmin, handle(async (req) => { await pa.recordSoft(null, { adminId: req.admin.id, action: pa.ACTIONS.SETTINGS_VIEWED }); return runtime.list(); }));
+router.put('/runtime-settings', auth.requirePlatformAdmin, handle(async (req) => {
+  const r = await runtime.save(req.body && req.body.settings, req.admin.id);
+  await pa.recordSoft(null, { adminId: req.admin.id, action: pa.ACTIONS.SETTINGS_UPDATED, meta: { keys: r.saved } });
+  return r;
+}));
+router.get('/runtime-settings/:key/reveal', auth.requirePlatformAdmin, handle(async (req) => {
+  const r = runtime.reveal(req.params.key);
+  await pa.recordSoft(null, { adminId: req.admin.id, action: pa.ACTIONS.SETTINGS_REVEALED, meta: { key: r.key } });
+  return r;
+}));
+router.post('/runtime-settings/test', auth.requirePlatformAdmin, handle(async (req) => {
+  const target = req.body && req.body.target;
+  if (typeof target !== 'string' || !Object.prototype.hasOwnProperty.call(TESTS, target)) throw propError(400, 'target must be whatsapp, slack, smtp or sentry');
+  const r = await TESTS[target]();
+  await pa.recordSoft(null, { adminId: req.admin.id, action: pa.ACTIONS.SETTINGS_TESTED, meta: { target, ok: r.ok } });
+  return r;
+}));
+router.get('/stats', auth.requirePlatformAdmin, handle((req) => svc.stats(req.admin)));
+
+// Ends a session. Accepts the support token itself (the Exit button) or a platform token with the session id.
+async function endPrincipal(req, res, next) {
+  const token = auth.bearer(req);
+  if (!token) return res.status(401).json({ error: 'unauthorized' });
+  let payload;
+  try { payload = session.verify(token); } catch (_e) { return res.status(401).json({ error: 'unauthorized' }); }
+  if (payload.imp) {
+    const open = await session.loadSession(payload.imp, payload.apub, payload.sub);
+    if (!open) return res.status(401).json({ error: 'unauthorized' });
+    req.principal = { sessionId: String(payload.imp).toLowerCase() };
+    return next();
+  }
+  return auth.requirePlatformAdmin(req, res, (err) => { if (err) return next(err); req.principal = { admin: req.admin }; return next(); });
+}
+router.post('/impersonation/end', endPrincipal, handle((req) => svc.endImpersonation(req.principal, req.body)));
+void pool;
+
+module.exports = router;

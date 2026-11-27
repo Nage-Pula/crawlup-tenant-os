@@ -1,0 +1,72 @@
+# tenant.crawlup.in (the owner app and the public /pay/<token> page, a static Vite build). Upload this file as .htaccess in the
+# tenant.crawlup.in document root (overwrite). Source: deploy/cpanel/tenant.htaccess. Steps: docs/DEPLOY_CPANEL.md.
+# No secret belongs in this file.
+
+Options -Indexes
+
+<IfModule mod_mime.c>
+  AddType application/manifest+json .webmanifest
+</IfModule>
+
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  RewriteBase /
+
+  # 1. HTTPS. Certificate validation paths (AutoSSL) are left alone.
+  RewriteCond %{REQUEST_URI} !^/\.well-known/(acme-challenge|cpanel-dcv|pki-validation)/
+  RewriteCond %{HTTPS} !=on
+  RewriteRule ^ https://tenant.crawlup.in%{REQUEST_URI} [R=301,L]
+
+  # 2. Never serve dot files (the folder .well-known is the one exception).
+  RewriteRule (^|/)\.(?!well-known) - [F]
+
+  # 3. Single page app. The PWA files are real files and are never rewritten to the app page (a worker or manifest served as HTML
+  #    is rejected by the browser).
+  RewriteRule ^index\.html$ - [L]
+  RewriteRule ^(sw\.js|manifest\.webmanifest|offline\.html|apple-touch-icon\.png|pwa-[a-z0-9x-]+\.png)$ - [L]
+  # A built file that no longer exists is a real 404, never the app page (an old script must not come back as HTML).
+  RewriteRule ^assets/ - [L]
+  # Every other path that is not a file or a folder (the owner screens and /pay/<token>) is the app. The app answers an unknown
+  # pay token with its own not found view.
+  RewriteCond %{REQUEST_FILENAME} !-f
+  RewriteCond %{REQUEST_FILENAME} !-d
+  RewriteRule . /index.html [L]
+</IfModule>
+
+<IfModule mod_headers.c>
+  # Security headers on every response.
+  Header always set X-Content-Type-Options "nosniff"
+  Header always set Referrer-Policy "strict-origin-when-cross-origin"
+  Header always set X-Frame-Options "DENY"
+  Header always set Content-Security-Policy "frame-ancestors 'none'"
+  # HSTS: leave commented. Remove the # only after https://tenant.crawlup.in works everywhere and you accept that browsers will
+  # refuse plain http for a year. No includeSubDomains.
+  # Header always set Strict-Transport-Security "max-age=31536000"
+
+  # The pay link carries a secret in the address, so it must never be sent on in a Referer header. (The page keeps its own
+  # noindex tag in its head; nothing here changes that.)
+  <If "%{THE_REQUEST} =~ m#^[A-Z]+ /pay/#">
+    Header always set Referrer-Policy "no-referrer"
+  </If>
+
+  # The service worker and the files that decide what is cached are always revalidated, so a new release is seen at once.
+  <FilesMatch "^(sw\.js|index\.html|offline\.html|manifest\.webmanifest)$">
+    Header set Cache-Control "no-cache"
+  </FilesMatch>
+  # Hashed build files never change: a year. (No "always": a 404 must never be cached for a year.)
+  <If "%{REQUEST_URI} =~ m#^/assets/#">
+    Header set Cache-Control "public, max-age=31536000, immutable"
+  </If>
+  # The app page itself (any path that falls back to index.html) is not cached either.
+  <If "%{REQUEST_URI} !~ m#^/(assets/|sw\.js|offline\.html|manifest\.webmanifest|apple-touch-icon\.png|pwa-|crawlup-logo\.png)#">
+    Header set Cache-Control "no-cache"
+  </If>
+  # Icons: a day.
+  <FilesMatch "^(apple-touch-icon\.png|pwa-[a-z0-9x-]+\.png|crawlup-logo\.png)$">
+    Header set Cache-Control "public, max-age=86400"
+  </FilesMatch>
+</IfModule>
+
+<IfModule mod_deflate.c>
+  AddOutputFilterByType DEFLATE text/html text/plain text/css text/xml text/javascript application/javascript application/json application/manifest+json application/xml image/svg+xml
+</IfModule>

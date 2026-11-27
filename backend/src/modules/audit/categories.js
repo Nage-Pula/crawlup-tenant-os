@@ -1,0 +1,36 @@
+'use strict';
+
+// The one map from an audit action name to the category the Activity screen filters on (Brick POL1). A test checks that every action in
+// actions.js has a category, so a new action can not be left out of the filter.
+
+const { ACTIONS } = require('./actions');
+
+const A = ACTIONS;
+const CATEGORIES = Object.freeze({
+  tenancy: {
+    label: 'Tenancy',
+    actions: [A.TENANT_CREATE, A.TENANT_UPDATE, A.TENANT_ARCHIVE, A.TENANCY_ASSIGN, A.TENANCY_UPDATE, A.TENANCY_END, A.TENANCY_DOCUMENT_TEXT, A.TENANCY_OPENING_APPLIED, A.IMPORT_COMMITTED, A.IMPORT_REVERSED],
+  },
+  rent: {
+    label: 'Rent and charges',
+    actions: [A.TENANCY_RENT_CHANGED, A.TENANCY_RENT_ESCALATED, A.SHARING_RENT_UPDATE, A.RECURRING_CHARGE_UPDATE, A.UTILITY_ACCOUNT_UPDATE, A.METER_READING_CREATE, A.UTILITY_BILL_CREATE, A.UTILITY_BILL_UPDATE, A.UTILITY_BILL_DISTRIBUTED, A.UTILITY_BILL_REVERSED, A.UTILITY_BILL_REJECTED],
+  },
+  payments: {
+    label: 'Payments and verification',
+    actions: [A.RENT_PAYMENT_RECORDED, A.RENT_PAYMENT_REVERSED, A.DEPOSIT_REFUNDED, A.PAYMENT_SUBMISSION_CREATE, A.PAYMENT_SUBMISSION_APPROVE, A.PAYMENT_SUBMISSION_REJECT, A.PAY_LINK_CREATE, A.PAY_LINK_REVOKE],
+  },
+  property: {
+    label: 'Property and units',
+    actions: [A.PROPERTY_CREATE, A.PROPERTY_UPDATE, A.PROPERTY_DELETE, A.PROPERTY_CONFIG_UPDATE, A.BUILDING_CREATE, A.BUILDING_UPDATE, A.BUILDING_DELETE, A.FLOOR_CREATE, A.FLOOR_UPDATE, A.FLOOR_DELETE, A.ROOM_CREATE, A.ROOM_UPDATE, A.ROOM_DELETE, A.BED_CREATE, A.BED_UPDATE, A.BED_DELETE, A.METER_GROUP_CREATE, A.METER_GROUP_UPDATE, A.METER_GROUP_DELETE],
+  },
+  auth: {
+    label: 'Auth and security',
+    actions: [A.AUTH_LOGIN_OTP, A.AUTH_LOGIN_PASSWORD, A.AUTH_PASSWORD_SET, A.AUTH_LOGIN_BACKUP_CODE, A.AUTH_LOGIN_TRUSTED, A.AUTH_BACKUP_CODES_MADE, A.AUTH_DEVICES_REVOKED, A.AUTH_LOGIN_WHATSAPP_OTP, A.AUTH_2FA_METHOD_SET, A.ACCOUNT_UPDATE, A.STAFF_CREATE, A.STAFF_UPDATE, A.STAFF_DEACTIVATE, A.SUPPORT_VIEWED, A.SUPPORT_ENDED],
+  },
+});
+
+const KEYS = Object.keys(CATEGORIES);
+const actionsOf = (key) => (CATEGORIES[key] ? CATEGORIES[key].actions.filter(Boolean) : null);
+const categoryOf = (action) => KEYS.find((k) => CATEGORIES[k].actions.includes(action)) || null;
+
+module.exports = { CATEGORIES, KEYS, actionsOf, categoryOf };

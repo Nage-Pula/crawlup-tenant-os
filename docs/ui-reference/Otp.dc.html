@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Verify OTP</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Space+Grotesk:wght@500;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:inherit;text-decoration:none}
+input{outline:none}
+input:focus{border-color:#F37021 !important}
+</style>
+</helmet>
+<div style="width: 320px; height: 844px; box-sizing: border-box; position: relative; overflow: hidden; background: linear-gradient(180deg, #E4EEFF 0%, #F5F8FE 50%, #FFF0E3 100%); font-family: 'Inter', system-ui, sans-serif; color: #0F2547">
+
+  <div style="height: 300px; background: linear-gradient(160deg, #0F2A6B 0%, #1F55C9 60%, #3A7BE6 85%, #F37021 150%); border-radius: 0 0 40px 40px; position: relative; overflow: hidden; padding: 20px 24px 64px; box-sizing: border-box; display: flex; flex-direction: column; justify-content: space-between">
+    <div style="position: absolute; top: -90px; right: -90px; width: 220px; height: 220px; border-radius: 110px; background: rgba(255,255,255,0.09)"></div>
+    <a href="Login.dc.html" aria-label="Back to login" style="position: relative; width: 44px; height: 44px; border-radius: 22px; background: rgba(255,255,255,0.2); display: flex; align-items: center; justify-content: center">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"></path></svg>
+    </a>
+    <div style="position: relative; display: flex; flex-direction: column; gap: 10px; color: #FFFFFF">
+      <div style="width: 64px; height: 64px; border-radius: 20px; background: #FFFFFF; display: flex; align-items: center; justify-content: center; box-shadow: 0 12px 24px rgba(8,22,64,0.3)">
+        <img src="/_blob/bcb14962ebf89875b543eba5ca74a52c" alt="CrawlUP logo" style="width: 46px; height: 44px; object-fit: contain">
+      </div>
+      <h1 style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 26px">Verify your number</h1>
+      <span style="font-size: 14px; color: #E3ECFF">Enter the 6 digit code sent to +91 98765 43210</span>
+    </div>
+  </div>
+
+  <div style="margin: -40px 20px 0; position: relative; background: #FFFFFF; border-radius: 28px; padding: 24px 16px; box-shadow: 0 20px 40px rgba(31,79,191,0.18); display: flex; flex-direction: column; gap: 20px">
+    <div style="display: flex; gap: 6px" role="group" aria-label="One time password">
+      <input aria-label="Digit 1" inputmode="numeric" maxlength="1" value="4" style="flex: 1; min-width: 0; height: 54px; box-sizing: border-box; text-align: center; border-radius: 14px; border: 1.5px solid #CBD6EC; background: #F5F8FE; font: 700 22px 'Space Grotesk', sans-serif; color: #0F2547">
+      <input aria-label="Digit 2" inputmode="numeric" maxlength="1" value="8" style="flex: 1; min-width: 0; height: 54px; box-sizing: border-box; text-align: center; border-radius: 14px; border: 1.5px solid #CBD6EC; background: #F5F8FE; font: 700 22px 'Space Grotesk', sans-serif; color: #0F2547">
+      <input aria-label="Digit 3" inputmode="numeric" maxlength="1" value="2" style="flex: 1; min-width: 0; height: 54px; box-sizing: border-box; text-align: center; border-radius: 14px; border: 1.5px solid #CBD6EC; background: #F5F8FE; font: 700 22px 'Space Grotesk', sans-serif; color: #0F2547">
+      <input aria-label="Digit 4" inputmode="numeric" maxlength="1" value="" style="flex: 1; min-width: 0; height: 54px; box-sizing: border-box; text-align: center; border-radius: 14px; border: 1.5px solid #F37021; background: #FFFFFF; font: 700 22px 'Space Grotesk', sans-serif; color: #0F2547">
+      <input aria-label="Digit 5" inputmode="numeric" maxlength="1" value="" style="flex: 1; min-width: 0; height: 54px; box-sizing: border-box; text-align: center; border-radius: 14px; border: 1.5px solid #CBD6EC; background: #F5F8FE; font: 700 22px 'Space Grotesk', sans-serif; color: #0F2547">
+      <input aria-label="Digit 6" inputmode="numeric" maxlength="1" value="" style="flex: 1; min-width: 0; height: 54px; box-sizing: border-box; text-align: center; border-radius: 14px; border: 1.5px solid #CBD6EC; background: #F5F8FE; font: 700 22px 'Space Grotesk', sans-serif; color: #0F2547">
+    </div>
+
+    <div style="display: flex; justify-content: space-between; align-items: center; font-size: 13px; color: #4A5A73">
+      <span>Code expires in 04:32</span>
+      <button style="min-height: 44px; padding: 0 4px; border: none; background: none; font: 600 13px 'Inter', sans-serif; color: #1F5FD0; cursor: pointer">Resend code</button>
+    </div>
+
+    <a href="Main.dc.html" style="min-height: 54px; border-radius: 27px; background: linear-gradient(135deg, #1B4FC0 0%, #3A7BE6 100%); color: #FFFFFF; font-weight: 600; font-size: 16px; display: flex; align-items: center; justify-content: center; gap: 8px; box-shadow: 0 12px 24px rgba(31,79,191,0.35)">
+      Verify and continue
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg>
+    </a>
+
+    <a href="Login.dc.html" style="min-height: 44px; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 600; color: #B84A00">Change mobile number</a>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":320,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

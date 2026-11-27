@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Activity log</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Space+Grotesk:wght@500;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:inherit;text-decoration:none}
+</style>
+</helmet>
+<div style="width: 320px; height: 1480px; box-sizing: border-box; position: relative; background: linear-gradient(180deg, #E4EEFF 0%, #F5F8FE 36%, #FFF0E3 100%); font-family: 'Inter', system-ui, sans-serif; color: #0F2547; padding: 20px 16px 104px; display: flex; flex-direction: column; gap: 16px; overflow: hidden">
+
+  <div style="display: flex; flex-direction: column; gap: 2px">
+    <span style="font-size: 13px; color: #4A5A73">Everything that happened in your property</span>
+    <h1 style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 28px">Activity log</h1>
+  </div>
+
+  <div style="background: linear-gradient(180deg, #FFFFFF 0%, #EEF4FF 100%); border: 1px solid #E1E7F2; border-radius: 24px; padding: 18px 16px; display: flex; flex-direction: column; gap: 10px">
+    <div style="display: flex; justify-content: space-between; align-items: baseline">
+      <span style="font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 17px">Events this week</span>
+      <span style="font-size: 12px; color: #4A5A73">50 total</span>
+    </div>
+    <svg viewBox="0 0 326 104" width="100%" role="img" aria-label="Events per day this week: Monday 6, Tuesday 9, Wednesday 5, Thursday 11, Friday 8, Saturday 4, Sunday 7">
+      <line x1="0" y1="80" x2="326" y2="80" stroke="#E1E7F2"></line>
+      <defs><linearGradient id="barG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5D93EE"></stop><stop offset="1" stop-color="#C3D8FA"></stop></linearGradient><linearGradient id="barO" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F37021"></stop><stop offset="1" stop-color="#FFB46E"></stop></linearGradient></defs><g fill="url(#barG)">
+        <rect x="8" y="42" width="30" height="38" rx="8"></rect>
+        <rect x="54" y="23" width="30" height="57" rx="8"></rect>
+        <rect x="100" y="48" width="30" height="32" rx="8"></rect>
+        <rect x="146" y="10" width="30" height="70" rx="8"></rect>
+        <rect x="192" y="30" width="30" height="50" rx="8"></rect>
+        <rect x="238" y="55" width="30" height="25" rx="8"></rect>
+      </g>
+      <rect x="284" y="36" width="30" height="44" rx="8" fill="url(#barO)"></rect>
+      <g font-family="Inter, sans-serif" font-size="11" fill="#4A5A73" text-anchor="middle">
+        <text x="23" y="96">Mon</text><text x="69" y="96">Tue</text><text x="115" y="96">Wed</text><text x="161" y="96">Thu</text><text x="207" y="96">Fri</text><text x="253" y="96">Sat</text><text x="299" y="96" font-weight="600" fill="#0F2547">Sun</text>
+      </g>
+    </svg>
+  </div>
+
+  <div style="display: flex; gap: 8px">
+    <sc-for list="{{filters}}" as="f" hint-placeholder-count="4">
+      <button onClick="{{ f.pick }}" style="{{ f.style }}">{{ f.label }}</button>
+    </sc-for>
+  </div>
+
+  <div style="display: flex; flex-direction: column; gap: 16px">
+    <sc-for list="{{groups}}" as="g" hint-placeholder-count="2">
+      <div style="display: flex; flex-direction: column; gap: 8px">
+        <span style="font-size: 12px; font-weight: 600; letter-spacing: 0.6px; color: #4A5A73">{{ g.day }}</span>
+        <div style="background: linear-gradient(180deg, #FFFFFF 0%, #EEF4FF 100%); border: 1px solid #E1E7F2; border-radius: 22px; padding: 6px 14px; display: flex; flex-direction: column">
+          <sc-for list="{{ g.items }}" as="e" hint-placeholder-count="3">
+            <div style="display: flex; gap: 12px; align-items: flex-start; padding: 12px 0; border-bottom: 1px solid #EBEFF7">
+              <div style="{{ e.iconStyle }}">
+                <sc-if value="{{ e.isPay }}" hint-placeholder-val="{{ true }}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#174BA6" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7"></path></svg></sc-if>
+                <sc-if value="{{ e.isTenant }}" hint-placeholder-val="{{ false }}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#B84A00" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="4"></circle><path d="M2 21v-1a6 6 0 0112 0v1M19 8v6M16 11h6"></path></svg></sc-if>
+                <sc-if value="{{ e.isAlert }}" hint-placeholder-val="{{ false }}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#8F2E08" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l10 18H2z"></path><path d="M12 10v5M12 18v0"></path></svg></sc-if>
+                <sc-if value="{{ e.isRoom }}" hint-placeholder-val="{{ false }}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#4A5A73" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21V8l9-5 9 5v13"></path><path d="M9 21v-6h6v6"></path></svg></sc-if>
+              </div>
+              <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px">
+                <span style="font-size: 14px; font-weight: 600">{{ e.title }}</span>
+                <span style="font-size: 12px; color: #4A5A73">{{ e.note }}</span>
+              </div>
+              <span style="font-size: 12px; color: #4A5A73; white-space: nowrap; padding-top: 2px">{{ e.time }}</span>
+            </div>
+          </sc-for>
+        </div>
+      </div>
+    </sc-for>
+  </div>
+
+  <nav aria-label="Main" style="position: absolute; left: 12px; right: 12px; bottom: 16px; height: 68px; background: linear-gradient(135deg, #0F2A6B 0%, #1F4FBF 100%); border-radius: 34px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); padding: 6px">
+    <a href="Main.dc.html" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; color: #C5D2EA; font-size: 11px; font-weight: 500">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#C5D2EA" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-8 9 8v10H3z"></path></svg>Home</a>
+    <a href="Rooms.dc.html" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; color: #C5D2EA; font-size: 11px; font-weight: 500">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#C5D2EA" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="2"></rect><rect x="14" y="3" width="7" height="7" rx="2"></rect><rect x="3" y="14" width="7" height="7" rx="2"></rect><rect x="14" y="14" width="7" height="7" rx="2"></rect></svg>Rooms</a>
+    <a href="Rent.dc.html" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; color: #C5D2EA; font-size: 11px; font-weight: 500">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#C5D2EA" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="6" width="20" height="13" rx="3"></rect><path d="M2 11h20"></path></svg>Rent</a>
+    <a href="Activity.dc.html" aria-current="page" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; border-radius: 28px; background: linear-gradient(135deg, #FF8A3D 0%, #FFB46E 100%); color: #0F2547; font-size: 11px; font-weight: 600">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#0F2547" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h4l3-8 4 16 3-8h4"></path></svg>Activity</a>
+  </nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":320,"height":1480}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { filter: 'all' };
+  }
+  renderVals() {
+    const days = [
+      { day: 'TODAY', items: [
+        ['pay', 'Rent received, Room 101', 'Bed A paid via UPI', '10 min ago'],
+        ['tenant', 'New tenant moved in', 'Room 204, Bed B', '2 h ago'],
+        ['alert', 'Rent overdue, Room 303', '3 days late, reminder queued', '5 h ago'],
+        ['room', 'Room 104 updated', 'Rent changed to ₹6,000 per bed', '6 h ago']
+      ] },
+      { day: 'YESTERDAY', items: [
+        ['pay', 'Rent received, Room 201', 'Bed B paid in cash', '6:40 PM'],
+        ['alert', 'Meter group B', 'Reading not entered for November', '2:15 PM'],
+        ['tenant', 'Move-out requested', 'Room 102, Bed C, leaving 30 Nov', '11:05 AM']
+      ] },
+      { day: 'FRIDAY', items: [
+        ['room', 'Floor 3 added', 'Rooms 301 and 303 created with beds', '4:30 PM'],
+        ['pay', 'Rent received, Room 204', 'Bed A paid via UPI', '10:12 AM']
+      ] }
+    ];
+    const iconBg = { pay: '#DCE9FD', tenant: '#FFE9D6', alert: '#FDE3D3', room: '#E8EDF6' };
+    const f = this.state.filter;
+    const groups = days
+      .map((d) => ({
+        day: d.day,
+        items: d.items
+          .filter((e) => f === 'all' || e[0] === f)
+          .map((e) => ({
+            title: e[1], note: e[2], time: e[3],
+            isPay: e[0] === 'pay', isTenant: e[0] === 'tenant', isAlert: e[0] === 'alert', isRoom: e[0] === 'room',
+            iconStyle: 'width: 38px; height: 38px; border-radius: 19px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; background: ' + iconBg[e[0]] + ';'
+          }))
+      }))
+      .filter((g) => g.items.length > 0);
+    const filters = [['all', 'All'], ['pay', 'Payments'], ['tenant', 'Tenants'], ['alert', 'Alerts']].map((x) => ({
+      label: x[1],
+      pick: () => this.setState({ filter: x[0] }),
+      style: 'flex: 1; min-height: 44px; border-radius: 22px; font: 600 12px Inter, sans-serif; cursor: pointer; ' + (f === x[0] ? 'background: linear-gradient(135deg, #1B4FC0 0%, #3A7BE6 100%); color: #FFFFFF; border: 1px solid #1B4FC0;' : 'background: #FFFFFF; color: #0F2547; border: 1px solid #D3DBEA;')
+    }));
+    return { groups, filters };
+  }
+}
+</script>
+</body>
+</html>

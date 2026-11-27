@@ -1,0 +1,22 @@
+User-agent: *
+Allow: /
+Disallow: /api/
+Disallow: /platform
+Disallow: /otp
+Disallow: /pay/
+Disallow: /home
+Disallow: /account
+Disallow: /team
+Disallow: /rooms
+Disallow: /rent
+Disallow: /tenants
+Disallow: /tenancies
+Disallow: /payments
+Disallow: /bills
+Disallow: /meters
+Disallow: /reports
+Disallow: /activity
+Disallow: /verify
+Disallow: /properties
+
+Sitemap: https://tenant.crawlup.in/sitemap.xml

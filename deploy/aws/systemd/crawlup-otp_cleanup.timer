@@ -1,0 +1,12 @@
+# Deletes expired one time codes and old login throttle rows: every hour at :07 UTC (:37 IST).
+[Unit]
+Description=CrawlUP otp_cleanup, hourly at :07 UTC (:37 IST)
+
+[Timer]
+OnCalendar=*-*-* *:07:00 UTC
+Persistent=true
+AccuracySec=1min
+Unit=crawlup-job@otp_cleanup.service
+
+[Install]
+WantedBy=timers.target

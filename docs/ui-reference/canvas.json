@@ -1,0 +1,600 @@
+{
+  "v": 3,
+  "attachments": {},
+  "boards": {
+    "Activity.dc.html": {
+      "h": 1480,
+      "is_interactive": true,
+      "title": "4 Activity log",
+      "w": 320,
+      "x": 1200,
+      "y": 0
+    },
+    "AddRoom.dc.html": {
+      "h": 1180,
+      "is_interactive": true,
+      "title": "5 Add room",
+      "w": 320,
+      "x": 1200,
+      "y": 1600
+    },
+    "DashSidebar.dc.html": {
+      "h": 1000,
+      "is_interactive": true,
+      "title": "D1 Dashboard (selected: sidebar nav)",
+      "w": 1280,
+      "x": 0,
+      "y": 3300
+    },
+    "DeskActivity.dc.html": {
+      "h": 1000,
+      "is_interactive": true,
+      "title": "D5 Activity",
+      "w": 1280,
+      "x": 1360,
+      "y": 5540
+    },
+    "DeskRent.dc.html": {
+      "h": 1000,
+      "is_interactive": true,
+      "title": "D3 Rent",
+      "w": 1280,
+      "x": 1360,
+      "y": 4420
+    },
+    "DeskReports.dc.html": {
+      "h": 1000,
+      "is_interactive": true,
+      "title": "D6 Reports",
+      "w": 1280,
+      "x": 0,
+      "y": 6660
+    },
+    "DeskRooms.dc.html": {
+      "h": 1000,
+      "is_interactive": true,
+      "title": "D2 Rooms and beds",
+      "w": 1280,
+      "x": 0,
+      "y": 4420
+    },
+    "DeskTenants.dc.html": {
+      "h": 1000,
+      "is_interactive": true,
+      "title": "D4 Tenants",
+      "w": 1280,
+      "x": 0,
+      "y": 5540
+    },
+    "Login.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "0 Login",
+      "w": 320,
+      "x": 400,
+      "y": 1600
+    },
+    "Main.dc.html": {
+      "h": 1480,
+      "is_interactive": true,
+      "print": "flow",
+      "title": "1 Dashboard",
+      "w": 320,
+      "x": 0,
+      "y": 0
+    },
+    "Otp.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "0 OTP",
+      "w": 320,
+      "x": 800,
+      "y": 1600
+    },
+    "Rent.dc.html": {
+      "h": 1480,
+      "is_interactive": true,
+      "title": "3 Rent collection",
+      "w": 320,
+      "x": 800,
+      "y": 0
+    },
+    "Rooms.dc.html": {
+      "h": 1480,
+      "is_interactive": true,
+      "title": "2 Rooms and beds",
+      "w": 320,
+      "x": 400,
+      "y": 0
+    },
+    "Splash.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "0 Splash",
+      "w": 320,
+      "x": 0,
+      "y": 1600
+    },
+    "Tenant.dc.html": {
+      "h": 1260,
+      "is_interactive": true,
+      "title": "6 Tenant profile",
+      "w": 320,
+      "x": 1600,
+      "y": 0
+    },
+    "LandingDesktop.dc.html": {
+      "x": 0,
+      "y": 8000,
+      "w": 1280,
+      "h": 4160,
+      "title": "H1 Company home, laptop",
+      "is_interactive": true
+    },
+    "LandingMobile.dc.html": {
+      "x": 1400,
+      "y": 8000,
+      "w": 320,
+      "h": 4740,
+      "title": "H2 Company home, phone (swipe sections)",
+      "is_interactive": true
+    },
+    "OwnerWizard1.dc.html": {
+      "h": 840,
+      "is_interactive": true,
+      "title": "O1 Setup wizard: pick property type",
+      "w": 320,
+      "x": 0,
+      "y": 13300
+    },
+    "OwnerWizard2.dc.html": {
+      "h": 1060,
+      "is_interactive": true,
+      "title": "O2 Setup wizard: building details + GST",
+      "w": 320,
+      "x": 400,
+      "y": 13300
+    },
+    "OwnerShops.dc.html": {
+      "h": 1250,
+      "is_interactive": true,
+      "title": "O3 Commercial: shops and offices",
+      "w": 320,
+      "x": 800,
+      "y": 13300
+    },
+    "OwnerAddShop.dc.html": {
+      "h": 1500,
+      "is_interactive": true,
+      "title": "O4 Add shop (per sq ft, GST, yearly hike)",
+      "w": 320,
+      "x": 1200,
+      "y": 13300
+    },
+    "OwnerMixed.dc.html": {
+      "h": 1260,
+      "is_interactive": true,
+      "title": "O5 Mixed use: shops + flats + PG",
+      "w": 320,
+      "x": 1600,
+      "y": 13300
+    },
+    "OwnerCoworking.dc.html": {
+      "h": 1030,
+      "is_interactive": true,
+      "title": "O6 Co-working: cabins and desks",
+      "w": 320,
+      "x": 2000,
+      "y": 13300
+    },
+    "OwnerWizardDesktop.dc.html": {
+      "h": 900,
+      "is_interactive": true,
+      "title": "OD1 Wizard on desktop",
+      "w": 1280,
+      "x": 0,
+      "y": 14950
+    },
+    "OwnerShopsDesktop.dc.html": {
+      "h": 1000,
+      "is_interactive": true,
+      "title": "OD2 Shops and offices on desktop",
+      "w": 1280,
+      "x": 1360,
+      "y": 14950
+    },
+    "TenantHome.dc.html": {
+      "h": 1010,
+      "is_interactive": true,
+      "title": "T1 Tenant home (PG tenant)",
+      "w": 320,
+      "x": 0,
+      "y": 16600
+    },
+    "TenantPay.dc.html": {
+      "h": 1250,
+      "is_interactive": true,
+      "title": "T2 Pay rent by UPI + UTR",
+      "w": 320,
+      "x": 400,
+      "y": 16600
+    },
+    "TenantPayments.dc.html": {
+      "h": 860,
+      "is_interactive": true,
+      "title": "T3 Payments history",
+      "w": 320,
+      "x": 800,
+      "y": 16600
+    },
+    "TenantHomeShop.dc.html": {
+      "h": 1190,
+      "is_interactive": true,
+      "title": "T4 Tenant home (shop, GST)",
+      "w": 320,
+      "x": 1200,
+      "y": 16600
+    },
+    "TenantReceipt.dc.html": {
+      "h": 900,
+      "is_interactive": true,
+      "title": "T5 Receipt with GST",
+      "w": 320,
+      "x": 1600,
+      "y": 16600
+    },
+    "AdminHub.dc.html": {
+      "h": 1280,
+      "is_interactive": true,
+      "title": "AD1 Settings hub (admin console)",
+      "w": 1280,
+      "x": 0,
+      "y": 18500
+    },
+    "AdminIntegrations.dc.html": {
+      "h": 1060,
+      "is_interactive": true,
+      "title": "AD2 Integrations catalog",
+      "w": 1280,
+      "x": 1360,
+      "y": 18500
+    },
+    "AdminDeveloper.dc.html": {
+      "h": 1300,
+      "is_interactive": true,
+      "title": "AD3 API keys and webhooks",
+      "w": 1280,
+      "x": 0,
+      "y": 19900
+    },
+    "AdminWebSdk.dc.html": {
+      "h": 1250,
+      "is_interactive": true,
+      "title": "AD4 Web SDK: install, domains, widgets",
+      "w": 1280,
+      "x": 1360,
+      "y": 19900
+    },
+    "AdminHubMobile.dc.html": {
+      "h": 1280,
+      "is_interactive": true,
+      "title": "AD5 Settings hub on phone",
+      "w": 320,
+      "x": 2720,
+      "y": 18500
+    },
+    "PgDefaults.dc.html": {
+      "h": 1720,
+      "is_interactive": true,
+      "title": "SM1 PG default values (set once)",
+      "w": 320,
+      "x": 0,
+      "y": 21650
+    },
+    "AddRoomSmart.dc.html": {
+      "h": 1180,
+      "is_interactive": true,
+      "title": "SM2 Add room: sharing -> auto rent and beds",
+      "w": 320,
+      "x": 400,
+      "y": 21650
+    },
+    "AssignSmart.dc.html": {
+      "h": 1120,
+      "is_interactive": true,
+      "title": "SM3 Add tenant: first bill auto calculated",
+      "w": 320,
+      "x": 800,
+      "y": 21650
+    },
+    "RoomDetailBeds.dc.html": {
+      "h": 1060,
+      "is_interactive": true,
+      "title": "SM4 Room detail: bed grid",
+      "w": 320,
+      "x": 1200,
+      "y": 21650
+    },
+    "PgDefaultsDesktop.dc.html": {
+      "h": 1180,
+      "is_interactive": true,
+      "title": "SM5 Default values on desktop (live preview)",
+      "w": 1280,
+      "x": 1600,
+      "y": 21650
+    },
+    "UtilitySetup.dc.html": {
+      "h": 1560,
+      "is_interactive": true,
+      "title": "UB1 Utilities setup (owner sets rules once)",
+      "w": 320,
+      "x": 0,
+      "y": 23820
+    },
+    "MeterReading.dc.html": {
+      "h": 1500,
+      "is_interactive": true,
+      "title": "UB2 Meter reading + photo, auto split to beds",
+      "w": 320,
+      "x": 400,
+      "y": 23820
+    },
+    "BillFetched.dc.html": {
+      "h": 1280,
+      "is_interactive": true,
+      "title": "UB3 Govt bill auto fetched (BBPS), goes to tenant",
+      "w": 320,
+      "x": 800,
+      "y": 23820
+    },
+    "TenantBillBreakup.dc.html": {
+      "h": 900,
+      "is_interactive": true,
+      "title": "UB4 Tenant sees itemised bill with reading photo",
+      "w": 320,
+      "x": 1200,
+      "y": 23820
+    },
+    "DocScan.dc.html": {
+      "h": 1540,
+      "is_interactive": true,
+      "title": "OC1 Scan Aadhaar or PAN, fields autofill (last 4 only)",
+      "w": 320,
+      "x": 0,
+      "y": 25830
+    },
+    "BillUploadOcr.dc.html": {
+      "h": 1560,
+      "is_interactive": true,
+      "title": "OC2 Upload bill, OCR reads amount, redirect to pay",
+      "w": 320,
+      "x": 400,
+      "y": 25830
+    },
+    "UtilitiesDesktop.dc.html": {
+      "h": 1180,
+      "is_interactive": true,
+      "title": "UD1 Utilities settings on desktop (3 ways bills arrive)",
+      "w": 1280,
+      "x": 0,
+      "y": 27840
+    },
+    "BillsDesktop.dc.html": {
+      "h": 1080,
+      "is_interactive": true,
+      "title": "UD2 Bills workspace on desktop (inbox + review + redirect)",
+      "w": 1280,
+      "x": 1360,
+      "y": 27840
+    }
+  },
+  "createdOnFiles": {
+    "at": "2026-11-22T12:00:00Z",
+    "v": 1
+  },
+  "designSystems": [],
+  "launch": {
+    "view": "canvas"
+  },
+  "noteOrder": [
+    "title",
+    "sample",
+    "desk_title",
+    "home_title",
+    "own_title",
+    "ten_title",
+    "ten_note",
+    "adm_title",
+    "adm_note",
+    "sm_title",
+    "sm_note",
+    "ub_title",
+    "ub_note",
+    "oc_title",
+    "oc_note",
+    "ud_title",
+    "ud_note"
+  ],
+  "notes": {
+    "desk_title": {
+      "kind": "title1",
+      "maxW": 2640,
+      "text": "Desktop and laptop layouts",
+      "w": 240,
+      "x": 0,
+      "y": 3000
+    },
+    "sample": {
+      "fill": "gray",
+      "text": "Sample data only. Amounts follow the backend (paise stored, INR shown). Tap the bottom tabs in Play mode to move between screens.",
+      "w": 420,
+      "x": 0,
+      "y": -200
+    },
+    "title": {
+      "kind": "title1",
+      "maxW": 1920,
+      "text": "PG Rental App: mobile web UI preview",
+      "w": 240,
+      "x": 0,
+      "y": -300
+    },
+    "home_title": {
+      "kind": "title1",
+      "x": 0,
+      "y": 7700,
+      "maxW": 2640,
+      "text": "Public company home page (crawlup.in)"
+    },
+    "own_title": {
+      "kind": "title1",
+      "maxW": 2640,
+      "text": "Owner app: property types and setup wizard",
+      "w": 240,
+      "x": 0,
+      "y": 13050
+    },
+    "ten_title": {
+      "kind": "title1",
+      "maxW": 2640,
+      "text": "Tenant app: what your tenants see",
+      "w": 240,
+      "x": 0,
+      "y": 16300
+    },
+    "ten_note": {
+      "fill": "gray",
+      "text": "Tenant app is a new product surface (not built yet). Tenants pay in any UPI app, enter the UTR, and the owner confirms. No payment gateway needed.",
+      "w": 420,
+      "x": 0,
+      "y": 16420
+    },
+    "adm_title": {
+      "kind": "title1",
+      "maxW": 3040,
+      "text": "Admin console: settings, integrations, developer tools",
+      "w": 240,
+      "x": 0,
+      "y": 18250
+    },
+    "adm_note": {
+      "fill": "gray",
+      "text": "Chips: Live = already built, New = next bricks, Soon = later (needs outside setup such as DLT or Meta). Sample data only.",
+      "w": 520,
+      "x": 0,
+      "y": 18380
+    },
+    "sm_title": {
+      "kind": "title1",
+      "maxW": 3040,
+      "text": "Smart defaults: set once, the app fills every room, bed and bill",
+      "w": 240,
+      "x": 0,
+      "y": 21400
+    },
+    "sm_note": {
+      "fill": "green",
+      "text": "Owner sets sharing rents, deposit, due date and monthly extras once per property. Adding a room or tenant auto-fills everything. Any single value can still be edited.",
+      "w": 520,
+      "x": 0,
+      "y": 21520
+    },
+    "ub_title": {
+      "kind": "title1",
+      "maxW": 1640,
+      "text": "Utility bills: meter photos, auto split, and BBPS fetch",
+      "w": 240,
+      "x": 0,
+      "y": 23570
+    },
+    "ub_note": {
+      "fill": "orange",
+      "text": "Green = buildable now (owner enters reading or fixed, app splits to tenants). Orange = govt bill auto fetch needs a BBPS provider (business onboarding, not a free scrape). Sample data.",
+      "w": 540,
+      "x": 0,
+      "y": 23690
+    },
+    "oc_title": {
+      "kind": "title1",
+      "maxW": 760,
+      "text": "Scan to autofill, and show bills without a gateway",
+      "w": 240,
+      "x": 0,
+      "y": 25580
+    },
+    "oc_note": {
+      "fill": "blue",
+      "text": "OCR fills tenant ID fields and reads uploaded bills (store only last 4 of any ID). No payment gateway: we only show the bill and redirect to the official site to pay. Sample data.",
+      "w": 540,
+      "x": 0,
+      "y": 25700
+    },
+    "ud_title": {
+      "kind": "title1",
+      "maxW": 2640,
+      "text": "Utilities and bills on desktop",
+      "w": 240,
+      "x": 0,
+      "y": 27590
+    },
+    "ud_note": {
+      "fill": "teal",
+      "text": "Three ways a bill arrives, no gateway: upload a photo, forward the board email (no onboarding), or BBPS auto fetch (needs a provider). The app reads it, splits to tenants, and redirects to the official site to pay.",
+      "w": 560,
+      "x": 0,
+      "y": 27710
+    }
+  },
+  "order": [
+    "Main.dc.html",
+    "Rooms.dc.html",
+    "Rent.dc.html",
+    "Activity.dc.html",
+    "Splash.dc.html",
+    "Login.dc.html",
+    "Otp.dc.html",
+    "AddRoom.dc.html",
+    "Tenant.dc.html",
+    "DashSidebar.dc.html",
+    "DeskRooms.dc.html",
+    "DeskRent.dc.html",
+    "DeskTenants.dc.html",
+    "DeskActivity.dc.html",
+    "DeskReports.dc.html",
+    "LandingDesktop.dc.html",
+    "LandingMobile.dc.html",
+    "OwnerWizard1.dc.html",
+    "OwnerWizard2.dc.html",
+    "OwnerShops.dc.html",
+    "OwnerAddShop.dc.html",
+    "OwnerMixed.dc.html",
+    "OwnerCoworking.dc.html",
+    "OwnerWizardDesktop.dc.html",
+    "OwnerShopsDesktop.dc.html",
+    "TenantHome.dc.html",
+    "TenantPay.dc.html",
+    "TenantPayments.dc.html",
+    "TenantHomeShop.dc.html",
+    "TenantReceipt.dc.html",
+    "AdminHub.dc.html",
+    "AdminIntegrations.dc.html",
+    "AdminDeveloper.dc.html",
+    "AdminWebSdk.dc.html",
+    "AdminHubMobile.dc.html",
+    "PgDefaults.dc.html",
+    "AddRoomSmart.dc.html",
+    "AssignSmart.dc.html",
+    "RoomDetailBeds.dc.html",
+    "PgDefaultsDesktop.dc.html",
+    "UtilitySetup.dc.html",
+    "MeterReading.dc.html",
+    "BillFetched.dc.html",
+    "TenantBillBreakup.dc.html",
+    "DocScan.dc.html",
+    "BillUploadOcr.dc.html",
+    "UtilitiesDesktop.dc.html",
+    "BillsDesktop.dc.html"
+  ],
+  "pages": [],
+  "title": "PG Rental App \u2013 Mobile UI Preview"
+}

@@ -1,0 +1,12 @@
+# Deletes payment screenshots 90 days after approval and 30 days after rejection: daily 03:30 UTC (09:00 IST).
+[Unit]
+Description=CrawlUP screenshot_cleanup, daily 03:30 UTC (09:00 IST)
+
+[Timer]
+OnCalendar=*-*-* 03:30:00 UTC
+Persistent=true
+AccuracySec=1min
+Unit=crawlup-job@screenshot_cleanup.service
+
+[Install]
+WantedBy=timers.target

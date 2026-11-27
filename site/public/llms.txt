@@ -1,0 +1,26 @@
+# CrawlUP IT Services
+
+> CrawlUP IT Services is a proprietary MSME IT enterprise in Guntur and Hyderabad, India. It builds its own SaaS products and custom web, SaaS and ecommerce software for other businesses. Its flagship product is Rental OS, a zero commission, WhatsApp first rent management system for PGs, hostels, apartments and commercial properties.
+
+## Pages
+
+- [Home](https://crawlup.in/): company overview, product tour, pricing, portfolio and contact
+- [Rental OS](https://crawlup.in/rental-os): the flagship product, features and plans
+- [School OS](https://crawlup.in/school-os): an upcoming product that is not built yet, with a waitlist only
+- [Client portfolio](https://crawlup.in/portfolio): live sites built by CrawlUP
+- [Contact](https://crawlup.in/contact): phones, emails, both offices and a demo form
+- [Security](https://crawlup.in/security): what is protected and what is not done yet
+- [Privacy Policy](https://crawlup.in/privacy-policy)
+- [Terms of Service](https://crawlup.in/terms)
+- [Refund Policy](https://crawlup.in/refund-policy)
+- [Data Processing Agreement](https://crawlup.in/dpa)
+- [Acceptable Use Policy](https://crawlup.in/acceptable-use)
+- [Grievance Redressal](https://crawlup.in/grievance)
+- [Full summary for AI tools](https://crawlup.in/llms-full.txt)
+
+## Contact
+
+- Support and WhatsApp: +91 8985917989, support@crawlup.in
+- Registered office phone: +91 8790663799
+- Sales: sales@crawlup.in
+- The Rental OS app: https://tenant.crawlup.in

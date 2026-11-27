@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <linearGradient id="cu-fav-bg" x1="8" y1="56" x2="56" y2="8" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0f2a6b"/>
+      <stop offset="55%" stop-color="#1f5fd0"/>
+      <stop offset="100%" stop-color="#4f46e5"/>
+    </linearGradient>
+    <linearGradient id="cu-fav-top" x1="20" y1="36" x2="54" y2="10" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#1f5fd0"/>
+      <stop offset="60%" stop-color="#4f46e5"/>
+      <stop offset="100%" stop-color="#22d3ee"/>
+    </linearGradient>
+    <linearGradient id="cu-fav-acc" x1="40" y1="8" x2="54" y2="22" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#f37021"/>
+      <stop offset="100%" stop-color="#ff8a3d"/>
+    </linearGradient>
+  </defs>
+  <rect x="2" y="2" width="60" height="60" rx="16" fill="url(#cu-fav-bg)"/>
+  <rect x="2.75" y="2.75" width="58.5" height="58.5" rx="15.25" stroke="rgba(255,255,255,0.2)" stroke-width="1.5"/>
+  <path d="M14 45L25 34L33 42L22 53H14V45Z" fill="rgba(255,255,255,0.22)"/>
+  <path d="M22 37L35 24L44 33L31 46L22 37Z" fill="rgba(255,255,255,0.55)"/>
+  <path d="M30 25L44 11H52V19L38 33L30 25Z" fill="url(#cu-fav-top)" stroke="#fff" stroke-width="2" stroke-linejoin="round"/>
+  <circle cx="48.5" cy="15.5" r="4.5" fill="url(#cu-fav-acc)" stroke="#fff" stroke-width="1.5"/>
+</svg>

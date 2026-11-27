@@ -1,0 +1,31 @@
+User-agent: *
+Allow: /
+Disallow: /api
+Disallow: /admin
+
+User-agent: Googlebot
+Allow: /
+Disallow: /api
+Disallow: /admin
+
+User-agent: Bingbot
+Allow: /
+Disallow: /api
+Disallow: /admin
+
+User-agent: GPTBot
+Allow: /
+Disallow: /api
+Disallow: /admin
+
+User-agent: ClaudeBot
+Allow: /
+Disallow: /api
+Disallow: /admin
+
+User-agent: PerplexityBot
+Allow: /
+Disallow: /api
+Disallow: /admin
+
+Sitemap: https://crawlup.in/sitemap.xml

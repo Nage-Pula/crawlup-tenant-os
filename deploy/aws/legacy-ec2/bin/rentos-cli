@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+# Runs one of the app's command line tools on the server AS THE APP USER with the production settings from /etc/rentos/backend.env,
+# without ever putting a secret on a command line or in your shell. Installed to /usr/local/bin/rentos-cli (mode 755).
+#
+#   rentos-cli migrate                   apply database migrations (take an RDS snapshot first)
+#   rentos-cli create-owner              interactive: account name, owner name, phone, password (hidden)
+#   rentos-cli reset-owner-password      interactive
+#   rentos-cli job <name>                run one job now (rent_generation, otp_cleanup, screenshot_cleanup)
+#   rentos-cli check-env                 load the production settings and report what is missing (names only)
+set -euo pipefail
+
+APP_USER="${RENTOS_APP_USER:-rentos}"
+APP_DIR="${RENTOS_APP_DIR:-/srv/rentos/current/backend}"
+ENV_FILE="${RENTOS_ENV_FILE:-/etc/rentos/backend.env}"
+NODE_BIN="${RENTOS_NODE_BIN:-/usr/bin/node}"
+
+usage() { sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2; }
+[[ $# -ge 1 ]] || usage
+
+if [[ "$(id -u)" -ne 0 ]]; then exec sudo "$0" "$@"; fi
+[[ -r "$ENV_FILE" ]] || { echo "ERROR: $ENV_FILE not found." >&2; exit 1; }
+
+extra_env=()
+case "$1" in
+  migrate)               script=(src/db/migrate.js) ;;
+  create-owner)          script=(src/db/create_owner.js); extra_env=(-E ALLOW_CREATE_OWNER=true) ;;
+  reset-owner-password)  script=(src/db/reset_owner_password.js); extra_env=(-E ALLOW_CREATE_OWNER=true) ;;
+  job)
+    [[ $# -eq 2 && "$2" =~ ^[a-z_]+$ ]] || { echo "usage: rentos-cli job <name>" >&2; exit 2; }
+    script=(src/jobs/run.js "$2") ;;
+  check-env)             script=(-e "require('./src/config/env'); console.log('environment OK')") ;;
+  *) usage ;;
+esac
+
+# --pty gives the interactive tools a real terminal (their hidden password prompt needs one); otherwise stdout and stderr are piped.
+mode=(--pipe)
+if [[ -t 0 && -t 1 ]]; then mode=(--pty); fi
+
+exec systemd-run --quiet --collect --wait "${mode[@]}" \
+  -p "User=$APP_USER" -p "Group=$APP_USER" \
+  -p "EnvironmentFile=$ENV_FILE" -p "WorkingDirectory=$APP_DIR" \
+  -p NoNewPrivileges=yes -p ProtectSystem=strict -p PrivateTmp=yes -p UMask=0077 \
+  -p ReadWritePaths=-/var/lib/rentos \
+  ${extra_env[@]+"${extra_env[@]}"} \
+  "$NODE_BIN" "${script[@]}"

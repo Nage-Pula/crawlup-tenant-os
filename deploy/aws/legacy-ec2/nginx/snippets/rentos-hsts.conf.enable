@@ -1,0 +1,2 @@
+# HSTS is ON. One year, this host only (no includeSubDomains: crawlup.in is the company site and is not covered by this server).
+add_header Strict-Transport-Security "max-age=31536000" always;

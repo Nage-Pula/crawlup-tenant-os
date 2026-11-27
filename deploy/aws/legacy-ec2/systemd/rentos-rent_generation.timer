@@ -1,0 +1,12 @@
+# Rent charges for the new month: 00:10 IST every day = 18:40 UTC the day before. Safe to run twice; a missed run is caught up.
+[Unit]
+Description=Rentos rent_generation, daily 00:10 IST (18:40 UTC)
+
+[Timer]
+OnCalendar=*-*-* 18:40:00 UTC
+Persistent=true
+AccuracySec=1s
+Unit=rentos-job@rent_generation.service
+
+[Install]
+WantedBy=timers.target

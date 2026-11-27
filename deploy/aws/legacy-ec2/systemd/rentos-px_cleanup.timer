@@ -1,0 +1,12 @@
+# Prunes raw px_analytics_event rows older than 180 days: daily 03:45 UTC (09:15 IST).
+[Unit]
+Description=Rentos px_cleanup, daily 03:45 UTC (09:15 IST)
+
+[Timer]
+OnCalendar=*-*-* 03:45:00 UTC
+Persistent=true
+AccuracySec=1min
+Unit=rentos-job@px_cleanup.service
+
+[Install]
+WantedBy=timers.target

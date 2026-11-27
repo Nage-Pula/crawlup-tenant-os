@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Login</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Space+Grotesk:wght@500;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:inherit;text-decoration:none}
+input::placeholder{color:#6B7A94}
+</style>
+</helmet>
+<div style="width: 320px; height: 844px; box-sizing: border-box; position: relative; overflow: hidden; background: linear-gradient(180deg, #E4EEFF 0%, #F5F8FE 50%, #FFF0E3 100%); font-family: 'Inter', system-ui, sans-serif; color: #0F2547">
+
+  <div style="height: 330px; background: linear-gradient(160deg, #0F2A6B 0%, #1F55C9 60%, #3A7BE6 85%, #F37021 150%); border-radius: 0 0 44px 44px; position: relative; overflow: hidden; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; padding: 24px 28px 70px; box-sizing: border-box">
+    <div style="position: absolute; top: -90px; right: -90px; width: 240px; height: 240px; border-radius: 120px; background: rgba(255,255,255,0.09)"></div>
+    <div style="position: relative; width: 104px; height: 104px; border-radius: 30px; background: #FFFFFF; display: flex; align-items: center; justify-content: center; box-shadow: 0 16px 32px rgba(8,22,64,0.35)">
+      <img src="/_blob/bcb14962ebf89875b543eba5ca74a52c" alt="CrawlUP logo" style="width: 76px; height: 74px; object-fit: contain">
+    </div>
+    <div style="position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; color: #FFFFFF">
+      <h1 style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 28px">Welcome back</h1>
+      <span style="font-size: 14px; color: #E3ECFF">Log in with your mobile number</span>
+    </div>
+  </div>
+
+  <div style="margin: -56px 20px 0; position: relative; background: #FFFFFF; border-radius: 28px; padding: 24px 20px; box-shadow: 0 20px 40px rgba(31,79,191,0.18); display: flex; flex-direction: column; gap: 18px">
+    <div style="display: flex; flex-direction: column; gap: 8px">
+      <label for="phone" style="font-size: 13px; font-weight: 600; color: #34456B">Mobile number</label>
+      <div style="display: flex; gap: 10px">
+        <div style="min-height: 52px; box-sizing: border-box; padding: 0 14px; border-radius: 16px; border: 1.5px solid #CBD6EC; background: #F5F8FE; display: flex; align-items: center; font-weight: 600; font-size: 16px">+91</div>
+        <input id="phone" type="tel" inputmode="numeric" placeholder="98765 43210" style="flex: 1; min-width: 0; min-height: 52px; box-sizing: border-box; padding: 0 16px; border-radius: 16px; border: 1.5px solid #1F5FD0; background: #FFFFFF; font: 500 16px 'Inter', sans-serif; color: #0F2547; outline: none">
+      </div>
+    </div>
+
+    <a href="Otp.dc.html" style="min-height: 54px; border-radius: 27px; background: linear-gradient(135deg, #1B4FC0 0%, #3A7BE6 100%); color: #FFFFFF; font-weight: 600; font-size: 16px; display: flex; align-items: center; justify-content: center; gap: 8px; box-shadow: 0 12px 24px rgba(31,79,191,0.35)">
+      Send OTP
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg>
+    </a>
+
+    <div style="display: flex; align-items: center; gap: 12px; color: #4A5A73; font-size: 12px"><span style="flex: 1; height: 1px; background: #E1E7F2"></span>or<span style="flex: 1; height: 1px; background: #E1E7F2"></span></div>
+
+    <a href="Main.dc.html" style="min-height: 52px; border-radius: 26px; border: 1.5px solid #CBD6EC; background: #FFFFFF; color: #0F2547; font-weight: 600; font-size: 15px; display: flex; align-items: center; justify-content: center; gap: 8px">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#F37021" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="3"></rect><path d="M8 11V8a4 4 0 018 0v3"></path></svg>
+      Use password instead
+    </a>
+  </div>
+
+  <div style="position: absolute; left: 0; right: 0; bottom: 28px; text-align: center; font-size: 12px; color: #4A5A73; padding: 0 40px">By continuing you agree to the Terms and Privacy Policy</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":320,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

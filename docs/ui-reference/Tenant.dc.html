@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Tenant profile</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Space+Grotesk:wght@500;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:inherit;text-decoration:none}
+</style>
+</helmet>
+<div style="width: 320px; height: 1260px; box-sizing: border-box; position: relative; overflow: hidden; background: linear-gradient(180deg, #E4EEFF 0%, #F5F8FE 36%, #FFF0E3 100%); font-family: 'Inter', system-ui, sans-serif; color: #0F2547; padding-bottom: 24px">
+
+  <div style="height: 240px; background: linear-gradient(160deg, #0F2A6B 0%, #1F55C9 60%, #3A7BE6 85%, #F37021 150%); border-radius: 0 0 36px 36px; position: relative; overflow: hidden; padding: 20px 16px; box-sizing: border-box; display: flex; flex-direction: column; justify-content: space-between">
+    <div style="position: absolute; top: -80px; right: -80px; width: 200px; height: 200px; border-radius: 100px; background: rgba(255,255,255,0.09)"></div>
+    <div style="position: relative; display: flex; justify-content: space-between; align-items: center">
+      <a href="Rent.dc.html" aria-label="Back to rent" style="width: 44px; height: 44px; border-radius: 22px; background: rgba(255,255,255,0.2); display: flex; align-items: center; justify-content: center">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"></path></svg>
+      </a>
+      <button aria-label="Edit tenant" style="width: 44px; height: 44px; border-radius: 22px; border: none; background: rgba(255,255,255,0.2); display: flex; align-items: center; justify-content: center; cursor: pointer">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"></path></svg>
+      </button>
+    </div>
+    <div style="position: relative; display: flex; align-items: center; gap: 14px; color: #FFFFFF">
+      <div style="width: 68px; height: 68px; border-radius: 34px; background: linear-gradient(135deg, #FF8A3D, #FFB46E); color: #0F2547; display: flex; align-items: center; justify-content: center; font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 24px; flex-shrink: 0; border: 3px solid #FFFFFF">RK</div>
+      <div style="display: flex; flex-direction: column; gap: 4px; min-width: 0">
+        <h1 style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 24px">Ravi Kumar</h1>
+        <span style="font-size: 13px; color: #E3ECFF">Room 101, Bed A</span>
+        <span style="align-self: flex-start; font-size: 11px; font-weight: 600; padding: 3px 10px; border-radius: 10px; background: #DCE9FD; color: #174BA6">Rent paid</span>
+      </div>
+    </div>
+  </div>
+
+  <div style="padding: 0 16px; display: flex; flex-direction: column; gap: 16px; margin-top: 16px">
+
+    <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px">
+      <a href="tel:+919876543210" style="min-height: 72px; border-radius: 18px; background: linear-gradient(180deg, #FFFFFF 0%, #E3EDFF 100%); border: 1px solid #E1E7F2; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; font-size: 12px; font-weight: 500">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#1F5FD0" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 005 5L15 13l5 2v4a2 2 0 01-2 2A16 16 0 013 6a2 2 0 012-2z"></path></svg>Call</a>
+      <button style="min-height: 72px; border-radius: 18px; background: linear-gradient(180deg, #FFFFFF 0%, #E3EDFF 100%); border: 1px solid #E1E7F2; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; font: 500 12px 'Inter', sans-serif; color: #0F2547; cursor: pointer">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#1F5FD0" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"></path></svg>Message</button>
+      <button style="min-height: 72px; border-radius: 18px; background: linear-gradient(180deg, #FFFFFF 0%, #FFE9D6 100%); border: 1px solid #F6D7BC; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; font: 500 12px 'Inter', sans-serif; color: #0F2547; cursor: pointer">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#B84A00" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 10-12 0c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.7 21a2 2 0 01-3.4 0"></path></svg>Remind</button>
+    </div>
+
+    <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px">
+      <div style="background: linear-gradient(135deg, #1B4FC0 0%, #3A7BE6 100%); border-radius: 20px; padding: 14px; color: #FFFFFF; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 12px; color: #E3ECFF">Monthly rent</span><span style="font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 24px">₹9,000</span></div>
+      <div style="background: linear-gradient(180deg, #FFFFFF 0%, #EEF4FF 100%); border: 1px solid #E1E7F2; border-radius: 20px; padding: 14px; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 12px; color: #4A5A73">Deposit held</span><span style="font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 24px">₹18,000</span></div>
+      <div style="background: linear-gradient(180deg, #FFFFFF 0%, #EEF4FF 100%); border: 1px solid #E1E7F2; border-radius: 20px; padding: 14px; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 12px; color: #4A5A73">Moved in</span><span style="font-weight: 600; font-size: 15px">12 Jun 2026</span></div>
+      <div style="background: linear-gradient(180deg, #FFFFFF 0%, #EEF4FF 100%); border: 1px solid #E1E7F2; border-radius: 20px; padding: 14px; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 12px; color: #4A5A73">Next due</span><span style="font-weight: 600; font-size: 15px">1 Dec 2026</span></div>
+    </div>
+
+    <div style="background: linear-gradient(180deg, #FFFFFF 0%, #EEF4FF 100%); border: 1px solid #E1E7F2; border-radius: 24px; padding: 16px 14px; display: flex; flex-direction: column; gap: 12px">
+      <span style="font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 16px">Payment history</span>
+      <svg viewBox="0 0 280 92" width="100%" role="img" aria-label="Six months of rent, all paid on time except August which was paid late">
+        <defs>
+          <linearGradient id="tb" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5D93EE"></stop><stop offset="1" stop-color="#C3D8FA"></stop></linearGradient>
+          <linearGradient id="to" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F37021"></stop><stop offset="1" stop-color="#FFB46E"></stop></linearGradient>
+        </defs>
+        <line x1="0" y1="70" x2="280" y2="70" stroke="#E1E7F2"></line>
+        <rect x="6" y="12" width="32" height="58" rx="8" fill="url(#tb)"></rect>
+        <rect x="52" y="12" width="32" height="58" rx="8" fill="url(#tb)"></rect>
+        <rect x="98" y="30" width="32" height="40" rx="8" fill="url(#to)"></rect>
+        <rect x="144" y="12" width="32" height="58" rx="8" fill="url(#tb)"></rect>
+        <rect x="190" y="12" width="32" height="58" rx="8" fill="url(#tb)"></rect>
+        <rect x="236" y="12" width="32" height="58" rx="8" fill="url(#tb)"></rect>
+        <g font-family="Inter, sans-serif" font-size="10" fill="#4A5A73" text-anchor="middle"><text x="22" y="86">Jun</text><text x="68" y="86">Jul</text><text x="114" y="86">Aug</text><text x="160" y="86">Sep</text><text x="206" y="86">Oct</text><text x="252" y="86">Nov</text></g>
+      </svg>
+      <div style="display: flex; gap: 14px; font-size: 11px; color: #4A5A73"><span style="display: flex; align-items: center; gap: 6px"><span style="width: 12px; height: 12px; border-radius: 4px; background: #3A7BE6"></span>On time</span><span style="display: flex; align-items: center; gap: 6px"><span style="width: 12px; height: 12px; border-radius: 4px; background: #F37021"></span>Paid late</span></div>
+      <div style="display: flex; flex-direction: column">
+        <div style="display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-top: 1px solid #EBEFF7"><div style="display: flex; flex-direction: column"><span style="font-size: 14px; font-weight: 600">November rent</span><span style="font-size: 12px; color: #4A5A73">UPI, 1 Nov</span></div><span style="font-size: 14px; font-weight: 600; color: #1F5FD0">₹9,000</span></div>
+        <div style="display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-top: 1px solid #EBEFF7"><div style="display: flex; flex-direction: column"><span style="font-size: 14px; font-weight: 600">October rent</span><span style="font-size: 12px; color: #4A5A73">UPI, 2 Oct</span></div><span style="font-size: 14px; font-weight: 600; color: #1F5FD0">₹9,000</span></div>
+        <div style="display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-top: 1px solid #EBEFF7"><div style="display: flex; flex-direction: column"><span style="font-size: 14px; font-weight: 600">September rent</span><span style="font-size: 12px; color: #4A5A73">Cash, 1 Sep</span></div><span style="font-size: 14px; font-weight: 600; color: #1F5FD0">₹9,000</span></div>
+      </div>
+    </div>
+
+    <div style="background: linear-gradient(180deg, #FFFFFF 0%, #EEF4FF 100%); border: 1px solid #E1E7F2; border-radius: 24px; padding: 16px 14px; display: flex; flex-direction: column; gap: 4px">
+      <span style="font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 16px; margin-bottom: 4px">Details</span>
+      <div style="display: flex; justify-content: space-between; padding: 10px 0; border-top: 1px solid #EBEFF7; font-size: 14px"><span style="color: #4A5A73">Mobile</span><span style="font-weight: 600">+91 98765 43210</span></div>
+      <div style="display: flex; justify-content: space-between; padding: 10px 0; border-top: 1px solid #EBEFF7; font-size: 14px"><span style="color: #4A5A73">Meter group</span><span style="font-weight: 600">Group A</span></div>
+      <div style="display: flex; justify-content: space-between; padding: 10px 0; border-top: 1px solid #EBEFF7; font-size: 14px"><span style="color: #4A5A73">ID proof</span><span style="font-weight: 600">Uploaded</span></div>
+    </div>
+
+    <button style="min-height: 52px; border-radius: 26px; border: 1.5px solid #E0B9A0; background: #FFFFFF; color: #8F2E08; font: 600 14px 'Inter', sans-serif; cursor: pointer">Start move-out</button>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":320,"height":1260}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

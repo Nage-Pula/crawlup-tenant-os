@@ -1,0 +1,495 @@
+import { lazy, Suspense, useEffect, useState } from 'react';
+
+// recharts lives in its own chunk, so the rest of the platform area does not download it.
+const ProductHealth = lazy(() => import('./ProductHealth.jsx'));
+import { Link, NavLink, Navigate, Route, Routes, useNavigate, useParams } from 'react-router-dom';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { clearPlatformToken, createAccount, getAccount, getPlatformToken, getStats, listAccounts, listAudit, listLeads, listRegistrations, listUsers, platformLogin, resetAuthenticator, setPlatformToken, startSupport, updateAccount, updateUser } from './api.js';
+import QRCode from 'qrcode';
+import AuthenticatorQr from '../components/AuthenticatorQr.jsx';
+import { setToken } from '../api/client.js';
+import Button from '../components/Button.jsx';
+import Card from '../components/Card.jsx';
+import Chip from '../components/Chip.jsx';
+import ChipRow from '../components/ChipRow.jsx';
+import Badge from '../components/Badge.jsx';
+import Field from '../components/Field.jsx';
+import EmptyState from '../components/EmptyState.jsx';
+import ErrorState from '../components/ErrorState.jsx';
+import { Dialog } from '../components/Dialog.jsx';
+import { ScreenSkeleton } from '../components/Spinner.jsx';
+import SettingsPage from './RuntimeSettings.jsx';
+
+const when = (iso) => (iso ? new Date(iso).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : '');
+
+function Shell({ children, onSignOut }) {
+  return (
+    <div className="plat">
+      <header className="plat-bar">
+        <strong className="plat-brand">CrawlUP Platform</strong>
+        <nav className="plat-nav" aria-label="Platform">
+          <NavLink to="/platform" end>Accounts</NavLink>
+          <NavLink to="/platform/registrations">Registrations</NavLink>
+          <NavLink to="/platform/users">People</NavLink>
+          <NavLink to="/platform/leads">Leads</NavLink>
+          <NavLink to="/platform/product">Product</NavLink>
+          <NavLink to="/platform/settings">Settings</NavLink>
+          <NavLink to="/platform/audit">Audit</NavLink>
+        </nav>
+        <button type="button" className="btn ghost" onClick={onSignOut}>Sign out</button>
+      </header>
+      <main className="plat-main">{children}</main>
+    </div>
+  );
+}
+
+function Login({ onSignedIn }) {
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [totp, setTotp] = useState('');
+  const [error, setError] = useState('');
+  const login = useMutation({
+    mutationFn: () => platformLogin({ email: email.trim(), password, totp: totp.trim() }),
+    onSuccess: (r) => { setPlatformToken(r.token); onSignedIn(); },
+    onError: (e) => setError(e.status === 429 ? 'Too many attempts. Try again later.' : e.status === 401 ? 'Those details are not right.' : e.message),
+  });
+  return (
+    <div className="plat plat-login">
+      <form className="card plat-form" onSubmit={(e) => { e.preventDefault(); setError(''); login.mutate(); }}>
+        <h1 style={{ fontSize: 22 }}>CrawlUP Platform</h1>
+        <p className="muted">Staff sign in. A 6 digit code from your authenticator app is required.</p>
+        <Field label="Email" type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} />
+        <Field label="Password" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+        <Field label="6 digit code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={totp} onChange={(e) => setTotp(e.target.value.replace(/\D/g, ''))} />
+        {error ? <p className="field-error" role="alert">{error}</p> : null}
+        <Button type="submit" block disabled={login.isPending || !email || !password || totp.length !== 6}>{login.isPending ? 'Signing in' : 'Sign in'}</Button>
+      </form>
+    </div>
+  );
+}
+
+const PLANS = [{ k: '', l: 'All plans' }, { k: 'free', l: 'Free' }, { k: 'trial', l: 'Trial' }, { k: 'pro', l: 'Pro' }];
+const STATUSES = [{ k: '', l: 'Any status' }, { k: 'active', l: 'Active' }, { k: 'suspended', l: 'Suspended' }];
+
+function InviteDialog({ onClose }) {
+  const qc = useQueryClient();
+  const [f, setF] = useState({ business_name: '', name: '', phone: '', email: '', city: '', plan: 'trial' });
+  const [error, setError] = useState('');
+  const [made, setMade] = useState(null);
+  const make = useMutation({
+    mutationFn: () => createAccount({ ...f, phone: f.phone.trim(), email: f.email.trim() }),
+    onSuccess: (r) => { setMade(r); qc.invalidateQueries({ queryKey: ['plat-accounts'] }); qc.invalidateQueries({ queryKey: ['plat-regs'] }); },
+    onError: (e) => setError(e.status === 409 ? 'That mobile number already has an owner account.' : e.message),
+  });
+  const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
+  const ready = f.business_name.trim().length >= 2 && f.name.trim().length >= 2 && f.phone.replace(/\D/g, '').length >= 10 && f.email.includes('@') && f.city.trim().length >= 2;
+  return (
+    <Dialog title={made ? 'Account opened' : 'Open an account for a host'} onClose={onClose} busy={make.isPending}>
+      <div className="stack">
+        {made ? (
+          <>
+            <p className="muted">Show this QR to the host. They scan it in an authenticator app and log in with their mobile number and the 6 digit code. The QR is not stored anywhere, so keep this window open until they have scanned it.</p>
+            <AuthenticatorQr uri={made.otpauth_uri} secret={made.secret} />
+            <div className="row" style={{ gap: 10, flexWrap: 'wrap' }}>
+              <Link className="btn ghost" to={`/platform/accounts/${made.account_public_id}`} onClick={onClose}>Open account</Link>
+              <Button onClick={onClose}>Done</Button>
+            </div>
+          </>
+        ) : (
+          <>
+            <Field label="Business name" value={f.business_name} maxLength={150} onChange={set('business_name')} />
+            <Field label="Host name" value={f.name} maxLength={100} onChange={set('name')} />
+            <Field label="Mobile number" inputMode="numeric" value={f.phone} maxLength={14} onChange={set('phone')} />
+            <Field label="Email" type="email" value={f.email} maxLength={190} onChange={set('email')} />
+            <Field label="City" value={f.city} maxLength={100} onChange={set('city')} />
+            <Field label="Plan">{(p) => <select {...p} className="input" value={f.plan} onChange={set('plan')}>{['trial', 'free', 'pro', 'enterprise'].map((x) => <option key={x}>{x}</option>)}</select>}</Field>
+            {error ? <p className="field-error" role="alert">{error}</p> : null}
+            <div className="row" style={{ gap: 10, flexWrap: 'wrap' }}>
+              <Button disabled={make.isPending || !ready} onClick={() => { setError(''); make.mutate(); }}>{make.isPending ? 'Opening' : 'Open account'}</Button>
+              <Button variant="ghost" onClick={onClose}>Cancel</Button>
+            </div>
+          </>
+        )}
+      </div>
+    </Dialog>
+  );
+}
+
+function Accounts() {
+  const [inviting, setInviting] = useState(false);
+  const [q, setQ] = useState('');
+  const [plan, setPlan] = useState('');
+  const [status, setStatus] = useState('');
+  const [dq, setDq] = useState('');
+  useEffect(() => { const t = setTimeout(() => setDq(q.trim()), 300); return () => clearTimeout(t); }, [q]);
+  const accounts = useQuery({ queryKey: ['plat-accounts', dq, plan, status], queryFn: () => listAccounts({ q: dq, plan, status, limit: 50 }) });
+  const stats = useQuery({ queryKey: ['plat-stats'], queryFn: getStats });
+  return (
+    <div className="stack plat-stack">
+      <div className="row between plat-head">
+        <h1 style={{ fontSize: 22 }}>Accounts</h1>
+        <Button onClick={() => setInviting(true)}>Open account for a host</Button>
+      </div>
+      {inviting ? <InviteDialog onClose={() => setInviting(false)} /> : null}
+      {stats.data ? <p className="muted">{stats.data.accounts.total} accounts, {stats.data.properties} properties, {stats.data.tenants} tenants, {stats.data.active_tenancies} active tenancies. {stats.data.open_support_sessions} open support sessions.</p> : null}
+      {stats.data ? (
+        <div className="plat-list">
+          <Link to="/platform/registrations" className="plat-row"><span className="plat-name">New registrations</span><span className="plat-badges"><Badge tone="paid">{stats.data.registrations_7d} in 7 days</Badge><Badge>{stats.data.registrations_total} total</Badge></span></Link>
+          <Link to="/platform/users" className="plat-row"><span className="plat-name">People</span><span className="muted plat-counts">{stats.data.users} people, {stats.data.users_with_authenticator} with an authenticator app</span></Link>
+          <Link to="/platform/leads" className="plat-row"><span className="plat-name">Leads</span><span className="muted plat-counts">{stats.data.leads_total} enquiries from the site</span></Link>
+        </div>
+      ) : null}
+      <input className="input" type="search" aria-label="Search accounts by name" placeholder="Search by account name" value={q} onChange={(e) => setQ(e.target.value)} />
+      <ChipRow role="group" aria-label="Plan">{PLANS.map((p) => <Chip key={p.l} active={plan === p.k} onClick={() => setPlan(p.k)}>{p.l}</Chip>)}</ChipRow>
+      <ChipRow role="group" aria-label="Status">{STATUSES.map((p) => <Chip key={p.l} active={status === p.k} onClick={() => setStatus(p.k)}>{p.l}</Chip>)}</ChipRow>
+      {accounts.isPending ? <ScreenSkeleton /> : accounts.isError ? <ErrorState error={accounts.error} onRetry={() => accounts.refetch()} /> : accounts.data.items.length === 0 ? (
+        <EmptyState icon="search" title="No accounts" text="No account matches." />
+      ) : (
+        <div className="plat-list">
+          {accounts.data.items.map((a) => (
+            <Link key={a.public_id} to={`/platform/accounts/${a.public_id}`} className="plat-row">
+              <span className="plat-name wrap-any">{a.name}</span>
+              <span className="plat-badges"><Badge tone={a.status === 'active' ? 'paid' : 'overdue'}>{a.status}</Badge><Badge>{a.plan}</Badge></span>
+              <span className="muted plat-counts">{a.counts.properties} properties, {a.counts.units} units, {a.counts.tenants} tenants, {a.counts.users} users</span>
+            </Link>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function AuditList({ items }) {
+  if (!items.length) return <p className="muted">Nothing yet.</p>;
+  return (
+    <ul className="plat-audit">
+      {items.map((r) => (
+        <li key={r.public_id}>
+          <div className="row between"><strong className="wrap-any">{r.action}</strong><span className="muted plat-when">{when(r.created_at)}</span></div>
+          <span className="muted wrap-any">{[r.admin && r.admin.name, r.account && r.account.name, r.reason].filter(Boolean).join(' | ')}</span>
+          {r.meta && r.meta.route ? <span className="muted wrap-any">{r.meta.method} {r.meta.route} {r.meta.status}</span> : null}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function SupportDialog({ account, onClose }) {
+  const [reason, setReason] = useState('');
+  const [error, setError] = useState('');
+  const start = useMutation({
+    mutationFn: () => startSupport(account.public_id, reason.trim()),
+    onSuccess: (r) => { setToken(r.token); window.location.assign(`${import.meta.env.BASE_URL}home`); },
+    onError: (e) => setError(e.message),
+  });
+  return (
+    <Dialog title="View as support" onClose={onClose} busy={start.isPending}>
+      <div className="stack">
+        <p className="muted">You will see {account.name} exactly as the owner does, read only, for 30 minutes. The owner can see in their Activity that support looked. Nothing can be changed.</p>
+        <Field label="Reason" hint="A ticket id or the owner login is best, but any note of 5 to 200 characters is fine." placeholder="For example: ticket 4471" value={reason} maxLength={200} onChange={(e) => setReason(e.target.value)} />
+        {error ? <p className="field-error" role="alert">{error}</p> : null}
+        <div className="row" style={{ flexWrap: 'wrap', gap: 10 }}>
+          <Button disabled={start.isPending || reason.trim().length < 5} onClick={() => { setError(''); start.mutate(); }}>{start.isPending ? 'Opening' : 'Open read only view'}</Button>
+          <Button variant="ghost" onClick={onClose} disabled={start.isPending}>Cancel</Button>
+        </div>
+      </div>
+    </Dialog>
+  );
+}
+
+function AccountDetail() {
+  const { id } = useParams();
+  const qc = useQueryClient();
+  const q = useQuery({ queryKey: ['plat-account', id], queryFn: () => getAccount(id) });
+  const [form, setForm] = useState(null);
+  const [error, setError] = useState('');
+  const [saved, setSaved] = useState(false);
+  const [dlg, setDlg] = useState(false);
+  useEffect(() => {
+    if (!q.data) return;
+    const a = q.data.account;
+    setForm({ plan: a.plan, status: a.status, limits: { ...a.limits }, flags: { ...a.feature_flags }, extend: '' });
+  }, [q.data]);
+  const save = useMutation({
+    mutationFn: () => {
+      const a = q.data.account;
+      const limits = {};
+      for (const k of q.data.options.limits) { const v = form.limits[k]; limits[k] = v === undefined || v === '' ? null : Number(v); }
+      return updateAccount(id, { plan: form.plan, status: form.status, limits, feature_flags: form.flags, ...(form.extend ? { trial_extend_days: Number(form.extend) } : {}) });
+    },
+    onSuccess: () => { setSaved(true); setError(''); qc.invalidateQueries({ queryKey: ['plat-account', id] }); qc.invalidateQueries({ queryKey: ['plat-accounts'] }); },
+    onError: (e) => { setSaved(false); setError(e.message); },
+  });
+  if (q.isPending || !form) return <ScreenSkeleton />;
+  if (q.isError) return <ErrorState error={q.error} onRetry={() => q.refetch()} />;
+  const { account, users, registration, properties, recent_audit: recent, options } = q.data;
+  return (
+    <div className="stack plat-stack">
+      <Link to="/platform" className="btn ghost plat-back">Back to accounts</Link>
+      <div className="row between plat-head">
+        <h1 style={{ fontSize: 22 }} className="wrap-any">{account.name}</h1>
+        <Button onClick={() => setDlg(true)} disabled={account.status !== 'active'}>View as support</Button>
+      </div>
+      <p className="muted">{account.counts.properties} properties, {account.counts.units} units, {account.counts.tenants} tenants, {account.counts.active_tenancies} active tenancies. Created {when(account.created_at)}.</p>
+      <div className="plat-cols">
+        <Card title="Plan, status and limits">
+          <div className="stack">
+            <Field label="Plan">{(p) => <select {...p} className="input" value={form.plan} onChange={(e) => setForm({ ...form, plan: e.target.value })}>{options.plans.map((x) => <option key={x}>{x}</option>)}</select>}</Field>
+            <Field label="Status">{(p) => <select {...p} className="input" value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value })}>{options.statuses.map((x) => <option key={x}>{x}</option>)}</select>}</Field>
+            <Field label="Extend trial by days" hint={account.trial_ends_at ? `Trial ends ${when(account.trial_ends_at)}.` : 'No trial end date yet.'} inputMode="numeric" maxLength={3} placeholder="0" value={form.extend} onChange={(e) => setForm({ ...form, extend: e.target.value.replace(/\D/g, '') })} />
+            {options.limits.map((k) => (
+              <Field key={k} label={k.replace(/_/g, ' ')} inputMode="numeric" placeholder="No limit" value={form.limits[k] ?? ''} onChange={(e) => setForm({ ...form, limits: { ...form.limits, [k]: e.target.value.replace(/\D/g, '') } })} />
+            ))}
+            <span className="label">Feature flags</span>
+            {options.feature_flags.map((k) => (
+              <label className="imp-check" key={k}>
+                <input type="checkbox" checked={form.flags[k] !== false} onChange={(e) => setForm({ ...form, flags: { ...form.flags, [k]: e.target.checked } })} />
+                <span>{k.replace(/_/g, ' ')}</span>
+              </label>
+            ))}
+            {form.status === 'suspended' && account.status === 'active' ? <div className="notice amber"><strong>Suspending signs everyone out of this account.</strong></div> : null}
+            {error ? <p className="field-error" role="alert">{error}</p> : null}
+            {saved ? <p className="muted" role="status">Saved and logged.</p> : null}
+            <Button disabled={save.isPending} onClick={() => { setSaved(false); save.mutate(); }}>{save.isPending ? 'Saving' : 'Save changes'}</Button>
+          </div>
+        </Card>
+        <div className="stack">
+          {registration ? (
+            <Card title="Registration form">
+              <ul className="plat-audit">
+                <li><strong>Contact</strong><span className="muted wrap-any">{registration.contact_name}</span></li>
+                <li><strong>Business</strong><span className="muted wrap-any">{registration.business_name}</span></li>
+                <li><strong>Email</strong><span className="muted wrap-any">{registration.email}</span></li>
+                <li><strong>City</strong><span className="muted wrap-any">{registration.city}</span></li>
+                <li><strong>Properties planned</strong><span className="muted">{registration.expected_properties}</span></li>
+                <li><strong>Registered</strong><span className="muted">{when(registration.created_at)}</span></li>
+              </ul>
+            </Card>
+          ) : null}
+          <Card title={`Properties (${properties.length})`}>
+            {properties.length === 0 ? <p className="muted">No property added yet.</p> : <ul className="plat-audit">{properties.map((p) => <li key={p.public_id}><strong className="wrap-any">{p.name}</strong><span className="muted">{[p.type, p.city, p.status].filter(Boolean).join(', ')}</span></li>)}</ul>}
+          </Card>
+          <Card title="People">
+            <ul className="plat-audit">{users.map((u) => <li key={u.public_id}><strong className="wrap-any">{u.name}</strong><span className="muted">{u.role}, {u.status}, {u.phone_masked}, {u.authenticator_confirmed ? 'authenticator on' : 'no authenticator'}</span></li>)}</ul>
+          </Card>
+        </div>
+      </div>
+      <Card title="Recent platform audit"><AuditList items={recent} /></Card>
+      {dlg ? <SupportDialog account={account} onClose={() => setDlg(false)} /> : null}
+    </div>
+  );
+}
+
+const LEAD_SERVICES = [['', 'All'], ['rental_saas', 'Tenant OS'], ['custom', 'Custom software'], ['ecommerce', 'Ecommerce'], ['other', 'Other']];
+const serviceLabel = (k) => (LEAD_SERVICES.find(([v]) => v === k) || [k, k])[1];
+// What the visitor typed, made ready for tel:, wa.me and mailto: links. A bare 10 digit Indian number gets +91.
+const dialNumber = (p) => { const d = String(p || '').replace(/[^\d+]/g, ''); return d.startsWith('+') ? d : d.length === 10 ? `+91${d}` : d.length === 12 && d.startsWith('91') ? `+${d}` : d; };
+
+function LeadCard({ lead }) {
+  const dial = lead.phone ? dialNumber(lead.phone) : '';
+  const subject = encodeURIComponent('Your CrawlUP enquiry');
+  const body = encodeURIComponent(`Hi ${lead.name},\n\nThank you for writing to CrawlUP about ${serviceLabel(lead.service)}.\n`);
+  return (
+    <li className="plat-lead">
+      <div className="row between plat-lead-top">
+        <strong className="wrap-any">{lead.name}</strong>
+        <span className="muted plat-when">{when(lead.created_at)}</span>
+      </div>
+      <div className="plat-badges"><Badge>{serviceLabel(lead.service)}</Badge></div>
+      <p className="plat-lead-msg wrap-any">{lead.message}</p>
+      <p className="muted wrap-any">{lead.email}{lead.phone ? ` | ${lead.phone}` : ''}</p>
+      <div className="plat-lead-actions">
+        {lead.phone ? <a className="btn" href={`tel:${dial}`}>Call</a> : null}
+        {lead.phone ? <a className="btn ghost" href={`https://wa.me/${dial.replace(/\D/g, '')}`} target="_blank" rel="noopener noreferrer">WhatsApp</a> : null}
+        <a className="btn ghost" href={`mailto:${lead.email}?subject=${subject}&body=${body}`}>Email</a>
+      </div>
+    </li>
+  );
+}
+
+function LeadsPage() {
+  const [q, setQ] = useState('');
+  const [dq, setDq] = useState('');
+  const [service, setService] = useState('');
+  useEffect(() => { const t = setTimeout(() => setDq(q.trim()), 300); return () => clearTimeout(t); }, [q]);
+  const leads = useQuery({ queryKey: ['plat-leads', dq, service], queryFn: () => listLeads({ q: dq, service, limit: 100 }) });
+  return (
+    <div className="stack plat-stack">
+      <h1 style={{ fontSize: 22 }}>Leads</h1>
+      {leads.data ? <p className="muted">{leads.data.total} enquiries from the company site and the Tenant OS page, newest first.</p> : null}
+      <input className="input" type="search" aria-label="Search leads" placeholder="Search name, email, phone or message" value={q} onChange={(e) => setQ(e.target.value)} />
+      <ChipRow role="group" aria-label="Service">{LEAD_SERVICES.map(([k, l]) => <Chip key={l} active={service === k} onClick={() => setService(k)}>{l}</Chip>)}</ChipRow>
+      {leads.isPending ? <ScreenSkeleton /> : leads.isError ? <ErrorState error={leads.error} onRetry={() => leads.refetch()} /> : leads.data.items.length === 0 ? (
+        <EmptyState icon="search" title="No leads" text="No enquiry matches yet." />
+      ) : (
+        <ul className="plat-leads">{leads.data.items.map((l) => <LeadCard key={l.public_id} lead={l} />)}</ul>
+      )}
+    </div>
+  );
+}
+
+function ResetDialog({ person, onClose }) {
+  const [reason, setReason] = useState('');
+  const [error, setError] = useState('');
+  const [qr, setQr] = useState('');
+  const [secret, setSecret] = useState('');
+  const reset = useMutation({
+    mutationFn: () => resetAuthenticator(person.public_id, reason.trim()),
+    onSuccess: async (r) => { setSecret(r.secret); setQr(await QRCode.toDataURL(r.otpauth_uri, { width: 220, margin: 1 })); },
+    onError: (e) => setError(e.message),
+  });
+  return (
+    <Dialog title="Reset authenticator app" onClose={onClose} busy={reset.isPending}>
+      <div className="stack">
+        {!qr ? (
+          <>
+            <p className="muted">{person.name} will no longer be able to use the old app. You get a new QR code to show them. It works for 24 hours, and their first right code switches it on. This is logged.</p>
+            <Field label="Reason" hint="5 to 200 characters, for example: lost phone, ticket 4471." value={reason} maxLength={200} onChange={(e) => setReason(e.target.value)} />
+            {error ? <p className="field-error" role="alert">{error}</p> : null}
+            <div className="row" style={{ flexWrap: 'wrap', gap: 10 }}>
+              <Button disabled={reset.isPending || reason.trim().length < 5} onClick={() => { setError(''); reset.mutate(); }}>{reset.isPending ? 'Resetting' : 'Make a new QR code'}</Button>
+              <Button variant="ghost" onClick={onClose}>Cancel</Button>
+            </div>
+          </>
+        ) : (
+          <>
+            <p className="muted">Ask {person.name} to scan this in their authenticator app, then log in with the 6 digit code. Do not send this picture in chat. Closing this window removes it.</p>
+            <div style={{ display: 'grid', placeItems: 'center' }}><img src={qr} width={220} height={220} alt="New authenticator QR code" style={{ background: '#fff', borderRadius: 12, padding: 6 }} /></div>
+            <code className="wrap-any" style={{ textAlign: 'center' }}>{secret}</code>
+            <Button onClick={onClose}>Done</Button>
+          </>
+        )}
+      </div>
+    </Dialog>
+  );
+}
+
+function UsersPage() {
+  const qc = useQueryClient();
+  const [q, setQ] = useState('');
+  const [dq, setDq] = useState('');
+  const [role, setRole] = useState('');
+  const [status, setStatus] = useState('');
+  const [target, setTarget] = useState(null);
+  const [error, setError] = useState('');
+  useEffect(() => { const t = setTimeout(() => setDq(q.trim()), 300); return () => clearTimeout(t); }, [q]);
+  const users = useQuery({ queryKey: ['plat-users', dq, role, status], queryFn: () => listUsers({ q: dq, role, status, limit: 100 }) });
+  const toggle = useMutation({
+    mutationFn: (u) => updateUser(u.public_id, { status: u.status === 'active' ? 'inactive' : 'active' }),
+    onSuccess: () => { setError(''); qc.invalidateQueries({ queryKey: ['plat-users'] }); },
+    onError: (e) => setError(e.message),
+  });
+  const ROLES = [['', 'Everyone'], ['owner', 'Hosts'], ['staff', 'Staff'], ['tenant', 'Tenants']];
+  return (
+    <div className="stack plat-stack">
+      <h1 style={{ fontSize: 22 }}>People</h1>
+      <p className="muted">Every host, staff member and tenant across all accounts. Switch someone off to sign them out, or reset a lost authenticator app.</p>
+      <input className="input" type="search" aria-label="Search people" placeholder="Search name, phone or account" value={q} onChange={(e) => setQ(e.target.value)} />
+      <ChipRow role="group" aria-label="Role">{ROLES.map(([k, l]) => <Chip key={l} active={role === k} onClick={() => setRole(k)}>{l}</Chip>)}</ChipRow>
+      <ChipRow role="group" aria-label="Status">{[['', 'Any status'], ['active', 'Active'], ['inactive', 'Off']].map(([k, l]) => <Chip key={l} active={status === k} onClick={() => setStatus(k)}>{l}</Chip>)}</ChipRow>
+      {error ? <p className="field-error" role="alert">{error}</p> : null}
+      {users.isPending ? <ScreenSkeleton /> : users.isError ? <ErrorState error={users.error} onRetry={() => users.refetch()} /> : users.data.items.length === 0 ? (
+        <EmptyState icon="search" title="No people" text="Nobody matches." />
+      ) : (
+        <ul className="plat-leads">
+          {users.data.items.map((u) => (
+            <li key={u.public_id} className="plat-lead">
+              <div className="row between plat-lead-top"><strong className="wrap-any">{u.name}</strong><span className="muted plat-when">{when(u.created_at)}</span></div>
+              <div className="plat-badges"><Badge>{u.role}</Badge><Badge tone={u.status === 'active' ? 'paid' : 'overdue'}>{u.status === 'active' ? 'active' : 'off'}</Badge><Badge>{u.authenticator_confirmed ? 'authenticator on' : 'no authenticator'}</Badge></div>
+              <p className="muted wrap-any">{u.phone_masked} | <Link to={`/platform/accounts/${u.account.public_id}`}>{u.account.name}</Link></p>
+              <div className="plat-lead-actions">
+                <Button variant="ghost" disabled={toggle.isPending} onClick={() => toggle.mutate(u)}>{u.status === 'active' ? 'Switch off' : 'Switch on'}</Button>
+                <Button variant="ghost" onClick={() => setTarget(u)}>Reset authenticator</Button>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+      {target ? <ResetDialog person={target} onClose={() => { setTarget(null); qc.invalidateQueries({ queryKey: ['plat-users'] }); }} /> : null}
+    </div>
+  );
+}
+
+function RegistrationsPage() {
+  const [q, setQ] = useState('');
+  const [dq, setDq] = useState('');
+  const [status, setStatus] = useState('');
+  useEffect(() => { const t = setTimeout(() => setDq(q.trim()), 300); return () => clearTimeout(t); }, [q]);
+  const regs = useQuery({ queryKey: ['plat-regs', dq, status], queryFn: () => listRegistrations({ q: dq, status, limit: 100 }) });
+  return (
+    <div className="stack plat-stack">
+      <h1 style={{ fontSize: 22 }}>Registrations</h1>
+      {regs.data ? <p className="muted">{regs.data.total} hosts have registered, newest first. Pending means they filled the form but never finished the authenticator step.</p> : null}
+      <input className="input" type="search" aria-label="Search registrations" placeholder="Search name, business, email, city or phone" value={q} onChange={(e) => setQ(e.target.value)} />
+      <ChipRow role="group" aria-label="Status">{[['', 'All'], ['active', 'Active'], ['pending', 'Pending'], ['suspended', 'Suspended']].map(([k, l]) => <Chip key={l} active={status === k} onClick={() => setStatus(k)}>{l}</Chip>)}</ChipRow>
+      {regs.isPending ? <ScreenSkeleton /> : regs.isError ? <ErrorState error={regs.error} onRetry={() => regs.refetch()} /> : regs.data.items.length === 0 ? (
+        <EmptyState icon="search" title="No registrations" text="No registration matches yet." />
+      ) : (
+        <ul className="plat-leads">
+          {regs.data.items.map((r) => {
+            const dial = dialNumber(r.phone);
+            return (
+              <li key={r.public_id} className="plat-lead">
+                <div className="row between plat-lead-top"><strong className="wrap-any">{r.business_name}</strong><span className="muted plat-when">{when(r.created_at)}</span></div>
+                <div className="plat-badges">
+                  <Badge tone={r.account.status === 'active' ? 'paid' : 'overdue'}>{r.account.status}</Badge>
+                  <Badge>{r.account.plan}</Badge>
+                  <Badge>{r.authenticator_confirmed ? 'app set up' : 'pending'}</Badge>
+                </div>
+                <p className="wrap-any">{r.contact_name} | {r.city} | {r.expected_properties} {r.expected_properties === 1 ? 'property' : 'properties'}</p>
+                <p className="muted wrap-any">{r.email} | {r.phone}</p>
+                <div className="plat-lead-actions">
+                  <a className="btn" href={`tel:${dial}`}>Call</a>
+                  <a className="btn ghost" href={`https://wa.me/${dial.replace(/\D/g, '')}`} target="_blank" rel="noopener noreferrer">WhatsApp</a>
+                  <a className="btn ghost" href={`mailto:${r.email}`}>Email</a>
+                  <Link className="btn ghost" to={`/platform/accounts/${r.account.public_id}`}>Open account</Link>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+function AuditPage() {
+  const [action, setAction] = useState('');
+  const q = useQuery({ queryKey: ['plat-audit', action], queryFn: () => listAudit({ action, limit: 100 }) });
+  const ACTIONS = [['', 'All'], ['admin.login', 'Logins'], ['account.created', 'Accounts opened'], ['account.updated', 'Changes'], ['user.updated', 'People changes'], ['user.authenticator_reset', 'Authenticator resets'], ['impersonation.started', 'Support started'], ['impersonation.ended', 'Support ended']];
+  return (
+    <div className="stack plat-stack">
+      <h1 style={{ fontSize: 22 }}>Audit</h1>
+      <ChipRow role="group" aria-label="Action">{ACTIONS.map(([k, l]) => <Chip key={l} active={action === k} onClick={() => setAction(k)}>{l}</Chip>)}</ChipRow>
+      {q.isPending ? <ScreenSkeleton /> : q.isError ? <ErrorState error={q.error} onRetry={() => q.refetch()} /> : <Card><AuditList items={q.data.items} /></Card>}
+    </div>
+  );
+}
+
+export default function PlatformApp() {
+  const navigate = useNavigate();
+  const qc = useQueryClient();
+  const [signedIn, setSignedIn] = useState(() => Boolean(getPlatformToken()));
+  useEffect(() => {
+    const out = () => setSignedIn(false);
+    window.addEventListener('crawlup:platform-signed-out', out);
+    return () => window.removeEventListener('crawlup:platform-signed-out', out);
+  }, []);
+  const signOut = () => { clearPlatformToken(); qc.clear(); setSignedIn(false); navigate('/platform'); };
+  if (!signedIn) return <Login onSignedIn={() => setSignedIn(true)} />;
+  return (
+    <Shell onSignOut={signOut}>
+      <Routes>
+        <Route index element={<Accounts />} />
+        <Route path="accounts/:id" element={<AccountDetail />} />
+        <Route path="registrations" element={<RegistrationsPage />} />
+        <Route path="users" element={<UsersPage />} />
+        <Route path="leads" element={<LeadsPage />} />
+        <Route path="product" element={<Suspense fallback={<div className="card" aria-busy="true" />}><ProductHealth /></Suspense>} />
+        <Route path="settings" element={<SettingsPage />} />
+        <Route path="audit" element={<AuditPage />} />
+        <Route path="*" element={<Navigate to="/platform" replace />} />
+      </Routes>
+    </Shell>
+  );
+}

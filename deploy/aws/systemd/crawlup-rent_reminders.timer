@@ -1,0 +1,12 @@
+# WhatsApp rent reminders for rent due today or overdue: 09:00 IST every day = 03:30 UTC. One reminder per tenancy per IST day. Persistent=false on purpose: after downtime it must NOT fire late at night, the next 09:00 IST run catches up.
+[Unit]
+Description=CrawlUP rent_reminders, daily 09:00 IST (03:30 UTC)
+
+[Timer]
+OnCalendar=*-*-* 03:30:00 UTC
+Persistent=false
+AccuracySec=1min
+Unit=crawlup-job@rent_reminders.service
+
+[Install]
+WantedBy=timers.target

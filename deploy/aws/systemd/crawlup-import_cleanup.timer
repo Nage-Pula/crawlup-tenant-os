@@ -1,0 +1,12 @@
+# Deletes draft imports never committed after 7 days: daily 03:45 IST = 22:15 UTC the day before.
+[Unit]
+Description=CrawlUP import_cleanup, daily 03:45 IST (22:15 UTC)
+
+[Timer]
+OnCalendar=*-*-* 22:15:00 UTC
+Persistent=true
+AccuracySec=1min
+Unit=crawlup-job@import_cleanup.service
+
+[Install]
+WantedBy=timers.target

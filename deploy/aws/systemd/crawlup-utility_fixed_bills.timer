@@ -1,0 +1,12 @@
+# Makes each month's fixed utility bill (to review) once: daily 00:20 IST = 18:50 UTC the day before. Safe to run twice (unique key).
+[Unit]
+Description=CrawlUP utility_fixed_bills, daily 00:20 IST (18:50 UTC)
+
+[Timer]
+OnCalendar=*-*-* 18:50:00 UTC
+Persistent=true
+AccuracySec=1min
+Unit=crawlup-job@utility_fixed_bills.service
+
+[Install]
+WantedBy=timers.target

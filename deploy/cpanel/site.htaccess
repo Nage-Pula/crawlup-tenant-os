@@ -1,0 +1,81 @@
+# crawlup.in (the company site, a static Vite build). Upload this file as .htaccess in the crawlup.in document root (overwrite).
+# Source: deploy/cpanel/site.htaccess. Steps: docs/DEPLOY_CPANEL.md. No secret belongs in this file.
+
+Options -Indexes
+# Every page is a folder with its own index.html (dist/privacy-policy/index.html). Without this Apache redirects /privacy-policy to
+# /privacy-policy/ before the rules below run, and the canonical address has no trailing slash.
+DirectorySlash Off
+
+<IfModule mod_mime.c>
+  AddType application/manifest+json .webmanifest
+</IfModule>
+
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  RewriteBase /
+
+  # 1. HTTPS, and www goes to the bare domain. Certificate validation paths (AutoSSL) are left alone.
+  RewriteCond %{REQUEST_URI} !^/\.well-known/(acme-challenge|cpanel-dcv|pki-validation)/
+  RewriteCond %{HTTPS} !=on [OR]
+  RewriteCond %{HTTP_HOST} ^www\. [NC]
+  RewriteRule ^ https://crawlup.in%{REQUEST_URI} [R=301,L]
+
+  # 2. Never serve dot files (the folder .well-known is the one exception).
+  RewriteRule (^|/)\.(?!well-known) - [F]
+
+  # 3. Old addresses, permanent. The Tenant OS showcase now lives at the owner app's own address, https://tenant.crawlup.in/.
+  RewriteRule ^(rental-os|rental-saas|tenant-saas|products|tenant-os)/?$ https://tenant.crawlup.in/ [R=301,L]
+  # Old Next.js paths that have no page of their own now.
+  RewriteRule ^(solutions|industries|platform)/?$ https://tenant.crawlup.in/ [R=301,L]
+  RewriteRule ^demo/?$ /contact [R=301,L]
+  RewriteRule ^(privacy)/?$ /privacy-policy [R=301,L]
+  RewriteRule ^(terms-of-service|terms-and-conditions)/?$ /terms [R=301,L]
+  RewriteRule ^(refund|refunds)/?$ /refund-policy [R=301,L]
+  RewriteRule ^security-policy/?$ /security [R=301,L]
+  RewriteRule ^grievance-officer/?$ /grievance [R=301,L]
+  RewriteRule ^school/?$ /school-os [R=301,L]
+  RewriteRule ^pricing/?$ https://tenant.crawlup.in/#pricing [R=301,NE,L]
+  RewriteRule ^about/?$ /#company [R=301,NE,L]
+  # (Only for a request the visitor typed: the 404 page below is index.html itself and must not bounce.)
+  RewriteCond %{THE_REQUEST} \s/index\.html[\s?]
+  RewriteRule ^index\.html$ / [R=301,L]
+
+  # 4. Canonical addresses have no trailing slash.
+  RewriteRule ^(.+)/$ /$1 [R=301,L]
+
+  # 5. A page folder: /privacy-policy serves privacy-policy/index.html (the page with its own title and tags already in the head).
+  RewriteCond %{REQUEST_FILENAME} -d
+  RewriteCond %{REQUEST_FILENAME}/index.html -f
+  RewriteRule ^(.+)$ /$1/index.html [L]
+
+  # 6. A built file that no longer exists is a 404 (an old script comes back as a 404 page, and nosniff stops a browser running it).
+  RewriteRule ^assets/ - [L]
+</IfModule>
+
+# Anything that is not a file or a page folder is answered with index.html (the React router shows its own noindex "Page not found").
+# ErrorDocument keeps the honest 404 status for crawlers while the browser still gets the app.
+ErrorDocument 404 /index.html
+
+<IfModule mod_headers.c>
+  # Security headers on every response.
+  Header always set X-Content-Type-Options "nosniff"
+  Header always set Referrer-Policy "strict-origin-when-cross-origin"
+  Header always set X-Frame-Options "DENY"
+  Header always set Content-Security-Policy "frame-ancestors 'none'"
+  # HSTS: leave commented. Remove the # only after https://crawlup.in works everywhere and you accept that browsers will refuse plain http
+  # for a year. No includeSubDomains (the other subdomains are not covered by this decision).
+  # Header always set Strict-Transport-Security "max-age=31536000"
+
+  # Pages, the service worker if one ever exists, and the manifest are always revalidated, so a new release is seen at once.
+  <FilesMatch "\.(html)$|^(sw\.js|manifest\.webmanifest)$">
+    Header set Cache-Control "no-cache"
+  </FilesMatch>
+  # Hashed build files never change: a year. (No "always": a 404 must never be cached for a year.)
+  <If "%{REQUEST_URI} =~ m#^/assets/#">
+    Header set Cache-Control "public, max-age=31536000, immutable"
+  </If>
+</IfModule>
+
+<IfModule mod_deflate.c>
+  AddOutputFilterByType DEFLATE text/html text/plain text/css text/xml text/javascript application/javascript application/json application/manifest+json application/xml image/svg+xml
+</IfModule>

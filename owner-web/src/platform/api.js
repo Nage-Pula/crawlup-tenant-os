@@ -1,0 +1,50 @@
+import { API_BASE } from '../api/client.js';
+
+// The platform area has its own token, kept apart from the owner app's. It is a staff token, never an owner session.
+const KEY = 'crawlup_platform_token';
+export const getPlatformToken = () => { try { return sessionStorage.getItem(KEY); } catch { return null; } };
+export const setPlatformToken = (t) => { try { sessionStorage.setItem(KEY, t); } catch { /* storage unavailable */ } };
+export const clearPlatformToken = () => { try { sessionStorage.removeItem(KEY); } catch { /* storage unavailable */ } };
+
+async function call(method, path, body, token = getPlatformToken()) {
+  let res;
+  try {
+    res = await fetch(`${API_BASE}/api/v1/platform${path}`, {
+      method, credentials: 'omit',
+      headers: { Accept: 'application/json', ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}), ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+  } catch {
+    throw { status: 0, message: 'Cannot reach the server. Check your connection and try again.' };
+  }
+  let data = null;
+  try { data = await res.json(); } catch { data = null; }
+  if (!res.ok) {
+    if (res.status === 401 && token && path !== '/auth/login') { clearPlatformToken(); window.dispatchEvent(new Event('crawlup:platform-signed-out')); }
+    throw { status: res.status, message: (data && data.error) || `Request failed (${res.status})` };
+  }
+  return data;
+}
+
+const qs = (p) => { const e = Object.entries(p).filter(([, v]) => v !== undefined && v !== ''); return e.length ? `?${e.map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(v)}`).join('&')}` : ''; };
+
+export const platformLogin = (body) => call('POST', '/auth/login', body);
+export const listAccounts = (p) => call('GET', `/accounts${qs(p)}`);
+export const getAccount = (id) => call('GET', `/accounts/${id}`);
+export const updateAccount = (id, body) => call('PATCH', `/accounts/${id}`, body);
+export const listAudit = (p) => call('GET', `/audit${qs(p)}`);
+export const listLeads = (p) => call('GET', `/leads${qs(p)}`);
+export const createAccount = (body) => call('POST', '/accounts', body);
+export const listRegistrations = (p) => call('GET', `/registrations${qs(p)}`);
+export const listUsers = (p) => call('GET', `/users${qs(p)}`);
+export const updateUser = (id, body) => call('PATCH', `/users/${id}`, body);
+export const resetAuthenticator = (id, reason) => call('POST', `/users/${id}/reset-authenticator`, { reason });
+export const getFounderPx = () => call('GET', '/analytics/founder-px');
+export const getRuntimeSettings = () => call('GET', '/runtime-settings');
+export const saveRuntimeSettings = (settings) => call('PUT', '/runtime-settings', { settings });
+export const revealRuntimeSetting = (key) => call('GET', `/runtime-settings/${encodeURIComponent(key)}/reveal`);
+export const testRuntimeSetting = (target) => call('POST', '/runtime-settings/test', { target });
+export const getStats = () => call('GET', '/stats');
+export const startSupport = (id, reason) => call('POST', `/accounts/${id}/impersonate`, { reason });
+// Ends a support session with the support token itself (the Exit button).
+export const endSupport = (supportToken) => call('POST', '/impersonation/end', {}, supportToken);
