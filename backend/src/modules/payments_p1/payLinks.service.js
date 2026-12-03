@@ -9,7 +9,7 @@ const config = require('../../config/env');
 const { ACTIONS } = require('../audit/actions');
 const audit = require('../audit/audit.service');
 const ledger = require('../tenancy/ledger');
-const { pathId, notFound, iso } = require('../tenancy/common');
+const { pathId, notFound, iso, rupees } = require('../tenancy/common');
 const { single } = require('../tenancy/validate');
 const { todayIST } = require('../../utils/ist');
 const { buildUpiUri, noteFor, resolveUpi } = require('./upi');
@@ -26,6 +26,7 @@ function serializeLink(row) {
     public_id: row.public_id,
     created_at: iso(row.created_at),
     expires_at: iso(row.expires_at),
+    amount_paise: row.amount_paise === null || row.amount_paise === undefined ? null : Number(row.amount_paise),
     last_used_at: row.last_used_at ? iso(row.last_used_at) : null,
     expired: new Date(row.expires_at).getTime() <= Date.now(),
   };
@@ -33,7 +34,20 @@ function serializeLink(row) {
 
 // POST /tenancies/:id/pay-links. Makes a new link and revokes the old one, in one transaction. The raw token is in the reply once
 // (inside the url) and nowhere else: only its SHA-256 is stored, and no audit row carries it.
-async function createPayLink(ownerAccountId, tenancyPublicId, ctx) {
+// body.amount_paise (optional): the amount the owner chose, integer paise, 1 up to MAX_LINK_PAISE. Without it the link shows the current due.
+const MAX_LINK_PAISE = 10000000000;
+function parseLinkAmount(body) {
+  const input = body && typeof body === 'object' && !Array.isArray(body) ? body : {};
+  for (const k of Object.keys(input)) if (k !== 'amount_paise') throw propError(400, `field not allowed: ${String(k).slice(0, 60)}`);
+  const v = input.amount_paise;
+  if (v === undefined || v === null) return null;
+  const text = typeof v === 'number' ? String(v) : v;
+  if (typeof text !== 'string' || !/^\d{1,15}$/.test(text) || Number(text) < 1 || Number(text) > MAX_LINK_PAISE) throw propError(400, 'amount_paise must be a whole number of paise above 0');
+  return Number(text);
+}
+
+async function createPayLink(ownerAccountId, tenancyPublicId, ctx, body) {
+  const amount = parseLinkAmount(body);
   const publicId = pathId(tenancyPublicId, 'tenancy');
   const APP_BASE_URL = config.APP_BASE_URL;
   if (!APP_BASE_URL) throw propError(503, 'payment links are not set up on this server (APP_BASE_URL)');
@@ -54,12 +68,12 @@ async function createPayLink(ownerAccountId, tenancyPublicId, ctx) {
     const token = randomBytes(32).toString('base64url');
     const linkId = newPublicId();
     await conn.query(
-      'INSERT INTO `pay_link` (`public_id`, `owner_account_id`, `tenancy_id`, `token_hash`, `expires_at`, `created_by_user_id`) VALUES (?, ?, ?, ?, DATE_ADD(UTC_TIMESTAMP(), INTERVAL ? DAY), ?)',
-      [linkId, ownerAccountId, t.id, hashToken(token), LINK_DAYS, ctx.actorUserId || null]
+      'INSERT INTO `pay_link` (`public_id`, `owner_account_id`, `tenancy_id`, `token_hash`, `expires_at`, `created_by_user_id`, `amount_paise`) VALUES (?, ?, ?, ?, DATE_ADD(UTC_TIMESTAMP(), INTERVAL ? DAY), ?, ?)',
+      [linkId, ownerAccountId, t.id, hashToken(token), LINK_DAYS, ctx.actorUserId || null, amount]
     );
     await audit.record(ctx, {
       action: ACTIONS.PAY_LINK_CREATE, entityType: 'pay_link', entityPublicId: linkId, propertyPublicId: t.property_public_id,
-      summary: `Made a payment link, good for ${LINK_DAYS} days`,
+      summary: `Made a payment link, good for ${LINK_DAYS} days${amount ? `, asking for ${rupees(amount)}` : ''}`,
     }, conn);
     const [[row]] = await conn.query('SELECT * FROM `pay_link` WHERE `public_id` = ?', [linkId]);
     return { pay_link: { ...serializeLink(row), url: `${APP_BASE_URL}/pay/${token}` } };

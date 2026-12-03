@@ -78,3 +78,10 @@ export function formatMonthLong(ymd) {
 export function shortMonthOfKey(key) {
   return formatMonth(`${key}-01`).split(' ')[0];
 }
+
+// Short axis label for an analytics bucket key: 'YYYY-MM-DD' gives "15 Mar", 'YYYY-MM' gives "Mar", 'YYYY' stays as it is.
+export function bucketLabel(key) {
+  if (/^\d{4}-\d{2}-\d{2}$/.test(key)) return formatDay(key).split(' ').slice(0, 2).join(' ');
+  if (/^\d{4}-\d{2}$/.test(key)) return shortMonthOfKey(key);
+  return String(key);
+}

@@ -1,0 +1,305 @@
+/* Shared auth layout (AuthLayout.jsx): one centered card for every sign in screen.
+   min-height 100dvh with a centering flex parent: centered when it fits, a normal scroll from the top when it does not
+   (the parent grows with its content, so nothing is clipped). Safe area padding for notches and the on screen keyboard. */
+/* Room kept under the footer for the floating WhatsApp button (48px tall, 18px from the bottom, plus a gap): at the end of the page it never
+   covers the Log in button, the footer links or the install banner. */
+.auth-shell {
+  --auth-float-room: 92px;
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: flex;
+  background: var(--blue-50);
+  padding:
+    max(16px, env(safe-area-inset-top))
+    max(16px, env(safe-area-inset-right))
+    calc(var(--auth-float-room) + env(safe-area-inset-bottom))
+    max(16px, env(safe-area-inset-left));
+}
+
+.auth-shell-inner {
+  width: 100%;
+  max-width: 420px;
+  min-width: 0;
+  margin: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.auth-shell-brand {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.auth-shell-back {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap);
+  color: var(--blue-700);
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.auth-shell-back:hover {
+  text-decoration: underline;
+}
+
+.auth-shell-card {
+  width: 100%;
+  box-sizing: border-box;
+  min-width: 0;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  padding: 24px 20px;
+  box-shadow: 0 12px 32px rgba(15, 42, 107, 0.1);
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.auth-shell-card .card-title {
+  display: block;
+  text-align: center;
+}
+
+.auth-shell-card .card-title h1 {
+  font-size: 22px;
+  line-height: 1.25;
+  margin: 0;
+}
+
+.auth-shell-card .card-title p {
+  margin: 6px 0 0;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.auth-shell-card .stack {
+  gap: 12px;
+}
+
+.auth-shell-card .field {
+  gap: 6px;
+}
+
+.auth-shell-card .field > label,
+.auth-shell-card .field > .label {
+  font-size: 14px;
+}
+
+/* Sign in fields: 16px text (no zoom on iOS) and a full height tap area. */
+.auth-shell-card .input,
+.auth-shell-card .select {
+  min-height: 52px;
+  border-radius: 12px;
+  padding: 0 12px;
+  font-size: 16px;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.auth-shell-card .input:focus {
+  border-color: var(--blue-500);
+  box-shadow: 0 0 0 3px rgba(58, 123, 230, 0.18);
+}
+
+.auth-shell-card .phone-row {
+  gap: 8px;
+}
+
+.auth-shell-card .phone-prefix {
+  min-height: 52px;
+  min-width: 44px;
+  padding: 0 10px;
+  border-radius: 12px;
+  font-size: 15px;
+}
+
+/* Sign in cards: checkboxes and radios keep a full tap area, and helper text stays at 14px. */
+.auth-shell-card .imp-check {
+  font-size: 14px;
+  min-height: var(--tap);
+  gap: 8px;
+}
+
+.auth-shell-card .imp-check input {
+  width: var(--tap);
+  height: var(--tap);
+  min-width: var(--tap);
+  margin: 0;
+  flex: none;
+}
+
+.auth-shell-card .btn {
+  min-height: var(--tap);
+  font-size: 15px;
+}
+
+@keyframes auth-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.72; }
+}
+
+.auth-shell-card .btn:disabled {
+  animation: auth-pulse 1.4s ease-in-out infinite;
+}
+
+.auth-shell-card .muted,
+.auth-shell-card legend.muted {
+  font-size: 14px;
+}
+
+.auth-shell-card .link-btn {
+  width: 100%;
+}
+
+/* Owner / Tenant Login Mode Switcher & PWA Pill */
+.auth-mode-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  padding: 4px;
+  border-radius: 16px;
+  background: var(--blue-50);
+  border: 1px solid var(--line);
+}
+
+.auth-mode-tab {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  text-decoration: none;
+  min-height: var(--tap);
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 700;
+  transition: background 0.2s ease, color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.auth-mode-tab.on {
+  background: var(--btn-bg);
+  color: #ffffff;
+  box-shadow: 0 6px 16px rgba(31, 79, 191, 0.25);
+}
+
+.auth-pwa-pill {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, #eef4ff 0%, #fff4eb 100%);
+  border: 1px solid var(--blue-200);
+  font-size: 14px;
+  color: var(--ink);
+}
+
+.auth-pwa-btn {
+  min-height: var(--tap);
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 0;
+  background: var(--orange-600);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+@keyframes auth-slide-in {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.auth-animate-in {
+  animation: auth-slide-in 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.auth-shell-foot {
+  text-align: center;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.auth-shell-foot p {
+  margin: 6px 0 0;
+}
+
+.auth-support {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.auth-support a {
+  color: var(--blue-600);
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap);
+}
+
+.auth-legal {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 16px;
+  margin-top: 6px;
+  font-size: 14px;
+}
+
+.auth-legal a {
+  color: var(--muted);
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap);
+}
+
+.auth-legal a:hover {
+  color: var(--blue-600);
+}
+
+@media (min-width: 768px) {
+  .auth-shell-card {
+    padding: 32px 28px;
+  }
+}
+
+@media (max-width: 340px) {
+  .auth-shell {
+    padding-left: max(12px, env(safe-area-inset-left));
+    padding-right: max(12px, env(safe-area-inset-right));
+  }
+
+  .auth-shell-card {
+    padding: 20px 14px;
+  }
+}
+
+/* The button's pulse ring is decoration and grows past the screen edge on 375 to 390px wide phones, so it is off on sign in screens. */
+.auth-shell .wa-pulse {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .auth-animate-in,
+  .auth-shell-card .btn:disabled {
+    animation: none !important;
+  }
+}

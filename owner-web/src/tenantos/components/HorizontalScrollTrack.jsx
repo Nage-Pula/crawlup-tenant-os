@@ -11,13 +11,13 @@ export default function HorizontalScrollTrack({
   return (
     <div className="hscroll-pin" aria-label={ariaLabel}>
       <div className="hscroll-sticky">
-        <div className="hscroll-viewport">
+        <div className="hscroll-viewport" data-scroll-x data-fade-end>
           <div className={`hscroll-track ${className}`}>{children}</div>
         </div>
         {secondaryChildren ? (
           <div className="hscroll-secondary">
             {secondaryLabel ? <p className="bento-h hscroll-subh">{secondaryLabel}</p> : null}
-            <div className="hscroll-viewport">
+            <div className="hscroll-viewport" data-scroll-x data-fade-end>
               <div className={`hscroll-track ${className}`}>{secondaryChildren}</div>
             </div>
           </div>

@@ -6,6 +6,7 @@ const { requireAuth } = require('../../middleware/requireAuth');
 const { requireRole } = require('../../middleware/requireRole');
 const { contextFromRequest } = require('../audit/audit.service');
 const svc = require('./imports.service');
+const structure = require('./structure.service');
 
 const router = createRouter();
 
@@ -61,5 +62,16 @@ router.post('/imports/:importId/reverse',        ownerOnly, handle((a, req, ctx)
 router.get('/imports/:importId/result.csv',      readers,   download((a, req) => svc.resultFile(a, req.params.importId, 'csv')));
 router.get('/imports/:importId/result.xlsx',     readers,   download((a, req) => svc.resultFile(a, req.params.importId, 'xlsx')));
 router.get('/imports/:importId/errors.csv',      readers,   download((a, req) => svc.resultFile(a, req.params.importId, 'errors')));
+
+// Part 3: separate imports for properties and for rooms (rooms land under one chosen property). "template" must stay above ":importId".
+router.get('/structure-imports/template',                          readers,   download((a, req) => structure.templateFile(a, req.query)));
+router.post('/structure-imports',                                  ownerOnly, withFile, handle((a, req, ctx) => structure.createImport(a, req.body, req.file, ctx), 201));
+router.get('/structure-imports/:importId',                readers,   handle((a, req) => structure.getImport(a, req.params.importId)));
+router.get('/structure-imports/:importId/rows',           readers,   handle((a, req) => structure.listRows(a, req.params.importId, req.query)));
+router.patch('/structure-imports/:importId/mapping',      ownerOnly, handle((a, req) => structure.patchMapping(a, req.params.importId, req.body)));
+router.post('/structure-imports/:importId/commit',        ownerOnly, handle((a, req, ctx) => structure.commitImport(a, req.params.importId, req.body, ctx)));
+router.get('/structure-imports/:importId/result.csv',     readers,   download((a, req) => structure.resultFile(a, req.params.importId, 'csv')));
+router.get('/structure-imports/:importId/result.xlsx',    readers,   download((a, req) => structure.resultFile(a, req.params.importId, 'xlsx')));
+router.get('/structure-imports/:importId/errors.csv',     readers,   download((a, req) => structure.resultFile(a, req.params.importId, 'errors')));
 
 module.exports = router;

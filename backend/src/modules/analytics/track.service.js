@@ -13,7 +13,10 @@ const FEATURE_KEYS = new Set([
   'payment_recorded', 'payment_verified', 'payment_rejected',
   'ocr_scan_payment', 'ocr_scan_id',
   'upi_qr_shared', 'whatsapp_reminder_sent', 'whatsapp_receipt_shared',
+  // Brick TA: the tenant app. A tenant login may send only these (and page_view).
+  'tenant_login', 'tenant_home_view', 'tenant_pay_opened', 'tenant_utr_submitted', 'tenant_scan_used', 'tenant_request_created', 'tenant_bills_view', 'tenant_receipt_viewed',
 ]);
+const TENANT_KEYS = new Set(['page_view', 'tenant_login', 'tenant_home_view', 'tenant_pay_opened', 'tenant_utr_submitted', 'tenant_scan_used', 'tenant_request_created', 'tenant_bills_view', 'tenant_receipt_viewed']);
 
 const META_KEY = /^[a-z][a-z0-9_]{0,29}$/;
 const PII_KEY = /name|phone|mobile|email|address|upi|vpa|utr|token|secret|password|otp|aadhaar|pan|gst|note|text/i;
@@ -58,12 +61,14 @@ function cleanEvent(e, fallbackSession) {
 }
 
 // body: a single event, or { events: [...], session_id? } with at most 25. Returns the cleaned rows.
-function validateBatch(body) {
+function validateBatch(body, role) {
   if (!body || typeof body !== 'object' || Array.isArray(body)) throw new TrackError('body must be an object');
   const list = Array.isArray(body.events) ? body.events : [body];
   if (list.length === 0) throw new TrackError('events is empty');
   if (list.length > MAX_BATCH) throw new TrackError(`at most ${MAX_BATCH} events per batch`);
-  return list.map((e) => cleanEvent(e, body.session_id));
+  const rows = list.map((e) => cleanEvent(e, body.session_id));
+  if (role === 'tenant' && rows.some((r) => !TENANT_KEYS.has(r.key))) throw new TrackError('feature_key is not allowed');
+  return rows;
 }
 
 // Never throws and never waits.
@@ -79,4 +84,4 @@ function insertEvents(ctx, rows) {
   }
 }
 
-module.exports = { validateBatch, insertEvents, TrackError, FEATURE_KEYS, MAX_BATCH };
+module.exports = { validateBatch, insertEvents, TrackError, FEATURE_KEYS, TENANT_KEYS, MAX_BATCH };

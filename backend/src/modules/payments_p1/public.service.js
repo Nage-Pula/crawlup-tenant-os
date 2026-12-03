@@ -26,7 +26,7 @@ function noLink() {
 async function findLink(token, db = pool) {
   if (typeof token !== 'string' || !TOKEN_PATTERN.test(token)) return null;
   const [[row]] = await db.query(
-    `SELECT l.id AS link_id, l.owner_account_id, l.tenancy_id,
+    `SELECT l.id AS link_id, l.owner_account_id, l.tenancy_id, l.amount_paise AS link_amount_paise,
             t.property_id, t.rent_paise, t.status AS tenancy_status, t.room_id, t.bed_id, t.tenant_id
        FROM \`pay_link\` l
        JOIN \`tenancy\` t ON t.id = l.tenancy_id AND t.owner_account_id = l.owner_account_id
@@ -61,6 +61,8 @@ async function getPage(token) {
 
   const due = (await dueTotals(a, [link.tenancy_id], today())).get(link.tenancy_id) || emptyDue();
   const outstanding = due.overdue_paise + due.pending_paise;
+  // The owner may have set an amount on the link: that is what the page asks for, the due is shown beside it.
+  const asked = link.link_amount_paise ? n(link.link_amount_paise) : outstanding;
   const open = await ledger.outstandingCharges(pool, a, link.tenancy_id);
   const period = open.length > 0 ? open[0].period_start : `${today().slice(0, 7)}-01`;
   const upi = await resolveUpi(a, link.property_id);
@@ -76,12 +78,15 @@ async function getPage(token) {
     unit: unitLabel(info.room_name, info.bed_label),
     tenant_first_name: firstName(info.tenant_name),
     payee_name: upi ? upi.payee : null,
-    upi_uri: upi ? buildUpiUri({ vpa: upi.vpa, payee: upi.payee, amountPaise: outstanding, note: noteFor(period) }) : null,
+    upi_uri: upi ? buildUpiUri({ vpa: upi.vpa, payee: upi.payee, amountPaise: asked, note: noteFor(period) }) : null,
+    upi_vpa: upi ? upi.vpa : null,
+    amount_paise: asked,
+    amount_is_custom: Boolean(link.link_amount_paise),
     outstanding_paise: outstanding,
     overdue_paise: due.overdue_paise,
     next_due_date: due.oldest_due_date,
     has_pending_submission: n(pending.cnt) > 0,
-    max_amount_paise: MAX_MULTIPLE * n(link.rent_paise),
+    max_amount_paise: Math.max(MAX_MULTIPLE * n(link.rent_paise), n(link.link_amount_paise)),
   };
 }
 
@@ -111,6 +116,12 @@ function redactUtr(utr) {
 async function submit(token, body, file, meta) {
   const link = await findLink(token);
   if (!link) throw noLink();
+  const { public_id: _own, ...out } = await submitFor(link, body, file, meta, { channel: 'web_link' });
+  return out;
+}
+
+// The one claim path. link is { owner_account_id, tenancy_id, rent_paise, link_id } (link_id is null for the signed in tenant app).
+async function submitFor(link, body, file, meta, { channel = 'web_link', actorUserId = null, actorRole = null } = {}) {
   const a = link.owner_account_id;
   const input = body && typeof body === 'object' ? body : {};
   for (const key of Object.keys(input)) {
@@ -119,7 +130,7 @@ async function submit(token, body, file, meta) {
 
   const utr = typeof input.utr === 'string' ? input.utr.trim() : '';
   if (!/^\d{12}$/.test(utr)) throw propError(400, 'utr must be exactly 12 digits');
-  const amount = parseAmount(input.amount_paise, MAX_MULTIPLE * n(link.rent_paise));
+  const amount = parseAmount(input.amount_paise, Math.max(MAX_MULTIPLE * n(link.rent_paise), n(link.link_amount_paise || 0)));
 
   let ext = null;
   if (file) {
@@ -130,6 +141,7 @@ async function submit(token, body, file, meta) {
   }
 
   let key = null;
+  let submissionId = null;
   try {
     if (ext) key = await getStorage().put(file.buffer, ext);
     await withTransaction(async (conn) => {
@@ -144,29 +156,30 @@ async function submit(token, body, file, meta) {
       const [[pending]] = await conn.query("SELECT COUNT(*) AS cnt FROM `payment_submission` WHERE `tenancy_id` = ? AND `owner_account_id` = ? AND `status` = 'pending_verification'", [t.id, a]);
       if (n(pending.cnt) >= MAX_PENDING) throw propError(429, 'too many payments are waiting for your owner to confirm, please wait');
 
-      const publicId = newPublicId();
+      submissionId = newPublicId();
+      const publicId = submissionId;
       try {
         await conn.query(
           `INSERT INTO \`payment_submission\` (\`public_id\`, \`owner_account_id\`, \`property_id\`, \`tenancy_id\`, \`pay_link_id\`, \`channel\`, \`utr_number\`, \`amount_paise\`, \`screenshot_key\`, \`status\`, \`submitted_at\`)
-           VALUES (?, ?, ?, ?, ?, 'web_link', ?, ?, ?, 'pending_verification', UTC_TIMESTAMP())`,
-          [publicId, a, t.property_id, t.id, link.link_id, utr, amount, key]
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending_verification', UTC_TIMESTAMP())`,
+          [publicId, a, t.property_id, t.id, link.link_id || null, channel, utr, amount, key]
         );
       } catch (err) {
         if (isDuplicate(err)) throw propError(409, 'utr already used');
         throw err;
       }
-      await conn.query('UPDATE `pay_link` SET `last_used_at` = UTC_TIMESTAMP() WHERE `id` = ? AND `owner_account_id` = ?', [link.link_id, a]);
-      await audit.recordStrict({ ownerAccountId: a, actorUserId: null, actorRole: null, ip: meta.ip || null, userAgent: meta.userAgent || null, requestId: meta.requestId || null }, {
+      if (link.link_id) await conn.query('UPDATE `pay_link` SET `last_used_at` = UTC_TIMESTAMP() WHERE `id` = ? AND `owner_account_id` = ?', [link.link_id, a]);
+      await audit.recordStrict({ ownerAccountId: a, actorUserId, actorRole, ip: meta.ip || null, userAgent: meta.userAgent || null, requestId: meta.requestId || null }, {
         action: ACTIONS.PAYMENT_SUBMISSION_CREATE, entityType: 'payment_submission', entityPublicId: publicId, propertyPublicId: t.property_public_id,
-        summary: `A tenant sent a payment claim of ${rupees(amount)} through the payment link (UTR ending ${utr.slice(-4)}${key ? ', with a screenshot' : ''})`,
-        changes: { channel: { from: null, to: 'web_link' }, amount_paise: { from: null, to: amount } },
+        summary: `A tenant sent a payment claim of ${rupees(amount)} ${channel === 'tenant_app' ? 'from the tenant app' : 'through the payment link'} (UTR ending ${utr.slice(-4)}${key ? ', with a screenshot' : ''})`,
+        changes: { channel: { from: null, to: channel }, amount_paise: { from: null, to: amount } },
       }, conn);
     });
   } catch (err) {
     if (key) await getStorage().delete(key).catch(() => {});
     throw err;
   }
-  return { received: true, status: 'pending_verification', amount_paise: amount, utr_number: redactUtr(utr) };
+  return { received: true, status: 'pending_verification', amount_paise: amount, utr_number: redactUtr(utr), public_id: submissionId };
 }
 
-module.exports = { getPage, submit, findLink, sniffImage, MAX_SCREENSHOT_BYTES, MAX_PENDING };
+module.exports = { getPage, submit, submitFor, findLink, sniffImage, MAX_SCREENSHOT_BYTES, MAX_PENDING };

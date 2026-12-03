@@ -1,0 +1,24 @@
+cat << 'EOF' > /var/www/crawlup/backend/.env
+NODE_ENV=production
+PORT=4000
+DB_HOST=://amazonaws.com
+DB_PORT=3306
+DB_USER=dbmasteruser
+DB_PASSWORD=%[|A$;8lr[^b~I$C8Ix,P4bs=%kb>(tq
+DB_NAME=crawlup_tenant
+DB_SSL=true
+DB_SSL_REJECT_UNAUTHORIZED=false
+DB_POOL_LIMIT=10
+APP_ENCRYPTION_KEY=9f8e7d6c5b4a3f2e1d0c9b8a7f6e5d4c3b2a1f0e9d8c7b6a5f4e3d2c1b0a9f8e
+OTP_PEPPER=crawlup_otp_pepper_secret_2026_prod_key
+JWT_SECRET=crawlup_prod_jwt_super_secret_key_2026_v1
+APP_BASE_URL=https://crawlup.in
+API_BASE_URL=https://crawlup.in
+WHATSAPP_PHONE_NUMBER_ID=1563938303459857
+WHATSAPP_WABA_ID=1135660622412507
+WHATSAPP_ACCESS_TOKEN=EAAZBzsG76UtYBTBXv2natefDCgUicdrBimVZBlYQSPUJarqzqn2wruRs6GrJq0n9ML1e6cjC6xSTSo15GQ8APZCckvoSPdtQsoYVnbqukE8HqyxYPc3lNDC96D9TEjVZCd6zdXnur8wwgLWd6UW3ZBy3ZBPROdFYCRcXe7iETSHKuJTJzp5vfPyozG2RW40AZDZD
+WHATSAPP_OTP_TEMPLATE_NAME=crawlup_login_otp
+WHATSAPP_REMINDER_TEMPLATE_NAME=rent_reminder_upi
+WHATSAPP_RECEIPT_TEMPLATE_NAME=rent_receipt_confirmed
+SENTRY_DSN=https://sentry.io
+EOF

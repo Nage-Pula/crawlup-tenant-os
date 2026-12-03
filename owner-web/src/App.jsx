@@ -8,10 +8,16 @@ import PlatformApp from './platform/PlatformApp.jsx';
 import SupportBanner from './platform/SupportBanner.jsx';
 import PlanLimitModal from './components/PlanLimitModal.jsx';
 import { getRuntimeConfig } from './lib/runtimeConfig.js';
+import { AuthStore } from './state/authStore.js';
+
+// Queries that work without an owner session: the tenant pay page, the sign in config, and the platform area (its own login).
+const isPublicQuery = (key) => Array.isArray(key) && (key[0] === 'public-pay' || key[0] === 'auth-config' || String(key[0]).startsWith('plat-'));
 
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
+      // Global gate: no owner query (dashboard, properties, activity...) may run while authStatus is not 'authenticated'.
+      enabled: (query) => isPublicQuery(query.queryKey) || AuthStore.getStatus() === 'authenticated',
       staleTime: 30 * 1000,
       retry: 1,
       refetchOnWindowFocus: false,

@@ -246,7 +246,7 @@ export default function Showcase() {
         <h2 id="inside-h">Inside CrawlUP Rental OS</h2>
         <p className="sub-d">Four things owners ask about most. Each preview is a simulation with sample data, so you can try it without an account.</p>
         <LayoutGroup id="showcase-tabs">
-          <div className="tabs" role="tablist" aria-label="Rental OS features" onKeyDown={onKey}>
+          <div className="tabs" data-scroll-x data-fade-end role="tablist" aria-label="Rental OS features" onKeyDown={onKey}>
             {TABS.map((t) => {
               const Icon = t.icon;
               return (

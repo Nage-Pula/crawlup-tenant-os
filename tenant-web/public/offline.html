@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#0F2A6B" />
+    <title>CrawlUP is offline</title>
+    <style>
+      html, body { margin: 0; min-height: 100%; }
+      body {
+        font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+        color: #0f2547;
+        background: linear-gradient(180deg, #e4eeff 0%, #f5f8fe 36%, #fff0e3 100%);
+        display: grid;
+        place-items: center;
+        min-height: 100vh;
+        padding: 24px 16px;
+        box-sizing: border-box;
+      }
+      main { max-width: 360px; text-align: center; }
+      h1 { font-size: 22px; margin: 0 0 8px; }
+      p { margin: 0 0 20px; color: #4a5a73; line-height: 1.5; }
+      button {
+        min-height: 44px;
+        padding: 0 24px;
+        border: 0;
+        border-radius: 14px;
+        background: linear-gradient(135deg, #1b4fc0 0%, #3a7be6 100%);
+        color: #fff;
+        font: inherit;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      button:focus-visible { outline: 3px solid #3a7be6; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>You are offline</h1>
+      <p>CrawlUP could not load this page without a connection. Check your internet and try again.</p>
+      <button type="button" onclick="location.reload()">Try again</button>
+    </main>
+  </body>
+</html>

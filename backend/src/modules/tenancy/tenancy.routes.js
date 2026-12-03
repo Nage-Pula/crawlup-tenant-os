@@ -69,7 +69,7 @@ router.post('/tenancies/:tenancyId/send-reminder', staffOk, handle((a, req, ctx)
 router.get('/dues', staffOk, handle((a, req) => reports.listDues(a, req.query)));
 
 // Pay links and UPI links (Brick P1). Owner and staff both share and revoke links.
-router.post('/tenancies/:tenancyId/pay-links',   staffOk, handle((a, req, ctx) => payLinks.createPayLink(a, req.params.tenancyId, ctx), 201));
+router.post('/tenancies/:tenancyId/pay-links',   staffOk, handle((a, req, ctx) => payLinks.createPayLink(a, req.params.tenancyId, ctx, req.body), 201));
 router.get('/tenancies/:tenancyId/pay-links',    staffOk, handle((a, req) => payLinks.getPayLink(a, req.params.tenancyId)));
 router.delete('/tenancies/:tenancyId/pay-links', staffOk, handle((a, req, ctx) => payLinks.revokePayLink(a, req.params.tenancyId, ctx)));
 router.get('/tenancies/:tenancyId/upi-link',     staffOk, handle((a, req) => payLinks.getUpiLink(a, req.params.tenancyId, req.query)));

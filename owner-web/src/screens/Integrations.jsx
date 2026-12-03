@@ -6,6 +6,7 @@ import AppShell from '../components/AppShell.jsx';
 import PageHeader from '../components/PageHeader.jsx';
 import Card from '../components/Card.jsx';
 import Icon from '../components/Icon.jsx';
+import SecurityIntegrations from '../components/SecurityIntegrations.jsx';
 
 const ITEMS = [
   { icon: 'camera', name: 'Upload photo or PDF', arrival: 'upload', text: 'You attach the bill and type the amount.' },
@@ -46,6 +47,8 @@ export default function Integrations() {
           </ul>
         </Card>
         <Link className="btn ghost" to="/properties/settings?tab=utilities">Open Utilities settings</Link>
+        <h2 className="section-title" style={{ fontSize: 18, margin: '8px 0 0' }}>Sign in and security</h2>
+        <SecurityIntegrations />
       </div>
     </AppShell>
   );

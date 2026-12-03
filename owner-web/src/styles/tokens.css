@@ -49,4 +49,9 @@
 
   --font-body: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   --font-head: 'Space Grotesk', 'Inter', system-ui, sans-serif;
+
+  /* Color tokens that screen rules reference (no sizes). */
+  --surface: #ffffff;
+  --canvas: #f8fafc;
+  --green-text: #047857;
 }

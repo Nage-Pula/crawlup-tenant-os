@@ -60,7 +60,7 @@ describe('px track', () => {
   it('founder view counts users, funnel, features and health; cleanup prunes rows older than 180 days', async () => {
     const accA = a.ownerAccountId || a.accountId;
     await f.fx.query("INSERT INTO `px_analytics_event` (`owner_account_id`, `session_id`, `event_type`, `feature_key`, `created_at`) VALUES (?, 'old-sess-0001', 'feature_used', 'tenant_added', UTC_TIMESTAMP() - INTERVAL 181 DAY)", [accA]);
-    const res = await founderPx();
+    const res = await founderPx({ granularity: 'day' });
     assert.ok(res.active_users.mau >= 0 && res.active_users.dau <= res.active_users.wau && res.active_users.wau <= res.active_users.mau);
     assert.equal(res.trend.length, 30);
     assert.equal(res.funnel.length, 5);

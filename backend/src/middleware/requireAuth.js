@@ -68,7 +68,8 @@ async function requireAuth(req, res, next) {
     return res.status(401).json({ error: 'unauthorized' });
   }
 
-  if (!isUuid(payload.sub) || !isUuid(payload.apub) || 'uid' in payload || 'aid' in payload) {
+  // A scoped token (a second step challenge, a setup link, a Google ticket) is never a session, even though it shares the secret.
+  if ('scp' in payload || !isUuid(payload.sub) || !isUuid(payload.apub) || 'uid' in payload || 'aid' in payload) {
     return res.status(401).json({ error: 'unauthorized' });
   }
 
@@ -106,6 +107,7 @@ async function requireAuth(req, res, next) {
       userPublicId:         payload.sub.toLowerCase(),
       role:                 state.role,
     };
+    req.sessionToken = { payload, state };
     slideSession(res, payload, state);
     return next();
   } catch (err) {
@@ -117,21 +119,30 @@ async function requireAuth(req, res, next) {
 // X-Refreshed-Token (same sign in start, so the hard end SESSION_MAX_HOURS still applies). A person who stops for the idle time is
 // signed out when the last token expires. Support (read only) sessions are never refreshed.
 function slideSession(res, payload, state) {
-  const { SESSION_IDLE_MINUTES, SESSION_MAX_HOURS } = require('../config/env');
+  const { SESSION_IDLE_MINUTES } = require('../config/env');
+  const now = Math.floor(Date.now() / 1000);
+  if (now - payload.iat < (SESSION_IDLE_MINUTES * 60) / 6) return;
+  const fresh = freshToken(payload, state);
+  if (fresh) res.set('X-Refreshed-Token', fresh);
+}
+
+// A new token with the same sign in start, or null when the hard end (SESSION_MAX_HOURS) has passed. Used by the sliding header and by
+// POST /auth/refresh, so both follow one rule.
+function freshToken(payload, state) {
+  const { SESSION_MAX_HOURS } = require('../config/env');
   const now = Math.floor(Date.now() / 1000);
   const start = Number.isInteger(payload.ls) ? payload.ls : payload.iat;
-  if (now - payload.iat < (SESSION_IDLE_MINUTES * 60) / 6) return;
-  if (now - start >= SESSION_MAX_HOURS * 3600) return;
-  const fresh = require('../modules/auth/token.service').signToken(
+  if (now - start >= SESSION_MAX_HOURS * 3600) return null;
+  return require('../modules/auth/token.service').signToken(
     { public_id: payload.sub.toLowerCase(), role: state.role },
     { public_id: payload.apub.toLowerCase() },
     start
   );
-  res.set('X-Refreshed-Token', fresh);
 }
 
 module.exports = {
   requireAuth,
+  freshToken,
   clearAuthCache: authCache.clear,
   invalidateAuthUser: authCache.invalidateUser,
 };

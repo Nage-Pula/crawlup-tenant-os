@@ -11,6 +11,7 @@ const crypto = require('crypto');
 const REFRESH_MS = 30 * 1000;
 const CATEGORIES = [
   { key: 'whatsapp', label: 'WhatsApp Cloud API' },
+  { key: 'auth', label: 'Sign in with Google' },
   { key: 'observability', label: 'Observability & Alerts' },
   { key: 'email', label: 'Email / SMTP' },
   { key: 'platform', label: 'Platform Controls' },
@@ -19,19 +20,29 @@ const CATEGORIES = [
 const NAME = /^[A-Za-z0-9_]{1,512}$/;
 const HOST = /^[A-Za-z0-9]([A-Za-z0-9.-]{0,251}[A-Za-z0-9])?$/;
 
-// type: text | name | host | url | dsn | slack | int | bool.  secret: masked in the UI.  public: served by the public runtime-config route.
+// type: text | name | host | url | dsn | slack | int | bool | rate.  secret: masked in the UI.  public: served by the public runtime-config route.
 const DEFS = [
   { key: 'WHATSAPP_ACCESS_TOKEN', category: 'whatsapp', secret: true, type: 'text', max: 600, test: 'whatsapp', description: 'Permanent System User token from Meta Business settings.' },
   { key: 'WHATSAPP_PHONE_NUMBER_ID', category: 'whatsapp', type: 'name', description: 'Phone number id of the sending WhatsApp number.' },
   { key: 'WHATSAPP_WABA_ID', category: 'whatsapp', type: 'name', description: 'WhatsApp Business Account id.' },
   { key: 'WHATSAPP_OTP_TEMPLATE_NAME', category: 'whatsapp', type: 'name', def: 'crawlup_login_otp', description: 'Approved authentication template for sign in codes.' },
+  { key: 'WHATSAPP_TEMPLATE_LANG', category: 'whatsapp', type: 'name', def: 'en', description: 'Language code the utility templates (reminder, receipt, login link) were approved in, for example en or en_US. A wrong code gives Meta error 132001 (template name does not exist in the translation).' },
   { key: 'WHATSAPP_REMINDER_TEMPLATE_NAME', category: 'whatsapp', type: 'name', def: 'rent_reminder_upi', description: 'Approved utility template for rent reminders.' },
   { key: 'WHATSAPP_RECEIPT_TEMPLATE_NAME', category: 'whatsapp', type: 'name', def: 'rent_receipt_confirmed', description: 'Approved utility template for payment receipts.' },
-  { key: 'WHATSAPP_VERIFY_TOKEN', category: 'whatsapp', secret: true, type: 'text', max: 200, description: 'Token Meta sends when you verify a webhook (stored for the webhook brick, nothing reads it yet).' },
+  { key: 'WHATSAPP_LOGIN_LINK_TEMPLATE_NAME', category: 'whatsapp', type: 'name', def: 'tenant_app_login_link', description: 'Approved utility template for the tenant app login link ({{1}} first name, {{2}} app link).' },
+  { key: 'WHATSAPP_VERIFY_TOKEN', category: 'whatsapp', secret: true, type: 'text', max: 200, envAlias: 'WHATSAPP_WEBHOOK_VERIFY_TOKEN', description: 'Webhook verify token: any random string you choose. Enter the same value as "Verify token" in the Meta dashboard (WhatsApp, Configuration, Webhook).' },
+  { key: 'WHATSAPP_APP_SECRET', category: 'whatsapp', secret: true, type: 'text', max: 200, description: 'Meta app secret (App settings, Basic, App secret). Used to verify the signature of webhook calls. Empty: signatures are not checked.' },
+
+  { key: 'GOOGLE_CLIENT_ID', category: 'auth', type: 'text', max: 200, description: 'Google OAuth client id (Google Cloud Console, Credentials, OAuth client ID, Web application). A client id is public by design. Empty: the Google button is hidden.' },
+  { key: 'GOOGLE_CLIENT_SECRET', category: 'auth', secret: true, type: 'text', max: 200, description: 'Google OAuth client secret. Stored for a server side code flow; the sign in button (ID token flow) does not need it.' },
 
   { key: 'SENTRY_DSN', category: 'observability', secret: true, type: 'dsn', test: 'sentry', description: 'API error reporting. Applied at once on save.' },
   { key: 'VITE_SENTRY_DSN', category: 'observability', public: true, type: 'dsn', description: 'Browser error reporting for owner-web. A DSN is public by design, so it is served to the app at boot.' },
   { key: 'OCR_SENTRY_DSN', category: 'observability', secret: true, type: 'dsn', description: 'OCR service error reporting. The OCR service is a separate Python process and still reads its own .env (see notes).' },
+  { key: 'SENTRY_TRACES_SAMPLE_RATE', category: 'observability', type: 'rate', def: '0.2', description: 'API traces (performance): share of requests traced, 0 to 1. 0 turns tracing off. Applied at once on save.' },
+  { key: 'SENTRY_LOGS_ENABLED', category: 'observability', type: 'bool', def: 'true', description: 'Send API logs (system events, request lines, console warnings) to Sentry Logs. Applied at once on save.' },
+  { key: 'VITE_SENTRY_TRACES_SAMPLE_RATE', category: 'observability', public: true, type: 'rate', def: '0.2', description: 'Browser traces for owner-web, 0 to 1. Read at app start, so users get it on their next page load.' },
+  { key: 'OCR_SENTRY_TRACES_SAMPLE_RATE', category: 'observability', type: 'rate', def: '0.2', description: 'OCR traces, 0 to 1. Stored here for reference; the OCR service reads its own .env and needs a PM2 restart.' },
   { key: 'SLACK_WEBHOOK_URL', category: 'observability', secret: true, type: 'slack', test: 'slack', description: 'Incoming webhook for critical alerts (https://hooks.slack.com/...).' },
 
   { key: 'SMTP_HOST', category: 'email', type: 'host', test: 'smtp', description: 'Outgoing mail server.' },
@@ -98,6 +109,11 @@ function validate(def, input) {
       const n = Number(v);
       if (n < def.min || n > def.max) bad(`must be between ${def.min} and ${def.max}`);
       return String(n);
+    }
+    case 'rate': {
+      const n = Number(v);
+      if (!/^(0|1|0?\.\d{1,3}|1\.0{1,3}|0\.0{1,3})$/.test(v) || !(n >= 0 && n <= 1)) bad('must be a number from 0 to 1, for example 0.2');
+      return v;
     }
     case 'bool': if (v !== 'true' && v !== 'false') bad('must be true or false'); return v;
     case 'url': {
@@ -239,7 +255,7 @@ function reveal(key) {
 // Only the non-secret keys flagged public. Never add a secret here.
 function publicConfig() {
   const out = {};
-  for (const d of DEFS) if (d.public) out[d.key] = d.type === 'bool' ? getBool(d.key) : get(d.key);
+  for (const d of DEFS) if (d.public) out[d.key] = d.type === 'bool' ? getBool(d.key) : d.type === 'rate' ? Number(get(d.key)) : get(d.key);
   return out;
 }
 

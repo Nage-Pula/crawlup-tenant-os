@@ -1,0 +1,7 @@
+node_modules
+dist
+.env
+.env.local
+check-320-report.txt
+check-320-shots
+.check-320-token

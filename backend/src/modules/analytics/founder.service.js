@@ -2,10 +2,14 @@
 
 const pool = require('../../db/pool');
 const { n } = require('../tenancy/common');
+const ist = require('../../utils/ist');
+const gran = require('./granularity');
 
 // GET /platform/analytics/founder-px: product engagement across every account (CrawlUP staff only).
-//   active_users   distinct signed in people with any event: today (dau), the last 7 days (wau), the last 30 days (mau). UTC days.
-//   trend          one row per day for the last 30 days: dau, and wau (distinct people in the 7 days up to that day).
+//   active_users   distinct signed in people with any event: today (dau), the last 7 days (wau), the last 30 days (mau). IST days.
+//   granularity    day (default view of the trend is month): the trend is bucketed on the IST calendar. day = last 30 days, month = last 12 months,
+//                  year = last 5 years. Each trend row: date (the bucket key), active (distinct people in the bucket), dau and wau (day only, else
+//                  equal to active). dau, wau and mau at the top are always today, 7 and 30 IST days.
 //   funnel         accounts that reached each step AND every step before it: Registered, Property Added, Room/Unit Added,
 //                  Tenant Added, First Payment Verified (a rent payment is on record: recorded by hand or approved from a claim).
 //   top_features   most used features in the last 30 days (page views excluded), with the accounts that used them.
@@ -14,15 +18,17 @@ const { n } = require('../tenancy/common');
 const DAYS = 30;
 const STEPS = ['Registered', 'Property Added', 'Room/Unit Added', 'Tenant Added', 'First Payment Verified'];
 const dayKey = (d) => (d instanceof Date ? d.toISOString().slice(0, 10) : String(d).slice(0, 10));
-const addDays = (key, k) => { const d = new Date(`${key}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + k); return d.toISOString().slice(0, 10); };
+const addDays = (key, k) => ist.addDays(key, k);
+const IST_DAY = "DATE(CONVERT_TZ(created_at, '+00:00', '+05:30'))";
 
-async function founderPx() {
-  const todayKey = dayKey(new Date());
+async function founderPx(query = {}) {
+  const unit = gran.parseGranularity(query.granularity);
+  const todayKey = ist.todayIST();
   const from = addDays(todayKey, -(DAYS - 1 + 6)); // six extra days so the first rolling week is complete
 
   const [pairs] = await pool.query(
-    `SELECT DATE(created_at) AS d, user_id FROM \`px_analytics_event\`
-      WHERE created_at >= ? AND user_id IS NOT NULL GROUP BY DATE(created_at), user_id`,
+    `SELECT x.d AS d, x.user_id AS user_id FROM (SELECT ${IST_DAY} AS d, user_id FROM \`px_analytics_event\`
+      WHERE created_at >= CONVERT_TZ(?, '+05:30', '+00:00') AND user_id IS NOT NULL) x GROUP BY x.d, x.user_id`,
     [from]
   );
   const usersByDay = new Map();
@@ -36,12 +42,27 @@ async function founderPx() {
     for (let i = 0; i < span; i += 1) (usersByDay.get(addDays(endKey, -i)) || new Set()).forEach((u) => s.add(u));
     return s;
   };
-  const trend = [];
+  const dayRows = [];
   for (let i = DAYS - 1; i >= 0; i -= 1) {
     const k = addDays(todayKey, -i);
-    trend.push({ date: k, dau: (usersByDay.get(k) || new Set()).size, wau: union(k, 7).size });
+    const size = (usersByDay.get(k) || new Set()).size;
+    dayRows.push({ date: k, active: size, dau: size, wau: union(k, 7).size });
   }
-  const active_users = { dau: trend[trend.length - 1].dau, wau: union(todayKey, 7).size, mau: union(todayKey, DAYS).size };
+  const active_users = { dau: dayRows[dayRows.length - 1].dau, wau: union(todayKey, 7).size, mau: union(todayKey, DAYS).size };
+
+  let trend = dayRows;
+  if (unit !== 'day') {
+    const { keys, firstDate } = gran.buckets(unit, gran.FOUNDER_COUNT[unit], todayKey);
+    const [rows] = await pool.query(
+      `SELECT x.bucket AS bucket, COUNT(DISTINCT x.user_id) AS active FROM
+         (SELECT DATE_FORMAT(CONVERT_TZ(created_at, '+00:00', '+05:30'), '${gran.FORMAT[unit]}') AS bucket, user_id FROM \`px_analytics_event\`
+           WHERE created_at >= CONVERT_TZ(?, '+05:30', '+00:00') AND user_id IS NOT NULL) x
+        GROUP BY x.bucket`,
+      [firstDate]
+    );
+    const by = new Map(rows.map((r) => [r.bucket, n(r.active)]));
+    trend = keys.map((k) => ({ date: k, active: by.get(k) || 0, dau: by.get(k) || 0, wau: by.get(k) || 0 }));
+  }
 
   const [top] = await pool.query(
     `SELECT feature_key, COUNT(*) AS uses, COUNT(DISTINCT owner_account_id) AS accounts FROM \`px_analytics_event\`
@@ -80,7 +101,7 @@ async function founderPx() {
   for (const h of health) counts[h.health] += 1;
 
   return {
-    active_users, trend,
+    granularity: unit, active_users, trend,
     funnel: STEPS.map((label, i) => ({ step: label, accounts: reached[i] })),
     top_features: top.map((r) => ({ feature_key: r.feature_key, uses: n(r.uses), accounts: n(r.accounts) })),
     health_counts: counts,

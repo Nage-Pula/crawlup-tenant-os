@@ -468,6 +468,7 @@ export default function ImportTenants() {
   return (
     <AppShell>
       {header}
+      <p className="muted imp-hint wrap-any">This imports tenants. To import properties or rooms from a file, <Link to="/import">see all imports</Link>.</p>
       <StepBar step={step} />
       <div className={`imp-layout${split ? ' split' : ''}`}>
         <div className="imp-main">{body}</div>

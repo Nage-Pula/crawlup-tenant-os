@@ -15,7 +15,7 @@ const ITEMS = [
 ];
 
 const STAFF_ITEM = { to: '/tenants', label: 'Tenants', icon: 'tenants' };
-const MORE_PATHS = ['/tenants', '/reports', '/verify', '/bills', '/meters', '/integrations', '/team', '/account'];
+const MORE_PATHS = ['/tenants', '/reports', '/verify', '/requests', '/bills', '/meters', '/integrations', '/team', '/account'];
 
 function MoreSheet({ onClose, waiting, bills }) {
   const { logout, user } = useAuth();
@@ -47,6 +47,10 @@ function MoreSheet({ onClose, waiting, bills }) {
             <Icon name="wallet" size={20} />Payments to verify
             {waiting > 0 ? <span className="count-badge inline" aria-label={`${waiting} waiting`}>{waiting > 99 ? '99+' : waiting}</span> : null}
           </span>
+          <Icon name="chevronRight" size={18} />
+        </Link>
+        <Link to="/requests" className="sheet-item" onClick={onClose}>
+          <span className="row" style={{ gap: 10 }}><Icon name="message" size={20} />Requests</span>
           <Icon name="chevronRight" size={18} />
         </Link>
         <Link to="/bills" className="sheet-item" onClick={onClose}>

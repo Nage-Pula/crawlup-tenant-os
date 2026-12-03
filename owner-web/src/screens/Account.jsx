@@ -1,9 +1,9 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { confirmAuthenticator, fetchMe, fetchSecurity, regenerateBackupCodes, revokeTrustedDevices, setPassword, setTwoFactorMethod, setupAuthenticator } from '../api/auth.js';
+import { fetchMe, fetchSecurity, regenerateBackupCodes, revokeTrustedDevices, setPassword } from '../api/auth.js';
 import BackupCodesModal from '../components/BackupCodesModal.jsx';
-import AuthenticatorQr from '../components/AuthenticatorQr.jsx';
+import SecurityIntegrations from '../components/SecurityIntegrations.jsx';
 import { getAccount, updateAccount } from '../api/account.js';
 import { useAuth } from '../state/AuthContext.jsx';
 import { useInstall } from '../lib/install.js';
@@ -85,6 +85,33 @@ function UpiCard() {
   );
 }
 
+// Owner only. The account level switch for "tenant may edit their own details". Off by default. When on, switching a tenant's app on asks per tenant.
+function TenantEditCard() {
+  const queryClient = useQueryClient();
+  const query = useQuery({ queryKey: ['account'], queryFn: getAccount });
+  const [error, setError] = useState('');
+  const mutation = useMutation({
+    mutationFn: (v) => updateAccount({ allow_tenant_edit: v }),
+    onSuccess: async () => { setError(''); await queryClient.invalidateQueries({ queryKey: ['account'] }); },
+    onError: (err) => setError(err.message),
+  });
+  if (!query.data) return null;
+  return (
+    <Card title="Tenant details">
+      <div className="stack">
+        <Switch
+          label="Allow tenant to edit their details"
+          hint="Off by default. When on, you are asked for each tenant when you give them the renter app. Tenants can change their name, email and business name, never the phone number or ID, and every change appears in your Activity."
+          checked={Boolean(query.data.account.allow_tenant_edit)}
+          disabled={mutation.isPending}
+          onChange={(v) => mutation.mutate(v)}
+        />
+        {error ? <div className="inline-error" role="alert">{error}</div> : null}
+      </div>
+    </Card>
+  );
+}
+
 function PasswordCard({ hasPassword, done, setDone }) {
   const queryClient = useQueryClient();
   const { replaceToken } = useAuth();
@@ -132,99 +159,6 @@ function PasswordCard({ hasPassword, done, setDone }) {
         <Button type="submit" disabled={mutation.isPending}>{mutation.isPending ? 'Saving' : hasPassword ? 'Change password' : 'Save password'}</Button>
         {done ? <p className="saved-note" role="status">{done}</p> : null}
       </form>
-    </Card>
-  );
-}
-
-// Sign in with the code of an authenticator app instead of a texted code. Nothing is sent by SMS.
-function AuthenticatorCard({ enabled }) {
-  const queryClient = useQueryClient();
-  const { signIn } = useAuth();
-  const [setup, setSetup] = useState(null);
-  const [code, setCode] = useState('');
-  const [error, setError] = useState('');
-  const [done, setDone] = useState(false);
-  const [codes, setCodes] = useState(null);
-  const start = useMutation({
-    mutationFn: setupAuthenticator,
-    onSuccess: (res) => { setSetup(res); setError(''); },
-    onError: (err) => setError(err.status === 409 ? 'The authenticator app is already set up. Ask support to reset it if you lost your phone.' : err.message),
-  });
-  const confirm = useMutation({
-    mutationFn: () => confirmAuthenticator({ setup_token: setup.setup_token, code }),
-    onSuccess: async (res) => { signIn(res); setSetup(null); setCode(''); setDone(true); setCodes(res.backup_codes || null); await queryClient.invalidateQueries({ queryKey: ['me'] }); await queryClient.invalidateQueries({ queryKey: ['security'] }); },
-    onError: (err) => setError(err.status === 401 ? 'That code is not right. Check the app and try the new code.' : err.status === 429 ? 'Too many wrong codes. Wait a few minutes.' : err.message),
-  });
-
-  if (enabled && !setup) {
-    return (
-      <Card title="Authenticator app">
-        {codes ? <BackupCodesModal codes={codes} onDone={() => setCodes(null)} /> : null}
-        <p>{done ? 'Done. From now on you log in with the 6 digit code from your app.' : 'On. You log in with the 6 digit code from your authenticator app.'}</p>
-        <p className="muted" style={{ fontSize: 14, marginTop: 8 }}>Lost your phone? Write to support to reset it.</p>
-      </Card>
-    );
-  }
-  return (
-    <Card title="Authenticator app">
-      <div className="stack">
-        {!setup ? (
-          <>
-            <p className="muted">Log in with a 6 digit code from an app like Google Authenticator. It works without SMS and without network on your phone.</p>
-            {error ? <div className="inline-error" role="alert">{error}</div> : null}
-            <Button disabled={start.isPending} onClick={() => { setError(''); start.mutate(); }}>{start.isPending ? 'Please wait' : 'Set up authenticator app'}</Button>
-          </>
-        ) : (
-          <form className="stack" onSubmit={(e) => { e.preventDefault(); setError(''); confirm.mutate(); }} noValidate>
-            <p className="muted">Scan this with Google Authenticator, Microsoft Authenticator or Authy, then type the code it shows.</p>
-            {error ? <div className="inline-error" role="alert">{error}</div> : null}
-            <AuthenticatorQr uri={setup.otpauth_uri} secret={setup.secret} />
-            <Field label="6 digit code from the app" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))} />
-            <Button type="submit" disabled={confirm.isPending || code.length !== 6}>{confirm.isPending ? 'Checking' : 'Turn on'}</Button>
-            <button type="button" className="link-btn" onClick={() => { setSetup(null); setCode(''); setError(''); }}>Cancel</button>
-          </form>
-        )}
-      </div>
-    </Card>
-  );
-}
-
-// How the owner signs in: a code on WhatsApp, the authenticator app, or either. The app choices need the app set up first.
-const METHOD_CHOICES = [
-  { value: 'whatsapp_otp', label: 'WhatsApp code', hint: 'A 6 digit code is sent to your WhatsApp number.' },
-  { value: 'totp', label: 'Authenticator app', hint: 'The code from Google Authenticator or Authy. Needs the app set up.', needsApp: true },
-  { value: 'both', label: 'Either one', hint: 'You pick WhatsApp or the app each time you sign in.', needsApp: true },
-];
-
-function SignInMethodCard({ hasApp }) {
-  const queryClient = useQueryClient();
-  const q = useQuery({ queryKey: ['security'], queryFn: fetchSecurity });
-  const [error, setError] = useState('');
-  const save = useMutation({
-    mutationFn: setTwoFactorMethod,
-    onSuccess: async () => { setError(''); await queryClient.invalidateQueries({ queryKey: ['security'] }); },
-    onError: (err) => setError(err.message),
-  });
-  if (!q.data) return null;
-  const current = q.data.two_factor_method || (hasApp ? 'totp' : null);
-  return (
-    <Card title="Sign in method">
-      <div className="stack">
-        <p className="muted">Choose how you confirm it is you when you log in.</p>
-        {error ? <div className="inline-error" role="alert">{error}</div> : null}
-        {METHOD_CHOICES.map((c) => (
-          <label key={c.value} className="imp-check" style={{ alignItems: 'flex-start' }}>
-            <input
-              type="radio"
-              name="two-factor-method"
-              checked={current === c.value}
-              disabled={save.isPending || (c.needsApp && !hasApp)}
-              onChange={() => { setError(''); save.mutate(c.value); }}
-            />
-            <span><strong>{c.label}</strong><br /><span className="muted" style={{ fontSize: 14 }}>{c.hint}</span></span>
-          </label>
-        ))}
-      </div>
     </Card>
   );
 }
@@ -316,9 +250,13 @@ export default function Account() {
       <div className="stack account-wrap">
         <Profile me={me} accountName={accountName} />
         {owner ? <UpiCard /> : null}
+        {owner ? <TenantEditCard /> : null}
         <PasswordCard key={me.has_password ? 'change' : 'set'} hasPassword={Boolean(me.has_password)} done={notice} setDone={setNotice} />
-        <AuthenticatorCard enabled={Boolean(me.has_authenticator)} />
-        {owner ? <SignInMethodCard hasApp={Boolean(me.has_authenticator)} /> : null}
+        {owner ? (
+          <Card title="Sign in and security">
+            <p className="muted">Google Authenticator, a second step at log in, and your Google account are under <Link className="tap-link link-pad" to="/integrations">Integrations</Link>.</p>
+          </Card>
+        ) : <SecurityIntegrations />}
         {me.has_authenticator ? <SecurityCard /> : null}
         <InstallCard />
         <Card title="Help and about">

@@ -40,4 +40,4 @@ export const updateRecurring = (propertyId, id, body) => patch(`/properties/${pr
 export const deleteRecurring = (propertyId, id) => del(`/properties/${propertyId}/recurring-charges/${id}`);
 
 // Owner graphs: six month rent collected vs pending, occupancy rate, payment verification breakdown (in house analytics).
-export const getAnalyticsSummary = (scope) => get(`/analytics/summary?property_id=${encodeURIComponent(scope)}`);
+export const getAnalyticsSummary = (scope, granularity = 'month') => get(`/analytics/summary?property_id=${encodeURIComponent(scope)}&granularity=${encodeURIComponent(granularity)}`);

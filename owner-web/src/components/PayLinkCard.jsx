@@ -5,6 +5,8 @@ import { createPayLink, getPayLink, revokePayLink } from '../api/payments.js';
 import { whatsappUrl } from '../lib/receipt.js';
 import { payLinkText } from '../lib/payLink.js';
 import { formatIstDate } from '../lib/datetime.js';
+import { formatPaise, parseRupees, paiseToInput } from '../lib/money.js';
+import Field from './Field.jsx';
 import Card from './Card.jsx';
 import Button from './Button.jsx';
 import Icon from './Icon.jsx';
@@ -19,11 +21,16 @@ export default function PayLinkCard({ tenant, tenancy, owedPaise }) {
   const [confirm, setConfirm] = useState('');
   const [copied, setCopied] = useState('');
   const [error, setError] = useState('');
+  // The amount the link asks for. Prefilled with the current due, the owner may change it before making the link. Empty means: show whatever is due.
+  const [amount, setAmount] = useState(() => (owedPaise > 0 ? paiseToInput(owedPaise) : ''));
+  const [amountError, setAmountError] = useState('');
+  const [chosen, setChosen] = useState(null);
 
   const make = useMutation({
-    mutationFn: () => createPayLink(tenancy.public_id),
+    mutationFn: (paise) => createPayLink(tenancy.public_id, paise),
     onSuccess: async (res) => {
       trackFeature('upi_qr_shared');
+      setChosen(res.pay_link.amount_paise || null);
       setFresh(res.pay_link.url); setConfirm(''); setError(''); setCopied('');
       await queryClient.invalidateQueries({ queryKey: key });
     },
@@ -38,7 +45,30 @@ export default function PayLinkCard({ tenant, tenancy, owedPaise }) {
   const link = status.data ? status.data.pay_link : null;
   const active = Boolean(link) && !link.expired;
   const busy = make.isPending || revoke.isPending;
-  const text = fresh ? payLinkText({ name: tenant.name, unit: tenancy.unit.label, amountPaise: owedPaise, url: fresh }) : '';
+  const text = fresh ? payLinkText({ name: tenant.name, unit: tenancy.unit.label, amountPaise: chosen || owedPaise, url: fresh }) : '';
+
+  // Returns { paise } (or { paise: null } when left empty) or { error }.
+  function readAmount() {
+    if (amount.trim() === '') return { paise: null };
+    return parseRupees(amount, { label: 'amount' });
+  }
+  // Much higher or lower than the due: more than 1.5 times, or less than half. Integer math only.
+  function unusual(paise) {
+    return owedPaise > 0 && paise !== null && (paise * 2 > owedPaise * 3 || paise * 2 < owedPaise);
+  }
+  function go(replacing) {
+    const r = readAmount();
+    if (r.error) { setAmountError(r.error); return; }
+    setAmountError('');
+    if (replacing) { setConfirm('replace'); return; }
+    if (unusual(r.paise)) { setConfirm('amount'); return; }
+    make.mutate(r.paise);
+  }
+  function confirmMake() {
+    const r = readAmount();
+    if (r.error) { setConfirm(''); setAmountError(r.error); return; }
+    make.mutate(r.paise);
+  }
 
   async function copy() {
     try {
@@ -73,7 +103,7 @@ export default function PayLinkCard({ tenant, tenancy, owedPaise }) {
           </div>
         ) : active ? (
           <p className="muted">
-            A link is active{link.expires_at ? `, good until ${formatIstDate(link.expires_at)}` : ''}.
+            A link is active{link.amount_paise ? ` for ${formatPaise(link.amount_paise)}` : ''}{link.expires_at ? `, good until ${formatIstDate(link.expires_at)}` : ''}.
             {link.last_used_at ? ` Last opened ${formatIstDate(link.last_used_at)}.` : ' Not opened yet.'}
             {' '}To share it again, make a new link.
           </p>
@@ -83,11 +113,14 @@ export default function PayLinkCard({ tenant, tenancy, owedPaise }) {
           <p className="muted">No link yet.</p>
         )}
 
-        {confirm === 'replace' ? (
+        {confirm === 'replace' || confirm === 'amount' ? (
           <div className="stack">
-            <p role="alert">The old link will stop working. Make a new one?</p>
+            {confirm === 'replace' ? <p role="alert">The old link will stop working. Make a new one?</p> : null}
+            {unusual(readAmount().paise ?? null) ? (
+              <p role="alert">You entered {formatPaise(readAmount().paise)}, which is {readAmount().paise > owedPaise ? 'much higher' : 'much lower'} than the {formatPaise(owedPaise)} due. Is that right?</p>
+            ) : null}
             <div className="row" style={{ flexWrap: 'wrap' }}>
-              <Button onClick={() => make.mutate()} disabled={busy}>{make.isPending ? 'Making' : 'Make new link'}</Button>
+              <Button onClick={confirmMake} disabled={busy}>{make.isPending ? 'Making' : confirm === 'replace' ? 'Make new link' : 'Yes, make the link'}</Button>
               <Button variant="ghost" onClick={() => setConfirm('')}>Cancel</Button>
             </div>
           </div>
@@ -100,11 +133,21 @@ export default function PayLinkCard({ tenant, tenancy, owedPaise }) {
             </div>
           </div>
         ) : (
+          <div className="stack">
+            <Field
+              label="Amount to ask for (Rs)"
+              inputMode="decimal"
+              value={amount}
+              error={amountError}
+              hint={owedPaise > 0 ? `Prefilled with the ${formatPaise(owedPaise)} due. Change it if you want a different amount, or clear it to show the due.` : 'Nothing is due now. Leave empty, or enter an amount.'}
+              onChange={(e) => { setAmount(e.target.value); setAmountError(''); }}
+            />
           <div className="row" style={{ flexWrap: 'wrap' }}>
-            <Button onClick={() => (active || fresh ? setConfirm('replace') : make.mutate())} disabled={busy || status.isPending}>
+            <Button onClick={() => go(Boolean(active || fresh))} disabled={busy || status.isPending}>
               <Icon name="qr" size={18} />{active || fresh ? 'Make a new link' : make.isPending ? 'Making' : 'Make payment link'}
             </Button>
             {active || fresh ? <Button variant="ghost" onClick={() => setConfirm('revoke')} disabled={busy}>Revoke</Button> : null}
+          </div>
           </div>
         )}
       </div>

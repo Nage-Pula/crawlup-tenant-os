@@ -7,7 +7,8 @@ import ErrorState from './components/ErrorState.jsx';
 import Button from './components/Button.jsx';
 import NotFound from './screens/NotFound.jsx';
 import Login from './screens/Login.jsx';
-import Otp from './screens/Otp.jsx';
+import ForgotPassword from './screens/ForgotPassword.jsx';
+import TenantEntry from './screens/TenantEntry.jsx';
 import Register from './screens/Register.jsx';
 import Dashboard from './screens/Dashboard.jsx';
 import Rooms from './screens/Rooms.jsx';
@@ -23,12 +24,15 @@ import EndTenancy from './screens/EndTenancy.jsx';
 import ChangeRent from './screens/ChangeRent.jsx';
 import Tenants from './screens/Tenants.jsx';
 import ImportTenants from './screens/ImportTenants.jsx';
+import ImportHub from './screens/ImportHub.jsx';
+import ImportStructure from './screens/ImportStructure.jsx';
 import Reports from './screens/Reports.jsx';
 import Verify from './screens/Verify.jsx';
 import AddProperty from './screens/AddProperty.jsx';
 import PropertySettings from './screens/PropertySettings.jsx';
 import Team from './screens/Team.jsx';
 import Bills from './screens/Bills.jsx';
+import Requests from './screens/Requests.jsx';
 import MeterReading from './screens/MeterReading.jsx';
 import Integrations from './screens/Integrations.jsx';
 import SystemLogs from './screens/SystemLogs.jsx';
@@ -43,11 +47,12 @@ import PxPageTracker from './components/PxPageTracker.jsx';
 const Landing = lazy(() => import('./tenantos/Landing.jsx'));
 
 function Protected() {
-  const { token, user, status, logout, retry } = useAuth();
+  const { token, authStatus, user, status, logout, retry } = useAuth();
   const location = useLocation();
 
-  // Signed out: go to login and come back to this page afterwards.
-  if (!token) return <Navigate to="/login" replace state={{ from: `${location.pathname}${location.search}` }} />;
+  // The strict gate: nothing below this line (no screen, so no query) mounts unless authStatus is 'authenticated'.
+  // Signed out, or still in the second step: go to login and come back to this page afterwards.
+  if (!token || authStatus !== 'authenticated') return <Navigate to="/login" replace state={{ from: `${location.pathname}${location.search}` }} />;
 
   if (status === 'loading') {
     return (
@@ -183,8 +188,8 @@ export default function AppRoutes() {
       <Route path="/" element={<Entry />} />
       <Route path="/login" element={<Navigate to="/login-host" replace />} />
       <Route path="/login-host" element={<Login />} />
-      <Route path="/login-tenant" element={<Login />} />
-      <Route path="/otp" element={<Otp />} />
+      <Route path="/login-tenant" element={<TenantEntry />} />
+      <Route path="/forgot-password" element={<ForgotPassword />} />
       <Route path="/register" element={<Register />} />
       <Route element={<Protected />}>
         <Route path="/properties/new" element={<AddProperty />} />
@@ -201,6 +206,8 @@ export default function AppRoutes() {
           <Route path="/tenants" element={<Tenants />} />
           <Route path="/tenants/new" element={<AddTenant />} />
           <Route path="/tenants/import" element={<OwnerOnly><ImportTenants /></OwnerOnly>} />
+          <Route path="/import" element={<OwnerOnly><ImportHub /></OwnerOnly>} />
+          <Route path="/import/:kind" element={<OwnerOnly><ImportStructure /></OwnerOnly>} />
           <Route path="/tenancies/new" element={<Assign />} />
           <Route path="/tenancies/:id/pay" element={<RecordPayment />} />
           <Route path="/tenancies/:id/rent" element={<OwnerOnly><ChangeRent /></OwnerOnly>} />
@@ -208,6 +215,7 @@ export default function AppRoutes() {
           <Route path="/payments/:id" element={<Receipt />} />
           <Route path="/tenants/:id" element={<TenantRoute />} />
           <Route path="/verify" element={<Verify />} />
+          <Route path="/requests" element={<Requests />} />
           <Route path="/reports" element={<Reports />} />
           <Route path="/bills" element={<Bills />} />
           <Route path="/bills/:id" element={<Bills />} />

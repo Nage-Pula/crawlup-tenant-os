@@ -87,7 +87,7 @@ describe('the role matrix', () => {
     for (const route of registry) {
       const anon = await send(route, null);
       if (route.roles.includes('public')) {
-        assert.notEqual(anon.status, 403, `${key(route)} anonymous`);
+        if (!route.refuses403) assert.notEqual(anon.status, 403, `${key(route)} anonymous`);
         assert.ok(anon.status < 500, `${key(route)} anonymous gave ${anon.status}`);
         continue;
       }

@@ -6,13 +6,10 @@ delete process.env.PLATFORM_ADMIN_IP_ALLOWLIST;
 
 const { describe, it, after, afterEach } = require('node:test');
 const assert = require('node:assert/strict');
-const bcrypt = require('bcryptjs');
 const { f, API, clock } = require('./helpers/world');
-const totp = require('../src/modules/platform/totp');
 const rt = require('../src/config/runtimeSettings');
 const config = require('../src/config/env');
 
-const adminIds = [];
 const MARK = 'zz-test-';
 
 async function cleanRows() {
@@ -22,31 +19,14 @@ async function cleanRows() {
 after(async () => {
   clock(null);
   await cleanRows();
-  if (adminIds.length) {
-    await f.fx.query('DELETE FROM `platform_audit` WHERE `admin_id` IN (?)', [adminIds]);
-    await f.fx.query('DELETE FROM `platform_admin` WHERE `id` IN (?)', [adminIds]);
-  }
+  await require('./helpers/authkit').cleanAdmins();
   await f.closeAll();
 });
 afterEach(cleanRows);
 
-let seq = 0; let loginCount = 0;
-async function adminToken() {
-  seq += 1;
-  const secret = totp.newSecret();
-  const email = `rs-admin-${Date.now()}-${seq}@crawlup.test`;
-  const [res] = await f.fx.query('INSERT INTO `platform_admin` (`public_id`, `email`, `name`, `password_hash`, `totp_secret`) VALUES (UUID(), ?, ?, ?, ?)', [email, 'Settings Admin', bcrypt.hashSync('Correct-Horse-9', 4), totp.seal(secret)]);
-  adminIds.push(res.insertId);
-  loginCount += 1;
-  const step = totp.stepNow() + 1000 + loginCount;
-  const realNow = Date.now;
-  Date.now = () => step * 30 * 1000 + 1000;
-  try {
-    const r = await f.http().post(`${API}/platform/auth/login`).send({ email, password: 'Correct-Horse-9', totp: totp.codeAt(secret, step) });
-    assert.equal(r.status, 200, JSON.stringify(r.body));
-    return r.body.token;
-  } finally { Date.now = realNow; }
-}
+const kit = require('./helpers/authkit');
+const adminIds = [];
+async function adminToken() { const r = await kit.adminToken('rs'); adminIds.push(r.admin.id); return r.token; }
 const as = (t) => ({
   get: (p) => f.http().get(`${API}${p}`).set(f.auth(t)),
   put: (p, b) => f.http().put(`${API}${p}`).set(f.auth(t)).send(b),
@@ -87,7 +67,7 @@ describe('runtime settings vault', () => {
     assert.ok(!JSON.stringify(list.body).includes('smtp-pass-ABCD'));
     const s = list.body.categories.find((c) => c.key === 'email').settings.find((x) => x.key === 'SMTP_PASS');
     assert.equal(s.has_value, true); assert.match(s.masked, /ABCD$/); assert.equal(s.value, undefined);
-    assert.deepEqual(list.body.categories.map((c) => c.key), ['whatsapp', 'observability', 'email', 'platform']);
+    assert.deepEqual(list.body.categories.map((c) => c.key), ['whatsapp', 'auth', 'observability', 'email', 'platform']);
     const rev = await as(t).get('/platform/runtime-settings/SMTP_PASS/reveal');
     assert.equal(rev.body.value, `${MARK}smtp-pass-ABCD`);
     const [audit] = await f.fx.query("SELECT `meta` FROM `platform_audit` WHERE `action` IN ('settings.revealed','settings.updated') AND `admin_id` IN (?)", [adminIds]);
@@ -116,7 +96,7 @@ describe('runtime settings vault', () => {
     await as(t).put('/platform/runtime-settings', { settings: { VITE_SENTRY_DSN: 'https://abc@o1.ingest.sentry.io/42', SENTRY_DSN: 'https://secretkey@o1.ingest.sentry.io/43', WHATSAPP_ACCESS_TOKEN: `${MARK}tok`, SLACK_WEBHOOK_URL: 'https://hooks.slack.com/services/T/B/X' } });
     const r = await f.http().get(`${API}/public/runtime-config`);
     assert.equal(r.status, 200);
-    assert.deepEqual(Object.keys(r.body).sort(), ['MAINTENANCE_MODE', 'VITE_SENTRY_DSN']);
+    assert.deepEqual(Object.keys(r.body).sort(), ['MAINTENANCE_MODE', 'VITE_SENTRY_DSN', 'VITE_SENTRY_TRACES_SAMPLE_RATE']);
     assert.equal(r.body.VITE_SENTRY_DSN, 'https://abc@o1.ingest.sentry.io/42');
     assert.equal(r.body.MAINTENANCE_MODE, false);
     assert.ok(!JSON.stringify(r.body).includes('secretkey') && !JSON.stringify(r.body).includes(MARK));
@@ -125,13 +105,13 @@ describe('runtime settings vault', () => {
   it('maintenance mode answers 503 for the app API, but not for platform, public runtime-config or health', async () => {
     const t = await adminToken();
     await as(t).put('/platform/runtime-settings', { settings: { MAINTENANCE_MODE: 'true' } });
-    const blocked = await f.http().post(`${API}/auth/request-otp`).send({ phone: '9876500001' });
+    const blocked = await f.http().post(`${API}/auth/login-password`).send({ phone: '9876500001' });
     assert.equal(blocked.status, 503); assert.equal(blocked.body.maintenance, true);
     assert.equal((await f.http().get(`${API}/public/runtime-config`)).body.MAINTENANCE_MODE, true);
     assert.equal((await f.http().get('/health')).status, 200);
     const off = await as(t).put('/platform/runtime-settings', { settings: { MAINTENANCE_MODE: 'false' } });
     assert.equal(off.status, 200, 'staff can switch it off while it is on');
-    assert.notEqual((await f.http().post(`${API}/auth/request-otp`).send({ phone: '9876500001' })).status, 503);
+    assert.notEqual((await f.http().post(`${API}/auth/login-password`).send({ phone: '9876500001' })).status, 503);
   });
 
   it('is platform admin only (no token 401) and test connection rejects an unknown target', async () => {

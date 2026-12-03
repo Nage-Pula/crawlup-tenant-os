@@ -11,6 +11,13 @@ const ACTIONS = Object.freeze({
   AUTH_DEVICES_REVOKED:     'auth.trusted_devices_revoked',
   AUTH_LOGIN_WHATSAPP_OTP:  'auth.login_whatsapp_otp',
   AUTH_2FA_METHOD_SET:      'auth.two_factor_method_set',
+  AUTH_LOGIN_GOOGLE:        'auth.login_google',
+  AUTH_LOGIN_SECOND_FACTOR: 'auth.login_second_factor',
+  AUTH_PASSWORD_RESET:      'auth.password_reset',
+  AUTH_SIGNUP_COMPLETE:     'auth.signup_complete',
+  AUTH_GOOGLE_LINKED:       'auth.google_linked',
+  AUTH_AUTHENTICATOR_ON:    'auth.authenticator_enabled',
+  AUTH_AUTHENTICATOR_OFF:   'auth.authenticator_disabled',
 
   ACCOUNT_UPDATE: 'account.update',
 
@@ -79,6 +86,8 @@ const ACTIONS = Object.freeze({
   // Brick IM1: bulk import. One row per batch, with counts. The tenants and rooms it makes also write their own usual rows.
   IMPORT_COMMITTED: 'import.committed',
   IMPORT_REVERSED:  'import.reversed',
+  // Part 3: separate properties and rooms imports. One row per upload, with counts.
+  STRUCTURE_IMPORT_COMMITTED: 'import.structure_committed',
 
   // Brick E1: utilities and bills. A bill reaches tenants only through utility_bill.distributed.
   UTILITY_ACCOUNT_UPDATE:  'utility_account.update',
@@ -88,6 +97,19 @@ const ACTIONS = Object.freeze({
   UTILITY_BILL_DISTRIBUTED:'utility_bill.distributed',
   UTILITY_BILL_REVERSED:   'utility_bill.reversed',
   UTILITY_BILL_REJECTED:   'utility_bill.rejected',
+
+  // Brick TA: the tenant app. Access is the owner's switch. A request is the tenant's, the reply and the status are the host's. Never write a phone number or the text of a request into these rows.
+  TENANT_APP_ENABLE:       'tenant_app.enable',
+  TENANT_APP_DISABLE:      'tenant_app.disable',
+  TENANT_APP_INVITE:       'tenant_app.invite',
+  // Brick TB: the shared sign in password (never written to a row), the tenant self edit choice, a tenant editing their own details, the WhatsApp login link.
+  TENANT_APP_PASSWORD:     'tenant_app.password',
+  TENANT_APP_LOGIN_LINK:   'tenant_app.login_link',
+  TENANT_SELF_EDIT_SET:    'tenant.self_edit_set',
+  TENANT_SELF_UPDATE:      'tenant.self_update',
+  TENANT_REQUEST_CREATE:   'tenant_request.create',
+  TENANT_REQUEST_REPLY:    'tenant_request.reply',
+  TENANT_REQUEST_STATUS:   'tenant_request.status',
 });
 
 // Reserved for a later brick. Do not use until the feature exists.

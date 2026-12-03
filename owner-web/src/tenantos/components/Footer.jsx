@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { BadgeCheck, Mail, MapPin, Phone } from 'lucide-react';
-import { APP_URL, CORP, EMAIL, LEGAL_LINKS } from '../config.js';
+import { APP_URL, TENANT_LOGIN_URL, CORP, EMAIL, LEGAL_LINKS } from '../config.js';
 import { ctaClick, phoneCallClick } from '../lib/analytics.js';
 import { Link, useRoute } from '../lib/router.jsx';
 import CrawlupLogo from './CrawlupLogo.jsx';
@@ -12,7 +12,7 @@ export default function Footer({ onDemo }) {
 
   return (
     <footer className="footer">
-      <div className="wrap foot-grid">
+      <div className="wrap foot-grid" data-scroll-x data-fade-end>
         <nav aria-label="Products and solutions">
           <p className="foot-h">Products and solutions</p>
           <Link to="/tenant-os">Tenant OS</Link>
@@ -21,7 +21,7 @@ export default function Footer({ onDemo }) {
           <Link to="/tenant-os#commercial">Commercial shops</Link>
           <button type="button" className="foot-btn" onClick={() => { ctaClick('custom_software', 'footer', 'drawer'); onDemo('custom'); }}>Custom software</button>
           {showLogin ? <a href={`${APP_URL}/login-host`} onClick={() => ctaClick('host_login', 'footer', `${APP_URL}/login-host`)}>Host Login</a> : null}
-          {showLogin ? <a href={`${APP_URL}/login-tenant`} onClick={() => ctaClick('tenant_login', 'footer', `${APP_URL}/login-tenant`)}>Tenant Login</a> : null}
+          {showLogin ? <a href={TENANT_LOGIN_URL} onClick={() => ctaClick('tenant_login', 'footer', TENANT_LOGIN_URL)}>Tenant Login</a> : null}
         </nav>
         <nav aria-label="Company and portfolio">
           <p className="foot-h">Company and portfolio</p>

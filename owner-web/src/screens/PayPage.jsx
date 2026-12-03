@@ -57,7 +57,7 @@ function Shot({ file, onClear }) {
 }
 
 function SendForm({ token, page, onSent }) {
-  const [amount, setAmount] = useState(page.outstanding_paise > 0 ? paiseToInput(page.outstanding_paise) : '');
+  const [amount, setAmount] = useState(page.amount_paise > 0 ? paiseToInput(page.amount_paise) : '');
   const [utr, setUtr] = useState('');
   const [file, setFile] = useState(null);
   const [errors, setErrors] = useState({});
@@ -173,18 +173,19 @@ export default function PayPage() {
       </div>
     );
   } else {
-    const page = query.data;
+    const page = { ...query.data, amount_paise: query.data.amount_paise ?? query.data.outstanding_paise };
     const vpa = vpaOf(page.upi_uri);
     const waiting = page.has_pending_submission && !sent;
 
-    async function copy() {
+    async function copyText(text, done) {
       try {
-        await navigator.clipboard.writeText(vpa);
-        setCopied('UPI ID copied.');
+        await navigator.clipboard.writeText(text);
+        setCopied(done);
       } catch {
-        setCopied('Copy was blocked. Select the UPI ID and copy it by hand.');
+        setCopied('Copy was blocked. Select it and copy by hand.');
       }
     }
+    const rupeesText = (p) => `${Math.floor(p / 100)}${p % 100 ? `.${String(p % 100).padStart(2, '0')}` : ''}`;
 
     body = (
       <>
@@ -195,22 +196,31 @@ export default function PayPage() {
         </header>
 
         <section className="pay-card stack" aria-label="Amount to pay">
-          <span className="muted">{page.outstanding_paise > 0 ? 'Rent to pay' : 'Nothing is due right now'}</span>
-          <span className="num pay-amount">{formatPaise(page.outstanding_paise)}</span>
+          <span className="muted">{page.amount_paise > 0 ? (page.amount_is_custom ? 'Amount your owner asked for' : 'Rent to pay') : 'Nothing is due right now'}</span>
+          <span className="num pay-amount">{formatPaise(page.amount_paise)}</span>
+          {page.amount_is_custom && page.outstanding_paise !== page.amount_paise ? <span className="muted">Total due right now: {formatPaise(page.outstanding_paise)}</span> : null}
           {page.overdue_paise > 0 ? <span className="pay-overdue">{formatPaise(page.overdue_paise)} of this is overdue</span> : null}
           {page.next_due_date ? <span className="muted">{page.overdue_paise > 0 ? 'Oldest due date' : 'Next due date'}: {formatDay(page.next_due_date)}</span> : null}
+          {page.amount_paise > 0 ? <Button variant="ghost" onClick={() => copyText(rupeesText(page.amount_paise), 'Amount copied.')}><Icon name="check" size={18} />Copy amount</Button> : null}
         </section>
 
         {page.upi_uri ? (
           <section className="pay-card stack pay-pay" aria-label="Pay with UPI">
-            <h2>Pay with UPI</h2>
-            {page.payee_name ? <span className="muted wrap-any">Paying to <strong>{page.payee_name}</strong></span> : null}
-            <UpiQr uri={page.upi_uri} />
-            <p className="muted" style={{ fontSize: 14 }}>Scan with any UPI app, or use the buttons.</p>
-            <a className="btn block accent" href={page.upi_uri}><Icon name="wallet" size={18} />Open my UPI app</a>
-            <Button block variant="ghost" onClick={copy}><Icon name="check" size={18} />Copy UPI ID</Button>
-            <span className="wrap-any pay-vpa">{vpa}</span>
+            <h2>Pay with your UPI app</h2>
+            <span className="muted">Pay this UPI id{page.payee_name ? ` (${page.payee_name})` : ''}</span>
+            <strong className="wrap-any pay-vpa" style={{ fontSize: 20 }}>{vpa}</strong>
+            <Button block onClick={() => copyText(vpa, 'UPI ID copied.')}><Icon name="check" size={18} />Copy UPI ID</Button>
             {copied ? <p className="inline-info" role="status">{copied}</p> : null}
+            <ol className="muted" style={{ fontSize: 14, paddingLeft: 20, margin: 0, display: 'grid', gap: 4, textAlign: 'left' }}>
+              <li>Open your UPI app (PhonePe, Google Pay, Paytm or any other).</li>
+              <li>Choose pay to a UPI id and paste the id above.</li>
+              <li>Pay exactly {formatPaise(page.amount_paise)}.</li>
+              <li>Come back here and send the 12 digit UTR number below.</li>
+            </ol>
+            <UpiQr uri={page.upi_uri} />
+            <p className="muted" style={{ fontSize: 14 }}>You can also scan this with another phone's UPI app.</p>
+            <a className="btn block ghost" href={page.upi_uri}><Icon name="wallet" size={18} />Try opening my UPI app</a>
+            <p className="muted" style={{ fontSize: 14 }}>Some UPI apps may block this button for security and show a message about limits or risk. That is the UPI app, not this page. If that happens, pay manually with the UPI id above.</p>
           </section>
         ) : (
           <section className="pay-card stack"><p>Your owner has not set up UPI yet. Ask them how to pay, then tell them here after you have paid.</p></section>

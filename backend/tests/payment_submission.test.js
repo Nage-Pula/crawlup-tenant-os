@@ -210,11 +210,13 @@ describe('the public pay page', () => {
   it('shows only what the tenant needs: no ids, no phone, nothing about anyone else', async () => {
     const res = await view(token);
     assert.equal(res.status, 200);
-    assert.deepEqual(Object.keys(res.body).sort(), ['has_pending_submission', 'max_amount_paise', 'next_due_date', 'outstanding_paise', 'overdue_paise', 'payee_name', 'property_name', 'tenant_first_name', 'unit', 'unit_label', 'upi_uri'].sort());
+    assert.deepEqual(Object.keys(res.body).sort(), ['amount_is_custom', 'amount_paise', 'has_pending_submission', 'max_amount_paise', 'next_due_date', 'outstanding_paise', 'overdue_paise', 'payee_name', 'property_name', 'tenant_first_name', 'unit', 'unit_label', 'upi_uri', 'upi_vpa'].sort());
     assert.equal(res.body.property_name, `Pp Apartments`);
     assert.match(res.body.unit, /^S\d+/);
     assert.equal(res.body.outstanding_paise, 3000000);
-    assert.equal(res.body.overdue_paise, 3000000, 'rent is due on the 1st, so all three months are past due');
+    // Rent is due on the 1st and is overdue only once that date is before today: the two earlier months always are, this month's is not on the 1st itself.
+    const overdueMonths = Number(ist.todayIST().slice(8, 10)) > 1 ? 3 : 2;
+    assert.equal(res.body.overdue_paise, overdueMonths * 1000000, 'the two earlier months are past due, and this month once the 1st has passed');
     assert.equal(res.body.payee_name, 'Host Payee');
     assert.match(res.body.upi_uri, /^upi:\/\/pay\?pa=host@okbank&pn=Host%20Payee&am=30000\.00&cu=INR&tn=Rent%20/);
     assert.equal(res.body.has_pending_submission, false);

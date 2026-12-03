@@ -1,0 +1,104 @@
+import { useEffect } from 'react';
+import { BrowserRouter, Navigate, Outlet, Route, Routes } from 'react-router-dom';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { AuthProvider, useAuth } from './state/AuthContext.jsx';
+import { TenancyProvider } from './state/useTenancy.jsx';
+import PwaStatus from './components/PwaStatus.jsx';
+import Button from './components/Button.jsx';
+import ErrorState from './components/ErrorState.jsx';
+import { Spinner } from './components/Spinner.jsx';
+import { getRuntimeConfig } from './lib/runtimeConfig.js';
+import PageTracker from './components/PageTracker.jsx';
+import Login from './screens/Login.jsx';
+import Home from './screens/Home.jsx';
+import Dues from './screens/Dues.jsx';
+import Pay from './screens/Pay.jsx';
+import { Payments, Receipt } from './screens/Payments.jsx';
+import Bills from './screens/Bills.jsx';
+import Notices from './screens/Notices.jsx';
+import { Requests, RequestDetail } from './screens/Requests.jsx';
+import Profile from './screens/Profile.jsx';
+import NotFound from './screens/NotFound.jsx';
+
+const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: 30 * 1000, retry: 1, refetchOnWindowFocus: false } } });
+
+function Protected() {
+  const { token, status, retry } = useAuth();
+  if (!token) return <Navigate to="/" replace />;
+  if (status === 'loading') return <div className="app-column"><Spinner label="Checking your session" /></div>;
+  if (status === 'error') return <div className="app-column"><ErrorState title="Could not load your account" error={{ message: 'The server did not respond. Try again.' }} onRetry={retry} /></div>;
+  if (status !== 'authenticated') return <Navigate to="/" replace />;
+  return <TenancyProvider><PageTracker /><Outlet /></TenancyProvider>;
+}
+
+function Entry() {
+  const { token, status } = useAuth();
+  if (token && status === 'loading') return <div className="app-column"><Spinner label="Opening the app" /></div>;
+  if (token && status === 'authenticated') return <Navigate to="/home" replace />;
+  return <Login />;
+}
+
+// Tenant Login lives at https://<host>/login-tenant and the address bar must stay there. nginx answers that path with this app's index.html, so the
+// bundle can be opened outside its /my/ base. There it shows only the sign in; once signed in it moves the renter into the app at <base>home.
+const AT_LOGIN_TENANT = /^\/login-tenant\/?$/.test(window.location.pathname);
+
+function LoginTenantEntry() {
+  const { token, status } = useAuth();
+  useEffect(() => { if (token && status !== 'loading') window.location.replace(`${import.meta.env.BASE_URL}home`); }, [token, status]);
+  if (token) return <div className="app-column"><Spinner label="Opening the app" /></div>;
+  return <Login />;
+}
+
+function Maintenance() {
+  return (
+    <div className="app-column"><div className="card center-block" role="alert">
+      <h1 style={{ fontSize: 22 }}>Back in a few minutes</h1>
+      <p className="muted">CrawlUP is down for a short maintenance. Your data is safe. Please try again soon.</p>
+      <Button onClick={() => window.location.reload()}>Try again</Button>
+    </div></div>
+  );
+}
+
+export default function App() {
+  if (getRuntimeConfig().MAINTENANCE_MODE === true) return <Maintenance />;
+  if (AT_LOGIN_TENANT) {
+    return (
+      <QueryClientProvider client={queryClient}>
+        <BrowserRouter basename="/">
+          <AuthProvider>
+            <Routes>
+              <Route path="/login-tenant" element={<LoginTenantEntry />} />
+              <Route path="*" element={<NotFound />} />
+            </Routes>
+          </AuthProvider>
+        </BrowserRouter>
+      </QueryClientProvider>
+    );
+  }
+  return (
+    <QueryClientProvider client={queryClient}>
+      <BrowserRouter basename={import.meta.env.BASE_URL.replace(/\/$/, '') || '/'}>
+        <AuthProvider>
+          <Routes>
+            <Route path="/" element={<Entry />} />
+            <Route path="/login" element={<Navigate to="/" replace />} />
+            <Route element={<Protected />}>
+              <Route path="/home" element={<Home />} />
+              <Route path="/dues" element={<Dues />} />
+              <Route path="/pay" element={<Pay />} />
+              <Route path="/payments" element={<Payments />} />
+              <Route path="/payments/:id" element={<Receipt />} />
+              <Route path="/bills" element={<Bills />} />
+              <Route path="/notices" element={<Notices />} />
+              <Route path="/requests" element={<Requests />} />
+              <Route path="/requests/:id" element={<RequestDetail />} />
+              <Route path="/profile" element={<Profile />} />
+            </Route>
+            <Route path="*" element={<NotFound />} />
+          </Routes>
+        </AuthProvider>
+        <PwaStatus />
+      </BrowserRouter>
+    </QueryClientProvider>
+  );
+}

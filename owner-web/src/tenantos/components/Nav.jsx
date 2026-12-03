@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Check, ChevronDown, Copy, Mail, Menu, Phone, X } from 'lucide-react';
-import { APP_URL, CORP, EMAIL, WA_LINK } from '../config.js';
+import { APP_URL, TENANT_LOGIN_URL, CORP, EMAIL, WA_LINK } from '../config.js';
 import { ctaClick, phoneCallClick, whatsappContactClick } from '../lib/analytics.js';
 import { Link, SITE_URL, useRoute } from '../lib/router.jsx';
 import { NAV } from '../config.js';
@@ -107,7 +107,7 @@ export default function Nav({ onDemo }) {
           ))}
         </nav>
         <div className="nav-cta">
-          {showLogin ? <Magnetic as="a" className="btn ghost-dark" href={`${APP_URL}/login-tenant`} onClick={() => ctaClick('tenant_login', 'header', `${APP_URL}/login-tenant`)}>Tenant Login</Magnetic> : null}
+          {showLogin ? <Magnetic as="a" className="btn ghost-dark" href={TENANT_LOGIN_URL} onClick={() => ctaClick('tenant_login', 'header', TENANT_LOGIN_URL)}>Tenant Login</Magnetic> : null}
           {showLogin ? <Magnetic as="a" className="btn ghost-dark" href={`${APP_URL}/login-host`} onClick={login}>Host Login</Magnetic> : null}
           <Magnetic as="button" type="button" className="btn primary glow" onClick={() => demo('header')}>Book Live Demo</Magnetic>
         </div>
@@ -125,7 +125,7 @@ export default function Nav({ onDemo }) {
               </div>
             ))}
             <a className="btn ghost-dark block" href={SITE_URL} onClick={() => ctaClick('go_company_site', 'mobile_menu', SITE_URL)}>Go to CrawlUP.in</a>
-            {showLogin ? <a className="btn ghost-dark block" href={`${APP_URL}/login-tenant`} onClick={() => ctaClick('tenant_login', 'mobile_menu', `${APP_URL}/login-tenant`)}>Tenant Login</a> : null}
+            {showLogin ? <a className="btn ghost-dark block" href={TENANT_LOGIN_URL} onClick={() => ctaClick('tenant_login', 'mobile_menu', TENANT_LOGIN_URL)}>Tenant Login</a> : null}
             {showLogin ? <a className="btn ghost-dark block" href={`${APP_URL}/login-host`} onClick={login}>Host Login</a> : null}
             <button type="button" className="btn primary block" onClick={() => { go(); demo('mobile_menu'); }}>Book Live Demo</button>
           </motion.div>

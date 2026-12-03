@@ -938,3 +938,55 @@ html:has(.ts) { scroll-behavior: smooth; scroll-padding-top: 112px; }
   .ts .legal { padding-top: 0; }
   .ts .verified { border: 1px solid #000; background: #fff; color: #000; }
 }
+
+/* Phones: the two decorative orbs stay inside the screen (their position and drift would otherwise reach past the 320px edge). */
+@media (max-width: 479px) {
+  .ts .ambient-orb { left: 0 !important; right: auto !important; width: min(240px, 100%) !important; height: 240px !important; animation: none; }
+  .ts .page-hero .ambient-orb:nth-of-type(1) { left: auto !important; right: 0 !important; }
+}
+
+/* Strict phone sizes for the showcase: 44px tap targets and 14px text on every link and button. Desktop keeps its compact bar and footer. */
+@media (max-width: 767px) {
+  .ts .utility-in, .ts .utility a { min-height: 44px; }
+  .ts .u-wa { min-height: 44px !important; font-size: 14px; }
+  .ts .toc a, .ts .footer a, .ts .foot-btn, .ts .foot-inline a, .ts .foot-addr-btn { min-height: 44px; font-size: 14px; }
+  .ts .page-hero .hero-cta .btn.lg, .ts .nav-cta .btn { min-height: 44px; font-size: 14px; }
+}
+
+/* Sideways strips on phones: a soft fade on the right edge shows that there is more to swipe to. */
+@media (max-width: 899px) {
+  .ts .hscroll-viewport, .ts .tabs, .ts .foot-grid {
+    -webkit-mask-image: linear-gradient(90deg, #000 0, #000 calc(100% - 24px), transparent 100%);
+    mask-image: linear-gradient(90deg, #000 0, #000 calc(100% - 24px), transparent 100%);
+  }
+}
+
+/* Strict phone text and targets, second pass: paragraphs, list lines, notes and badges at 14px, footer legal links and badges at 44px. */
+@media (max-width: 767px) {
+  .ts p:not([class]), .ts li, .ts address, .ts address strong, .ts .eyebrow, .ts .lede, .ts .demo-note, .ts .demo-fine, .ts .foot-h, .ts .copy, .ts .page-hero .glass-badge { font-size: 14px !important; }
+  .ts .page-hero .glass-badge { min-height: 44px; padding: 0 14px; }
+  .ts .footer .foot-legal a, .ts .footer nav a, .ts .footer p a { display: inline-flex; align-items: center; min-height: 44px; }
+  .ts .utility-in { gap: 0 12px; }
+  .ts .utility a, .ts .utility a span { font-size: 14px !important; }
+  .ts .u-wa { margin-left: 0; padding: 0 12px; }
+  .ts .page-hero .hero-cta .btn.lg { padding: 0 12px; }
+}
+
+/* Utility bar on phones: the links wrap onto a second line instead of running past the edge, and keep 14px text. */
+@media (max-width: 767px) {
+  .ts .utility-in { flex-wrap: wrap; justify-content: flex-start; padding: 0 12px; font-size: 14px; letter-spacing: 0; }
+  .ts .utility a { white-space: normal; gap: 6px; }
+  .ts .utility a svg { width: 14px; height: 14px; }
+  .ts .foot-inline a { display: inline-flex; align-items: center; }
+}
+
+/* Footer legal links are plain inline links: give them a full tap area. The button shimmer is decoration and is not allowed to clip the label. */
+@media (max-width: 767px) {
+  .ts .footer nav a { display: flex; align-items: center; }
+  .ts .btn.glow { overflow: visible; }
+  .ts .btn.glow::after { display: none; }
+}
+
+@media (max-width: 767px) {
+  .ts .trust-links a { display: inline-flex; align-items: center; min-height: 44px; }
+}

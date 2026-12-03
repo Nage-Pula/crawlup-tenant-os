@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import WhatsAppIcon from './WhatsAppIcon.jsx';
+import { AUTH_SUPPORT } from '../lib/authSupport.js';
 
-const WA_URL = `https://wa.me/918985917989?text=${encodeURIComponent('Hello CrawlUP, I need help with Tenant OS.')}`;
+const WA_URL = `${AUTH_SUPPORT.whatsappUrl}?text=${encodeURIComponent('Hello CrawlUP, I need help with Tenant OS.')}`;
 
 export default function FloatingWhatsApp() {
   const [pos, setPos] = useState(null);
@@ -84,8 +85,8 @@ export default function FloatingWhatsApp() {
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
       onClick={onClick}
-      aria-label="Chat with CrawlUP on WhatsApp (+91 8985917989), drag to move"
-      title="Chat on WhatsApp (+91 8985917989) • Drag to move"
+      aria-label={`Chat with CrawlUP on WhatsApp (${AUTH_SUPPORT.phoneDisplay}), drag to move`}
+      title={`Chat on WhatsApp (${AUTH_SUPPORT.phoneDisplay}) • Drag to move`}
     >
       <span className="wa-pulse" aria-hidden="true" />
       <span className="wa-emoji" aria-hidden="true"><WhatsAppIcon size={20} /></span>

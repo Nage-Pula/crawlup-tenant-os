@@ -1,6 +1,7 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { clearToken, getToken, setToken, setUnauthorizedHandler, request } from '../api/client.js';
+import { setUnauthorizedHandler, request } from '../api/client.js';
+import { AuthStore } from './authStore.js';
 import { clearStoredProperty } from './useSelectedProperty.js';
 import { pxIdentify, pxReset } from '../lib/px.js';
 import { dlog } from '../lib/debug.js';
@@ -9,18 +10,23 @@ const AuthContext = createContext(null);
 
 export function AuthProvider({ children }) {
   const queryClient = useQueryClient();
-  const [token, setTokenState] = useState(() => getToken());
+  // The token and the authStatus come from AuthStore, the one source of truth. They are never copied into React state.
+  useSyncExternalStore(AuthStore.subscribe, AuthStore.getVersion);
+  const token = AuthStore.getToken();
+  const authStatus = AuthStore.getStatus();
+  const hasToken = Boolean(token);
+  const [attempt, setAttempt] = useState(0);
   const [user, setUser] = useState(null);
   const [account, setAccount] = useState(null);
   const [support, setSupport] = useState(null);
-  const [status, setStatus] = useState(() => (getToken() ? 'loading' : 'anonymous'));
-  const verifiedToken = useRef(null);
+  const [status, setStatus] = useState(() => (AuthStore.getToken() ? 'loading' : 'anonymous'));
+  // True once /auth/me answered for the current sign in. A fresh token for the same session (a refresh) does not make it verify again.
+  const verified = useRef(false);
 
   const logout = useCallback(() => {
-    clearToken();
+    AuthStore.clear();
     clearStoredProperty();
-    verifiedToken.current = null;
-    setTokenState(null);
+    verified.current = false;
     setUser(null);
     setAccount(null);
     setSupport(null);
@@ -36,13 +42,14 @@ export function AuthProvider({ children }) {
   }, [logout]);
 
   useEffect(() => {
-    if (!token || verifiedToken.current === token) return undefined;
+    if (!hasToken || verified.current) return undefined;
     let cancelled = false;
     setStatus('loading');
     request('GET', '/auth/me')
       .then((data) => {
         if (cancelled) return;
-        verifiedToken.current = token;
+        verified.current = true;
+        AuthStore.setUser(data.user);
         setUser(data.user);
         setAccount(data.account);
         setSupport(data.support_session || null);
@@ -58,37 +65,38 @@ export function AuthProvider({ children }) {
     return () => {
       cancelled = true;
     };
-  }, [token]);
+  }, [hasToken, attempt]);
 
   const signIn = useCallback((result) => {
-    setToken(result.token);
-    verifiedToken.current = result.token;
+    // Atomic: the token is stored and authStatus flips first, synchronously. Only then does the rest of the app learn about the session
+    // (and only then does Login navigate), so no screen can ask the API before the token is in place.
+    AuthStore.setSession(result.token, result.user);
+    verified.current = true;
     setUser(result.user);
     setAccount(result.account);
     setStatus('authenticated');
-    setTokenState(result.token);
     pxIdentify(result.user, result.account);
     dlog('signed in', { role: result.user.role, account: result.account.public_id });
   }, []);
 
   // After a password change the server returns a new token (the old ones stop working). The user stays signed in on this one.
   const replaceToken = useCallback((nextToken, patchUser) => {
-    setToken(nextToken);
-    verifiedToken.current = nextToken;
+    AuthStore.setToken(nextToken);
     if (patchUser) setUser((u) => (u ? { ...u, ...patchUser } : u));
-    setTokenState(nextToken);
   }, []);
 
+  // The password was right and a second step is open: no session yet, so authStatus is pending_2fa and nothing may call the owner API.
+  const beginSecondFactor = useCallback(() => AuthStore.beginSecondFactor(), []);
+  const cancelSecondFactor = useCallback(() => { if (AuthStore.getStatus() === 'pending_2fa') AuthStore.clear(); }, []);
+
   const retry = useCallback(() => {
-    const t = getToken();
-    verifiedToken.current = null;
-    setTokenState(null);
-    setTimeout(() => setTokenState(t), 0);
+    verified.current = false;
+    setAttempt((n) => n + 1);
   }, []);
 
   const value = useMemo(
-    () => ({ token, user, account, support, status, signIn, logout, retry, replaceToken }),
-    [token, user, account, support, status, signIn, logout, retry, replaceToken],
+    () => ({ token, authStatus, user, account, support, status, signIn, logout, retry, replaceToken, beginSecondFactor, cancelSecondFactor }),
+    [token, authStatus, user, account, support, status, signIn, logout, retry, replaceToken, beginSecondFactor, cancelSecondFactor],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

@@ -20,6 +20,11 @@ const LIMITS = ['max_properties', 'max_units', 'max_staff'];
 const iso = (v) => (v ? (v instanceof Date ? v.toISOString() : new Date(v).toISOString()) : null);
 const json = (v) => (v === null || v === undefined ? null : typeof v === 'string' ? JSON.parse(v) : v);
 const notFound = (what = 'account') => propError(404, `${what} not found`);
+// What the platform may know about how a person signs in: yes or no facts, never a hash, secret or id.
+const authFacts = (u) => ({
+  signup_pending: Number(u.signup_pending) === 1, google_linked: Number(u.google_linked) === 1, phone_verified: Boolean(u.phone_verified_at),
+  whatsapp_status: u.whatsapp_status, second_step: u.two_factor_method || null,
+});
 const maskPhone = (p) => (p ? `${'*'.repeat(Math.max(0, String(p).length - 4))}${String(p).slice(-4)}` : null);
 
 async function accountByPublic(publicId, db = pool) {
@@ -80,7 +85,7 @@ const AUDIT_SELECT = `SELECT pa.*, ad.public_id AS admin_public_id, ad.name AS a
 async function getAccount(admin, publicId) {
   const base = await accountByPublic(publicId);
   const [[a]] = await pool.query(`SELECT a.*, ${COUNTS} FROM \`owner_account\` a WHERE a.id = ?`, [base.id]);
-  const [users] = await pool.query('SELECT `public_id`, `name`, `role`, `status`, `phone`, `totp_confirmed_at` FROM `user` WHERE `owner_account_id` = ? ORDER BY `id` LIMIT 50', [base.id]);
+  const [users] = await pool.query('SELECT `public_id`, `name`, `role`, `status`, `phone`, `totp_confirmed_at`, `signup_pending`, `google_sub` IS NOT NULL AS google_linked, `phone_verified_at`, `whatsapp_status`, `two_factor_method` FROM `user` WHERE `owner_account_id` = ? ORDER BY `id` LIMIT 50', [base.id]);
   const [props] = await pool.query('SELECT `public_id`, `name`, `city`, `type`, `status` FROM `property` WHERE `owner_account_id` = ? ORDER BY `id` LIMIT 100', [base.id]);
   const [[reg]] = await pool.query('SELECT `contact_name`, `business_name`, `email`, `city`, `expected_properties`, `created_at` FROM `owner_registration` WHERE `owner_account_id` = ? LIMIT 1', [base.id]);
   const [recent] = await pool.query(`${AUDIT_SELECT} WHERE pa.target_account_id = ? ORDER BY pa.id DESC LIMIT 20`, [base.id]);
@@ -88,7 +93,7 @@ async function getAccount(admin, publicId) {
   return {
     account: serializeAccount(a),
     // Phone numbers are cut to the last 4 digits. No hash, token, UPI id or ID number is part of this answer.
-    users: users.map((u) => ({ public_id: u.public_id, name: u.name, role: u.role, status: u.status, phone_masked: maskPhone(u.phone), authenticator_confirmed: Boolean(u.totp_confirmed_at) })),
+    users: users.map((u) => ({ public_id: u.public_id, name: u.name, role: u.role, status: u.status, phone_masked: maskPhone(u.phone), authenticator_confirmed: Boolean(u.totp_confirmed_at), ...authFacts(u) })),
     properties: props.map((p) => ({ public_id: p.public_id, name: p.name, city: p.city || null, type: p.type, status: p.status })),
     registration: reg ? { contact_name: reg.contact_name, business_name: reg.business_name, email: reg.email, city: reg.city, expected_properties: n(reg.expected_properties), created_at: iso(reg.created_at) } : null,
     recent_audit: recent.map(serializeAuditRow),
@@ -98,8 +103,13 @@ async function getAccount(admin, publicId) {
 
 function cleanBody(body) {
   if (body === null || typeof body !== 'object' || Array.isArray(body)) throw propError(400, 'request body must be a JSON object');
-  for (const k of Object.keys(body)) if (!['plan', 'status', 'limits', 'feature_flags', 'trial_extend_days'].includes(k)) throw propError(400, `field not allowed: ${k.slice(0, 40)}`);
+  for (const k of Object.keys(body)) if (!['name', 'plan', 'status', 'limits', 'feature_flags', 'trial_extend_days'].includes(k)) throw propError(400, `field not allowed: ${k.slice(0, 40)}`);
   const out = {};
+  if (body.name !== undefined) {
+    const nm = typeof body.name === 'string' ? body.name.replace(/\s+/g, ' ').trim() : '';
+    if (nm.length < 2 || nm.length > 150) throw propError(400, 'name must be 2 to 150 characters');
+    out.name = nm;
+  }
   if (body.plan !== undefined) { if (!PLANS.includes(body.plan)) throw propError(400, `plan must be one of: ${PLANS.join(', ')}`); out.plan = body.plan; }
   if (body.status !== undefined) { if (!STATUSES.includes(body.status)) throw propError(400, `status must be one of: ${STATUSES.join(', ')}`); out.status = body.status; }
   if (body.trial_extend_days !== undefined && body.trial_extend_days !== null) {
@@ -135,6 +145,7 @@ async function updateAccount(admin, publicId, body) {
     if (!a) throw notFound();
     const changes = {};
     const sets = []; const params = [];
+    if (data.name !== undefined && data.name !== a.name) { changes.name = { changed: true }; sets.push('`name` = ?'); params.push(data.name); }
     if (data.plan !== undefined && data.plan !== a.plan) { changes.plan = { from: a.plan, to: data.plan }; sets.push('`plan` = ?'); params.push(data.plan); }
     if (data.status !== undefined && data.status !== a.status) { changes.status = { from: a.status, to: data.status }; sets.push('`status` = ?'); params.push(data.status); }
     if (data.trial_extend_days) {
@@ -241,8 +252,8 @@ async function listRegistrations(admin, query) {
     const like = `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
     where.push('(r.`contact_name` LIKE ? OR r.`business_name` LIKE ? OR r.`email` LIKE ? OR r.`city` LIKE ? OR u.`phone` LIKE ?)'); params.push(like, like, like, like, like);
   }
-  if (status === 'pending') where.push('u.`totp_confirmed_at` IS NULL');
-  if (status === 'active') { where.push('u.`totp_confirmed_at` IS NOT NULL'); where.push("a.`status` = 'active'"); }
+  if (status === 'pending') where.push('u.`signup_pending` = 1');
+  if (status === 'active') { where.push('u.`signup_pending` = 0'); where.push("a.`status` = 'active'"); }
   if (status === 'suspended') where.push("a.`status` = 'suspended'");
   if (before !== undefined && before !== '') {
     if (!isUuid(before)) throw propError(400, 'before is not a valid cursor');
@@ -252,7 +263,7 @@ async function listRegistrations(admin, query) {
   }
   const [rows] = await pool.query(
     `SELECT r.public_id, r.contact_name, r.business_name, r.email, r.city, r.expected_properties, r.created_at,
-            u.phone, u.public_id AS user_public_id, u.totp_confirmed_at, a.public_id AS account_public_id, a.plan, a.status AS account_status
+            u.phone, u.public_id AS user_public_id, u.totp_confirmed_at, u.signup_pending, u.google_sub IS NOT NULL AS google_linked, u.phone_verified_at, u.whatsapp_status, u.two_factor_method, a.public_id AS account_public_id, a.plan, a.status AS account_status
        FROM \`owner_registration\` r JOIN \`user\` u ON u.id = r.user_id JOIN \`owner_account\` a ON a.id = r.owner_account_id
       WHERE ${where.join(' AND ')} ORDER BY r.\`id\` DESC LIMIT ?`,
     [...params, limit + 1]
@@ -265,7 +276,7 @@ async function listRegistrations(admin, query) {
     items: page.map((r) => ({
       public_id: r.public_id, contact_name: r.contact_name, business_name: r.business_name, email: r.email, phone: r.phone, city: r.city,
       expected_properties: n(r.expected_properties), created_at: iso(r.created_at),
-      authenticator_confirmed: Boolean(r.totp_confirmed_at), account: { public_id: r.account_public_id, plan: r.plan, status: r.account_status },
+      authenticator_confirmed: Boolean(r.totp_confirmed_at), ...authFacts(r), account: { public_id: r.account_public_id, plan: r.plan, status: r.account_status },
     })),
     next_cursor: rows.length > limit ? page[page.length - 1].public_id : null,
   };
@@ -279,7 +290,7 @@ async function createAccount(admin, body) {
   const plan = body.plan === undefined ? 'trial' : body.plan;
   if (!PLANS.includes(plan)) throw propError(400, `plan must be one of: ${PLANS.join(', ')}`);
   const { plan: _p, ...form } = body;
-  const made = await require('../auth/authenticator.service').register({ expected_properties: 1, ...form, accept_terms: true });
+  const made = await require('../auth/signup.service').registerByAdmin({ expected_properties: 1, ...form, accept_terms: true });
   const [[u]] = await pool.query('SELECT `owner_account_id` AS aid FROM `user` WHERE `public_id` = ? LIMIT 1', [require('jsonwebtoken').decode(made.setup_token).su]);
   if (plan !== 'trial') await pool.query('UPDATE `owner_account` SET `plan` = ? WHERE `id` = ?', [plan, u.aid]);
   const [[a]] = await pool.query('SELECT `public_id` FROM `owner_account` WHERE `id` = ?', [u.aid]);
@@ -311,7 +322,7 @@ async function listUsers(admin, query) {
     where.push('u.`id` < ?'); params.push(cur.id);
   }
   const [rows] = await pool.query(
-    `SELECT u.public_id, u.name, u.role, u.status, u.phone, u.totp_confirmed_at, u.created_at, a.public_id AS account_public_id, a.name AS account_name
+    `SELECT u.public_id, u.name, u.role, u.status, u.phone, u.totp_confirmed_at, u.signup_pending, u.google_sub IS NOT NULL AS google_linked, u.phone_verified_at, u.whatsapp_status, u.two_factor_method, u.created_at, a.public_id AS account_public_id, a.name AS account_name
        FROM \`user\` u JOIN \`owner_account\` a ON a.id = u.owner_account_id WHERE ${where.join(' AND ')} ORDER BY u.\`id\` DESC LIMIT ?`,
     [...params, limit + 1]
   );
@@ -320,7 +331,7 @@ async function listUsers(admin, query) {
   return {
     items: page.map((r) => ({
       public_id: r.public_id, name: r.name, role: r.role, status: r.status, phone_masked: maskPhone(r.phone), created_at: iso(r.created_at),
-      authenticator_confirmed: Boolean(r.totp_confirmed_at), account: { public_id: r.account_public_id, name: r.account_name },
+      authenticator_confirmed: Boolean(r.totp_confirmed_at), ...authFacts(r), account: { public_id: r.account_public_id, name: r.account_name },
     })),
     next_cursor: rows.length > limit ? page[page.length - 1].public_id : null,
   };
@@ -333,19 +344,28 @@ async function userByPublic(conn, publicId) {
   return u;
 }
 
-// Switch a person on or off. Off signs them out at once (the auth cache is cleared) and they cannot sign in again.
+// Switch a person on or off (off signs them out at once, the auth cache is cleared), and correct their name.
 async function updateUser(admin, publicId, body) {
   if (body === null || typeof body !== 'object' || Array.isArray(body)) throw propError(400, 'request body must be a JSON object');
-  for (const k of Object.keys(body)) if (k !== 'status') throw propError(400, `field not allowed: ${k.slice(0, 40)}`);
-  if (!USER_STATUSES.includes(body.status)) throw propError(400, `status must be one of: ${USER_STATUSES.join(', ')}`);
+  for (const k of Object.keys(body)) if (!['status', 'name'].includes(k)) throw propError(400, `field not allowed: ${k.slice(0, 40)}`);
+  if (body.status === undefined && body.name === undefined) throw propError(400, 'nothing to change');
+  if (body.status !== undefined && !USER_STATUSES.includes(body.status)) throw propError(400, `status must be one of: ${USER_STATUSES.join(', ')}`);
+  let name;
+  if (body.name !== undefined) {
+    name = typeof body.name === 'string' ? body.name.replace(/\s+/g, ' ').trim() : '';
+    if (name.length < 2 || name.length > 100) throw propError(400, 'name must be 2 to 100 characters');
+  }
   return withTransaction(async (conn) => {
     const u = await userByPublic(conn, publicId);
-    if (u.status !== body.status) {
+    const meta = {};
+    if (body.status !== undefined && u.status !== body.status) {
       await conn.query('UPDATE `user` SET `status` = ? WHERE `id` = ?', [body.status, u.id]);
-      await pa.record(conn, { adminId: admin.id, action: pa.ACTIONS.USER_UPDATED, targetAccountId: u.owner_account_id, targetUserId: u.id, meta: { status: { from: u.status, to: body.status } } });
+      meta.status = { from: u.status, to: body.status };
     }
+    if (name !== undefined) { await conn.query('UPDATE `user` SET `name` = ? WHERE `id` = ?', [name, u.id]); meta.name = { changed: true }; }
+    if (Object.keys(meta).length > 0) await pa.record(conn, { adminId: admin.id, action: pa.ACTIONS.USER_UPDATED, targetAccountId: u.owner_account_id, targetUserId: u.id, meta });
     authCache.clear();
-    return { user: { public_id: u.public_id, status: body.status }, changed: u.status !== body.status };
+    return { user: { public_id: u.public_id, status: body.status === undefined ? u.status : body.status }, changed: Object.keys(meta).length > 0 };
   });
 }
 

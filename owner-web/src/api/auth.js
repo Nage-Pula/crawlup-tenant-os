@@ -1,46 +1,49 @@
-import { get, post, put } from './client.js';
+import { del, get, post, put } from './client.js';
 
-export const requestOtp = (phone) => post('/auth/request-otp', { phone }, { auth: false, cookies: true });
+// Password first sign in. WhatsApp is never sent by a routine login. The answer is one of:
+//   { token, user, account }                                  signed in
+//   { second_factor_required, methods, challenge }            the person switched a second step on: finish it with secondFactorVerify
+//   { registration_required, setup_token, ... }               a renter who has not finished registering
+// 409 with accounts: the phone belongs to several accounts, ask again with ownerAccountPublicId.
+export const loginPassword = ({ phone, password, ownerAccountPublicId, trustDevice }) =>
+  post('/auth/login-password', { phone, password, ...(ownerAccountPublicId ? { ownerAccountPublicId } : {}) }, { auth: false, cookies: true });
 
-// code is the 6 digit app code, or an 8 character recovery code (ABCD-EFGH). trustDevice asks the server to trust this browser for 30 days.
-export const verifyOtp = ({ phone, code, ownerAccountPublicId, trustDevice }) =>
-  post('/auth/verify-otp', { phone, code, ...(ownerAccountPublicId ? { ownerAccountPublicId } : {}), ...(trustDevice ? { trust_device: true } : {}) }, { auth: false, cookies: true });
+// Second step. WhatsApp: secondFactorSend makes the one code (only when the person picks it). The app needs no send.
+export const secondFactorSend = ({ challenge, method }) => post('/auth/second-factor/send', { challenge, method }, { auth: false, cookies: true });
+export const secondFactorVerify = ({ challenge, method, code, trustDevice }) =>
+  post('/auth/second-factor/verify', { challenge, method, code, ...(trustDevice ? { trust_device: true } : {}) }, { auth: false, cookies: true });
 
-// Signs in without a code from a browser that was trusted for 30 days (the cookie proves it). Refused with 401 otherwise.
-export const loginTrusted = ({ phone, ownerAccountPublicId }) =>
-  post('/auth/login-trusted', { phone, ...(ownerAccountPublicId ? { ownerAccountPublicId } : {}) }, { auth: false, cookies: true });
+// Which sign in options this server has (Google needs a client id; without it the button is hidden).
+export const fetchAuthConfig = () => get('/auth/config', { auth: false });
 
-// Account security: remaining recovery codes, trusted browsers, new codes (shown once), log out of all trusted browsers.
+// Google. verify gives a short lived ticket for the sign up form. login signs in a person whose Google account is already linked.
+export const googleVerify = (credential) => post('/auth/google/verify', { credential }, { auth: false });
+export const googleLogin = ({ credential, ownerAccountPublicId }) =>
+  post('/auth/google/login', { credential, ...(ownerAccountPublicId ? { ownerAccountPublicId } : {}) }, { auth: false, cookies: true });
+export const googleLink = (credential) => post('/auth/google/link', { credential });
+
+// Forgot password: one code on WhatsApp, or the authenticator app code when WhatsApp cannot reach the number.
+export const forgotStart = (phone) => post('/auth/forgot-password/start', { phone }, { auth: false });
+export const forgotReset = ({ phone, code, password }) => post('/auth/forgot-password/reset', { phone, code, password }, { auth: false });
+
+// Sign up. register needs the google_ticket of googleVerify. Then the phone is proved once: WhatsApp (signupSendCode), or the authenticator app.
+export const registerOwner = (body) => post('/auth/register', body, { auth: false });
+export const signupSendCode = (setup_token) => post('/auth/signup/send-code', { setup_token }, { auth: false });
+export const signupUseAuthenticator = (setup_token) => post('/auth/signup/use-authenticator', { setup_token }, { auth: false });
+export const signupConfirm = (body) => post('/auth/signup/confirm', body, { auth: false });
+
+// Account security (signed in).
 export const fetchSecurity = () => get('/auth/security');
 export const regenerateBackupCodes = () => post('/auth/backup-codes/regenerate', {});
 export const revokeTrustedDevices = () => post('/auth/revoke-devices', {}, { cookies: true });
-
-// A person with an authenticator app gets { totp_required: true } after a right password: send the same call again with code (the app code or
-// a recovery code). A browser trusted for 30 days skips that step.
-export const loginPassword = ({ phone, password, ownerAccountPublicId, code, trustDevice }) =>
-  post('/auth/login-password', {
-    phone, password,
-    ...(ownerAccountPublicId ? { ownerAccountPublicId } : {}),
-    ...(code ? { code } : {}),
-    ...(trustDevice ? { trust_device: true } : {}),
-  }, { auth: false, cookies: true });
-
-// WhatsApp OTP sign in. send-whatsapp-otp gives { expiresInSeconds, resendAfterSeconds (45), devCode? (development only) }.
-export const sendWhatsappOtp = (phone) => post('/auth/send-whatsapp-otp', { phone }, { auth: false, cookies: true });
-export const verifyWhatsappOtp = ({ phone, code, ownerAccountPublicId, trustDevice }) =>
-  post('/auth/verify-whatsapp-otp', { phone, code, ...(ownerAccountPublicId ? { ownerAccountPublicId } : {}), ...(trustDevice ? { trust_device: true } : {}) }, { auth: false, cookies: true });
-// An owner picks the sign in method: 'whatsapp_otp', 'totp' or 'both'.
+// 'whatsapp_otp', 'totp', 'both' or 'none'.
 export const setTwoFactorMethod = (method) => put('/auth/2fa-method', { method });
+export const setupAuthenticator = () => post('/auth/authenticator/setup', {});
+export const confirmAuthenticator = ({ code }) => post('/auth/authenticator/confirm', { code });
+export const disableAuthenticator = ({ password }) => del('/auth/authenticator', { body: { password } });
 
 export const fetchMe = () => get('/auth/me');
 
 // Sets or changes the password of the signed in user. A new token comes back: the change ends every other session.
 export const setPassword = ({ password, currentPassword }) =>
   post('/auth/set-password', { password, ...(currentPassword ? { currentPassword } : {}) });
-
-// Self registration. The answer carries the authenticator setup (secret, otpauth link and a short lived setup token).
-export const registerOwner = (body) => post('/auth/register', body, { auth: false });
-// The first code from the app: activates it and signs the person in (same answer as verifyOtp).
-export const confirmAuthenticator = ({ setup_token, code }) => post('/auth/register/confirm', { setup_token, code }, { auth: false });
-// A signed in owner or staff member adds the app to their own sign in.
-export const setupAuthenticator = () => post('/auth/authenticator/setup', {});

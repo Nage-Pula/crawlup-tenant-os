@@ -1,0 +1,131 @@
+/* ==========================================================================
+   Shared auth layout (AuthLayout.jsx): one centered card for every sign in screen.
+   min-height 100dvh with a centering flex parent: centered when it fits, a normal scroll from the top when it does not
+   (the parent grows with its content, so nothing is clipped). Safe area padding for notches and the on screen keyboard.
+   ========================================================================== */
+.auth-shell {
+  box-sizing: border-box;
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: flex;
+  background: var(--blue-50);
+  padding:
+    max(16px, env(safe-area-inset-top))
+    max(16px, env(safe-area-inset-right))
+    max(16px, env(safe-area-inset-bottom))
+    max(16px, env(safe-area-inset-left));
+}
+
+.auth-shell-inner {
+  width: 100%;
+  max-width: 420px;
+  min-width: 0;
+  margin: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.auth-shell-brand {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.auth-shell-back {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--blue-700);
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.auth-shell-back:hover {
+  text-decoration: underline;
+}
+
+.auth-shell-card {
+  min-width: 0;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  padding: 24px 20px;
+  box-shadow: 0 12px 32px rgba(15, 42, 107, 0.1);
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.auth-shell-card .card-title {
+  display: block;
+  text-align: center;
+}
+
+.auth-shell-card .card-title h1 {
+  font-size: 22px;
+  line-height: 1.25;
+  margin: 0;
+}
+
+.auth-shell-card .card-title p {
+  margin: 6px 0 0;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.auth-shell-card .input {
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.auth-shell-card .input:focus {
+  border-color: var(--blue-500);
+  box-shadow: 0 0 0 3px rgba(58, 123, 230, 0.18);
+}
+
+.auth-shell-foot {
+  text-align: center;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.auth-shell-foot p {
+  margin: 6px 0 0;
+}
+
+/* Phones: while the fixed install or update bar (PwaStatus, floating 112px up) is on screen, leave room under the card so it never covers the footer links. */
+@media (max-width: 767px) {
+  body:has(.pwa-stack) .auth-shell {
+    padding-bottom: calc(184px + env(safe-area-inset-bottom));
+  }
+}
+
+@media (min-width: 768px) {
+  .auth-shell-card {
+    padding: 32px 28px;
+  }
+}
+
+@media (max-width: 340px) {
+  .auth-shell {
+    padding-left: max(12px, env(safe-area-inset-left));
+    padding-right: max(12px, env(safe-area-inset-right));
+  }
+
+  .auth-shell-card {
+    padding: 20px 14px;
+  }
+}
+
+/* The Host Login and Tenant Login switch: the same centered, 44px tall tabs in both apps. */
+.auth-shell-card .auth-mode-tab {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  text-align: center;
+  text-decoration: none;
+}

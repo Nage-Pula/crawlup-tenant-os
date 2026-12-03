@@ -143,7 +143,7 @@ export default function Rent() {
             <section className="hero cta" aria-label="Your UPI id">
               <span className="glyph" aria-hidden="true"><Icon name="qr" size={22} /></span>
               <div className="grow">
-                <p style={{ fontSize: 12, color: 'var(--sky)' }}>Your UPI id, sent in reminders</p>
+                <p style={{ fontSize: 14, color: 'var(--sky)' }}>Your UPI id, sent in reminders</p>
                 <p className="num wrap-any" style={{ fontSize: 14, fontWeight: 600 }}>{upi}</p>
               </div>
               <button type="button" className="btn-white" onClick={copyUpi}>{copied ? 'Copied' : 'Copy'}</button>

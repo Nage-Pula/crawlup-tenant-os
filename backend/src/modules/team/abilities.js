@@ -10,6 +10,7 @@ const STAFF_CAN = Object.freeze([
   { text: 'Assign a tenant to a unit or bed', routes: ['POST /tenancies'] },
   { text: 'Record rent payments and share receipts', routes: ['POST /tenancies/:tenancyId/payments'] },
   { text: 'Approve or reject payment claims (UTR) from tenants', routes: ['POST /payment-submissions/:submissionId/approve', 'POST /payment-submissions/:submissionId/reject'] },
+  { text: 'Answer tenant requests (reply and change the status)', routes: ['POST /requests/:requestId/reply', 'POST /requests/:requestId/status'] },
   { text: 'Enter meter readings and bills, and add a utility bill to the tenants', routes: ['POST /utility-accounts/:utilityAccountId/readings', 'POST /utility-bills', 'POST /utility-bills/:utilityBillId/distribute'] },
   { text: 'Edit units, floors and beds, mark a unit inactive, hold a bed', routes: ['POST /floors/:floorId/rooms', 'PATCH /floors/:floorId', 'PATCH /rooms/:roomId', 'PATCH /beds/:bedId'] },
 ]);
@@ -19,13 +20,14 @@ const STAFF_CANNOT = Object.freeze([
   { text: 'Change the rent of a tenancy', routes: ['POST /tenancies/:tenancyId/rent-change'] },
   { text: 'End a tenancy', routes: ['POST /tenancies/:tenancyId/end'] },
   { text: 'Archive or restore a tenant', routes: ['POST /tenants/:tenantId/archive', 'POST /tenants/:tenantId/restore'] },
+  { text: 'Switch the tenant app on or off for a tenant', routes: ['POST /tenants/:tenantId/app-access/enable', 'POST /tenants/:tenantId/app-access/disable', 'POST /tenants/:tenantId/app-access/invite', 'POST /tenants/:tenantId/app-access/regenerate-password', 'POST /tenants/:tenantId/app-access/send-login-link', 'PUT /tenants/:tenantId/self-edit'] },
   { text: 'See the Activity log', routes: ['GET /activity'] },
   { text: 'See the System logs', routes: ['GET /system-logs'] },
   { text: 'Change settings (property settings and UPI details)', routes: ['PATCH /properties/:propertyId/config', 'PATCH /account/me'] },
   { text: 'Change the rate card (rent by sharing type, deposit, suggested due day, monthly extras, late fee)', routes: ['PUT /properties/:propertyId/sharing-rents', 'POST /properties/:propertyId/recurring-charges', 'PATCH /properties/:propertyId/recurring-charges/:recurringChargeId', 'DELETE /properties/:propertyId/recurring-charges/:recurringChargeId'] },
   { text: 'Change how utilities are charged, or undo a utility bill that was added', routes: ['PATCH /properties/:propertyId/utilities', 'POST /properties/:propertyId/utility-bills/generate-fixed', 'POST /utility-bills/:utilityBillId/reverse'] },
   { text: 'Add, deactivate or delete a property', routes: ['POST /properties', 'DELETE /properties/:propertyId'] },
-  { text: 'Import tenants, rooms and beds from a file, and undo an import', routes: ['POST /imports', 'PATCH /imports/:importId/mapping', 'POST /imports/:importId/commit', 'POST /imports/:importId/reverse'] },
+  { text: 'Import tenants, rooms and beds from a file, and undo an import', routes: ['POST /imports', 'PATCH /imports/:importId/mapping', 'POST /imports/:importId/commit', 'POST /imports/:importId/reverse', 'POST /structure-imports', 'PATCH /structure-imports/:importId/mapping', 'POST /structure-imports/:importId/commit'] },
   { text: 'Manage the team', routes: ['GET /staff', 'POST /staff', 'PATCH /staff/:staffId', 'POST /staff/:staffId/authenticator'] },
 ]);
 

@@ -1,0 +1,89 @@
+'use strict';
+
+// WhatsApp Cloud API webhook: the subscription handshake, the payload signature, and the status / inbound events.
+// Everything here is log only: no message text, no full phone number, no token and no code is ever stored.
+const crypto = require('crypto');
+const { WHATSAPP } = require('../../config/env');
+const { logSystemEvent } = require('../syslog/systemLog.service');
+
+const STATUSES = ['sent', 'delivered', 'read', 'failed', 'deleted', 'warning'];
+
+const clip = (v, n) => String(v === null || v === undefined ? '' : v).replace(/[\r\n\t]+/g, ' ').slice(0, n);
+
+// Last 4 digits only.
+function maskPhone(v) {
+  const d = String(v === null || v === undefined ? '' : v).replace(/\D/g, '');
+  return d ? `***${d.slice(-4)}` : '***';
+}
+
+// First 12 characters after the "wamid." prefix is enough to find the message in Meta's tools.
+const shortId = (id) => clip(String(id || '').replace(/^wamid\./, ''), 12) || 'unknown';
+
+function safeEqual(a, b) {
+  const x = Buffer.from(String(a), 'utf8');
+  const y = Buffer.from(String(b), 'utf8');
+  return x.length === y.length && crypto.timingSafeEqual(x, y);
+}
+
+// GET handshake. Returns the challenge to echo, or null (answer 403). Never says what the expected token is.
+function handshake(query) {
+  const expected = String(WHATSAPP.verifyToken || '');
+  const mode = query['hub.mode'];
+  const token = query['hub.verify_token'];
+  const challenge = query['hub.challenge'];
+  if (!expected || mode !== 'subscribe' || typeof token !== 'string' || typeof challenge !== 'string') return null;
+  return safeEqual(token, expected) ? challenge : null;
+}
+
+// 'off' (no app secret configured), 'ok', or 'bad'. Checked against the raw body bytes.
+function checkSignature(raw, header) {
+  const secret = String(WHATSAPP.appSecret || '');
+  if (!secret) return 'off';
+  const m = /^sha256=([0-9a-f]{64})$/i.exec(String(header || '').trim());
+  if (!m || !Buffer.isBuffer(raw)) return 'bad';
+  const expected = crypto.createHmac('sha256', secret).update(raw).digest('hex');
+  return safeEqual(m[1].toLowerCase(), expected) ? 'ok' : 'bad';
+}
+
+function logStatus(s) {
+  const status = STATUSES.includes(s.status) ? s.status : 'unknown';
+  const failed = status === 'failed';
+  const err = failed && Array.isArray(s.errors) && s.errors[0] && typeof s.errors[0] === 'object' ? s.errors[0] : null;
+  const detail = err ? clip((err.error_data && err.error_data.details) || err.message || '', 200) : '';
+  let message = `wamid ${shortId(s.id)} ${status} to ${maskPhone(s.recipient_id)}`;
+  if (err) message += `: error ${clip(err.code, 12)} ${clip(err.title, 80)}${detail ? ` (${detail})` : ''}`;
+  logSystemEvent(null, {
+    source: 'whatsapp', level: failed ? 'error' : 'info', code: `whatsapp.status.${status}`, message,
+    metadata: {
+      wamid: clip(s.id, 120), status, recipient: maskPhone(s.recipient_id), timestamp: clip(s.timestamp, 20),
+      ...(err ? { error_code: Number.isFinite(Number(err.code)) ? Number(err.code) : clip(err.code, 12), error_title: clip(err.title, 120), error_detail: detail } : {}),
+    },
+  });
+}
+
+function logInbound(m) {
+  logSystemEvent(null, {
+    source: 'whatsapp', level: 'info', code: 'whatsapp.inbound',
+    message: `inbound ${clip(m && m.type, 20) || 'unknown'} message from ${maskPhone(m && m.from)}`,
+    metadata: { from: maskPhone(m && m.from), type: clip(m && m.type, 20) },
+  });
+}
+
+// Never throws. Called after the 200 has gone out.
+function processPayload(body) {
+  try {
+    if (!body || typeof body !== 'object' || !Array.isArray(body.entry)) return;
+    for (const entry of body.entry) {
+      for (const change of (entry && Array.isArray(entry.changes) ? entry.changes : [])) {
+        const value = change && change.value;
+        if (!value || typeof value !== 'object') continue;
+        for (const s of (Array.isArray(value.statuses) ? value.statuses : [])) if (s && typeof s === 'object') logStatus(s);
+        for (const m of (Array.isArray(value.messages) ? value.messages : [])) logInbound(m);
+      }
+    }
+  } catch (err) {
+    console.warn(`whatsapp webhook processing failed name=${err && err.name}`);
+  }
+}
+
+module.exports = { handshake, checkSignature, processPayload, maskPhone };

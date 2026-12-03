@@ -7,13 +7,13 @@ const pool = require('../../db/pool');
 const { newPublicId } = require('../../utils/ids');
 
 const ACTIONS = Object.freeze({
-  LOGIN: 'admin.login', LOGIN_FAILED: 'admin.login_failed',
+  LOGIN: 'admin.login', LOGIN_FAILED: 'admin.login_failed', PASSWORD_RESET: 'admin.password_reset', PASSWORD_RESET_FAILED: 'admin.password_reset_failed',
   ACCOUNTS_LISTED: 'accounts.listed', ACCOUNT_OPENED: 'account.opened', ACCOUNT_CREATED: 'account.created', ACCOUNT_UPDATED: 'account.updated',
   AUDIT_VIEWED: 'audit.viewed', STATS_VIEWED: 'stats.viewed', LEADS_VIEWED: 'leads.viewed',
   IMPERSONATION_STARTED: 'impersonation.started', IMPERSONATION_ENDED: 'impersonation.ended', IMPERSONATION_REQUEST: 'impersonation.request',
   IMPERSONATION_DENIED: 'impersonation.denied',
   SETTINGS_VIEWED: 'settings.viewed', SETTINGS_REVEALED: 'settings.revealed', SETTINGS_UPDATED: 'settings.updated', SETTINGS_TESTED: 'settings.tested',
-  REGISTRATIONS_VIEWED: 'registrations.viewed', USERS_VIEWED: 'users.viewed', USER_UPDATED: 'user.updated', AUTHENTICATOR_RESET: 'user.authenticator_reset',
+  REGISTRATIONS_VIEWED: 'registrations.viewed', USERS_VIEWED: 'users.viewed', USER_UPDATED: 'user.updated', ACCOUNT_DELETED: 'account.deleted', LOGS_VIEWED: 'logs.viewed', AUTHENTICATOR_RESET: 'user.authenticator_reset',
 });
 
 async function record(db, { adminId = null, action, targetAccountId = null, targetUserId = null, reason = null, meta = null }) {

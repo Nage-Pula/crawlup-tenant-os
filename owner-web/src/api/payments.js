@@ -2,7 +2,7 @@ import { del, get, getBlob, post } from './client.js';
 import { qs } from './rent.js';
 
 // Pay links and payment claims (Brick P1).
-export const createPayLink = (tenancyId) => post(`/tenancies/${tenancyId}/pay-links`, {});
+export const createPayLink = (tenancyId, amountPaise) => post(`/tenancies/${tenancyId}/pay-links`, amountPaise ? { amount_paise: amountPaise } : {});
 export const getPayLink = (tenancyId) => get(`/tenancies/${tenancyId}/pay-links`);
 export const revokePayLink = (tenancyId) => del(`/tenancies/${tenancyId}/pay-links`);
 

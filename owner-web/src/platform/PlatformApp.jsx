@@ -4,7 +4,7 @@ import { lazy, Suspense, useEffect, useState } from 'react';
 const ProductHealth = lazy(() => import('./ProductHealth.jsx'));
 import { Link, NavLink, Navigate, Route, Routes, useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { clearPlatformToken, createAccount, getAccount, getPlatformToken, getStats, listAccounts, listAudit, listLeads, listRegistrations, listUsers, platformLogin, resetAuthenticator, setPlatformToken, startSupport, updateAccount, updateUser } from './api.js';
+import { clearPlatformToken, createAccount, getAccount, getPlatformToken, getStats, listAccounts, listAudit, listLeads, listRegistrations, listUsers, platformLogin, platformForgotPassword, deleteAccount, listLogs, resetAuthenticator, setPlatformToken, startSupport, updateAccount, updateUser } from './api.js';
 import QRCode from 'qrcode';
 import AuthenticatorQr from '../components/AuthenticatorQr.jsx';
 import { setToken } from '../api/client.js';
@@ -34,6 +34,7 @@ function Shell({ children, onSignOut }) {
           <NavLink to="/platform/leads">Leads</NavLink>
           <NavLink to="/platform/product">Product</NavLink>
           <NavLink to="/platform/settings">Settings</NavLink>
+          <NavLink to="/platform/logs">Logs</NavLink>
           <NavLink to="/platform/audit">Audit</NavLink>
         </nav>
         <button type="button" className="btn ghost" onClick={onSignOut}>Sign out</button>
@@ -43,27 +44,53 @@ function Shell({ children, onSignOut }) {
   );
 }
 
+// Staff sign in: email, password and the 6 digit code of the authenticator app. Nothing is sent to anyone.
+// Forgot password: the email, a code from the same app, and a new password.
 function Login({ onSignedIn }) {
+  const [mode, setMode] = useState('login'); // login | forgot
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [totp, setTotp] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [code, setCode] = useState('');
   const [error, setError] = useState('');
-  const login = useMutation({
-    mutationFn: () => platformLogin({ email: email.trim(), password, totp: totp.trim() }),
+  const [notice, setNotice] = useState('');
+  const sixDigits = (e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6));
+  const signIn = useMutation({
+    mutationFn: () => platformLogin({ email: email.trim(), password, code }),
     onSuccess: (r) => { setPlatformToken(r.token); onSignedIn(); },
-    onError: (e) => setError(e.status === 429 ? 'Too many attempts. Try again later.' : e.status === 401 ? 'Those details are not right.' : e.message),
+    onError: (e) => setError(e.status === 429 ? 'Too many attempts. Try again later.' : e.status === 401 ? 'Those details are not right, or the code has expired.' : e.message),
+  });
+  const reset = useMutation({
+    mutationFn: () => platformForgotPassword({ email: email.trim(), code, new_password: newPassword }),
+    onSuccess: () => { setMode('login'); setPassword(''); setNewPassword(''); setCode(''); setError(''); setNotice('Your password was changed. Sign in with the new password and a fresh code.'); },
+    onError: (e) => setError(e.status === 429 ? 'Too many attempts. Try again later.' : e.status === 401 ? 'The email or the code is not right, or the code has expired.' : e.message),
   });
   return (
     <div className="plat plat-login">
-      <form className="card plat-form" onSubmit={(e) => { e.preventDefault(); setError(''); login.mutate(); }}>
-        <h1 style={{ fontSize: 22 }}>CrawlUP Platform</h1>
-        <p className="muted">Staff sign in. A 6 digit code from your authenticator app is required.</p>
-        <Field label="Email" type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} />
-        <Field label="Password" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
-        <Field label="6 digit code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={totp} onChange={(e) => setTotp(e.target.value.replace(/\D/g, ''))} />
-        {error ? <p className="field-error" role="alert">{error}</p> : null}
-        <Button type="submit" block disabled={login.isPending || !email || !password || totp.length !== 6}>{login.isPending ? 'Signing in' : 'Sign in'}</Button>
-      </form>
+      {mode === 'login' ? (
+        <form className="card plat-form" onSubmit={(e) => { e.preventDefault(); setError(''); setNotice(''); signIn.mutate(); }}>
+          <h1 style={{ fontSize: 22 }}>CrawlUP Platform</h1>
+          <p className="muted">Staff sign in with your email, your password and the 6 digit code from your authenticator app.</p>
+          {notice ? <p className="muted" role="status">{notice}</p> : null}
+          <Field label="Email" type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} />
+          <Field label="Password" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+          <Field label="Authenticator code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code} onChange={sixDigits} />
+          {error ? <p className="field-error" role="alert">{error}</p> : null}
+          <Button type="submit" block disabled={signIn.isPending || !email || !password || code.length !== 6}>{signIn.isPending ? 'Signing in' : 'Sign in'}</Button>
+          <button type="button" className="link-btn" onClick={() => { setMode('forgot'); setError(''); setNotice(''); setCode(''); }}>Forgot password?</button>
+        </form>
+      ) : (
+        <form className="card plat-form" onSubmit={(e) => { e.preventDefault(); setError(''); reset.mutate(); }}>
+          <h1 style={{ fontSize: 22 }}>Forgot password</h1>
+          <p className="muted">Enter your email, the 6 digit code from your authenticator app, and the new password.</p>
+          <Field label="Email" type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} />
+          <Field label="Authenticator code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code} onChange={sixDigits} />
+          <Field label="New password" type="password" autoComplete="new-password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} />
+          {error ? <p className="field-error" role="alert">{error}</p> : null}
+          <Button type="submit" block disabled={reset.isPending || !email || code.length !== 6 || newPassword.length < 8}>{reset.isPending ? 'Please wait' : 'Set the new password'}</Button>
+          <button type="button" className="link-btn" onClick={() => { setMode('login'); setError(''); setCode(''); setNewPassword(''); }}>Back to sign in</button>
+        </form>
+      )}
     </div>
   );
 }
@@ -197,6 +224,118 @@ function SupportDialog({ account, onClose }) {
   );
 }
 
+function DeleteDialog({ account, onClose }) {
+  const qc = useQueryClient();
+  const navigate = useNavigate();
+  const phrase = `DELETE ${account.name}`;
+  const [confirm, setConfirm] = useState('');
+  const [reason, setReason] = useState('');
+  const [error, setError] = useState('');
+  const del = useMutation({
+    mutationFn: () => deleteAccount(account.public_id, { confirm, reason: reason.trim() }),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['plat-accounts'] }); navigate('/platform', { replace: true }); },
+    onError: (e) => setError(e.message),
+  });
+  return (
+    <Dialog title="Delete this subscription" onClose={onClose} busy={del.isPending}>
+      <div className="stack">
+        <div className="notice amber"><strong>This permanently deletes {account.name}: {account.counts.properties} properties, {account.counts.tenants} tenants, {account.counts.users} people and all their data and files.</strong></div>
+        <Field label="Reason" hint="Goes in the platform audit. 5 to 200 characters." maxLength={200} value={reason} onChange={(e) => setReason(e.target.value)} />
+        <Field label={`Type exactly: ${phrase}`} autoComplete="off" autoCapitalize="off" spellCheck={false} value={confirm} onChange={(e) => setConfirm(e.target.value)} />
+        {error ? <p className="field-error" role="alert">{error}</p> : null}
+        <div className="row" style={{ flexWrap: 'wrap', gap: 10 }}>
+          <Button disabled={del.isPending || confirm !== phrase || reason.trim().length < 5} onClick={() => { setError(''); del.mutate(); }}>{del.isPending ? 'Deleting' : 'Delete everything'}</Button>
+          <Button variant="ghost" onClick={onClose} disabled={del.isPending}>Cancel</Button>
+        </div>
+      </div>
+    </Dialog>
+  );
+}
+
+const LEVELS = [['', 'All levels'], ['info', 'Info'], ['warn', 'Warn'], ['error', 'Error'], ['critical', 'Critical']];
+const SOURCES = [['', 'All sources'], ['api', 'API'], ['auth', 'Auth'], ['whatsapp', 'WhatsApp'], ['ocr', 'OCR'], ['import', 'Import'], ['billing', 'Billing'], ['system', 'System'], ['platform', 'Platform']];
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const EMPTY_FILTERS = { owner_account_id: '', tenant_id: '', user_id: '', property_id: '', level: '', source: '', search: '', from: '', to: '' };
+
+// Every in app log line of every subscription, filterable like Datadog: by subscription, tenant, host or user, property, level, source, text and
+// an IST time range. Read only. People are shown masked. Times are IST.
+function LogsPage() {
+  const [draft, setDraft] = useState(EMPTY_FILTERS);
+  const [applied, setApplied] = useState(EMPTY_FILTERS);
+  const [page, setPage] = useState(1);
+  const [open, setOpen] = useState(null);
+  const bad = ['owner_account_id', 'tenant_id', 'user_id', 'property_id'].filter((k) => draft[k] && !UUID.test(draft[k].trim()));
+  const q = useQuery({ queryKey: ['plat-logs', applied, page], queryFn: () => listLogs({ ...Object.fromEntries(Object.entries(applied).map(([k, v]) => [k, v.trim ? v.trim() : v])), page, limit: 50 }), placeholderData: (prev) => prev });
+  const set = (k) => (e) => setDraft({ ...draft, [k]: e.target.value });
+  const apply = (e) => { e.preventDefault(); if (bad.length) return; setPage(1); setApplied(draft); };
+  const totalPages = q.data ? Math.max(1, Math.ceil(q.data.total / q.data.limit)) : 1;
+  return (
+    <div className="stack plat-stack">
+      <h1 style={{ fontSize: 22 }}>Logs</h1>
+      <p className="muted">All subscriptions. Times are IST. People are masked. Read only.</p>
+      <form className="card stack" onSubmit={apply} noValidate>
+        <div className="plat-cols">
+          <Field label="Subscription id" placeholder="owner account id" error={bad.includes('owner_account_id') ? 'Not a valid id' : ''} value={draft.owner_account_id} onChange={set('owner_account_id')} />
+          <Field label="Tenant id" error={bad.includes('tenant_id') ? 'Not a valid id' : ''} value={draft.tenant_id} onChange={set('tenant_id')} />
+          <Field label="Host or user id" error={bad.includes('user_id') ? 'Not a valid id' : ''} value={draft.user_id} onChange={set('user_id')} />
+          <Field label="Property id" error={bad.includes('property_id') ? 'Not a valid id' : ''} value={draft.property_id} onChange={set('property_id')} />
+        </div>
+        <div className="plat-cols">
+          <Field label="Level">{(p) => <select {...p} className="input" value={draft.level} onChange={set('level')}>{LEVELS.map(([k, l]) => <option key={l} value={k}>{l}</option>)}</select>}</Field>
+          <Field label="Source">{(p) => <select {...p} className="input" value={draft.source} onChange={set('source')}>{SOURCES.map(([k, l]) => <option key={l} value={k}>{l}</option>)}</select>}</Field>
+          <Field label="Search text" placeholder="message, code, route or request id" maxLength={100} value={draft.search} onChange={set('search')} />
+        </div>
+        <div className="plat-cols">
+          <Field label="From (IST)" type="datetime-local" value={draft.from} onChange={set('from')} />
+          <Field label="To (IST)" type="datetime-local" value={draft.to} onChange={set('to')} />
+        </div>
+        <div className="row" style={{ flexWrap: 'wrap', gap: 10 }}>
+          <Button type="submit" disabled={bad.length > 0}>Apply filters</Button>
+          <Button type="button" variant="ghost" onClick={() => { setDraft(EMPTY_FILTERS); setApplied(EMPTY_FILTERS); setPage(1); }}>Clear</Button>
+        </div>
+      </form>
+      {q.isPending ? <ScreenSkeleton /> : q.isError ? <ErrorState error={q.error} onRetry={() => q.refetch()} /> : (
+        <>
+          <p className="muted" role="status">{q.data.total} {q.data.total === 1 ? 'line' : 'lines'}. Info {q.data.counts.info}, warn {q.data.counts.warn}, error {q.data.counts.error}, critical {q.data.counts.critical}.</p>
+          {q.data.items.length === 0 ? <EmptyState title="No log lines" text="Nothing matches these filters." /> : (
+            <ul className="plat-logs">
+              {q.data.items.map((l) => (
+                <li key={l.id} className={`plat-log lvl-${l.level}`}>
+                  <button type="button" className="plat-log-head" aria-expanded={open === l.id} onClick={() => setOpen(open === l.id ? null : l.id)}>
+                    <span className="muted">{when(l.created_at)}</span>
+                    <Badge>{l.level}</Badge>
+                    <span className="muted">{l.source}</span>
+                    <strong className="wrap-any">{l.event_code}</strong>
+                    {l.status_code ? <span className="muted">{l.http_method} {l.status_code}</span> : null}
+                  </button>
+                  <p className="wrap-any" style={{ margin: '4px 0 0' }}>{l.message}</p>
+                  <p className="muted wrap-any" style={{ margin: '2px 0 0', fontSize: 14 }}>
+                    {[l.subscription ? `subscription ${l.subscription.name}` : 'no subscription', l.property ? `property ${l.property.name}` : null, l.tenant ? `tenant ${l.tenant.name_masked}` : null, l.user ? `${l.user.role} ${l.user.name_masked}` : null].filter(Boolean).join(' · ')}
+                  </p>
+                  {open === l.id ? (
+                    <dl className="plat-log-more">
+                      <dt>Route</dt><dd className="wrap-any">{l.route_path || 'none'}</dd>
+                      <dt>Duration</dt><dd>{l.duration_ms === null ? 'none' : `${l.duration_ms} ms`}</dd>
+                      <dt>Request id</dt><dd className="wrap-any">{l.request_id || 'none'}</dd>
+                      <dt>Subscription id</dt><dd className="wrap-any">{l.subscription ? l.subscription.public_id : 'none'}</dd>
+                      <dt>Details</dt><dd className="wrap-any">{l.metadata ? JSON.stringify(l.metadata) : 'none'}</dd>
+                    </dl>
+                  ) : null}
+                </li>
+              ))}
+            </ul>
+          )}
+          <div className="row between" style={{ flexWrap: 'wrap', gap: 10 }}>
+            <Button variant="ghost" disabled={page <= 1} onClick={() => setPage(page - 1)}>Newer</Button>
+            <span className="muted">Page {page} of {totalPages}</span>
+            <Button variant="ghost" disabled={page >= totalPages} onClick={() => setPage(page + 1)}>Older</Button>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
 function AccountDetail() {
   const { id } = useParams();
   const qc = useQueryClient();
@@ -205,17 +344,18 @@ function AccountDetail() {
   const [error, setError] = useState('');
   const [saved, setSaved] = useState(false);
   const [dlg, setDlg] = useState(false);
+  const [delDlg, setDelDlg] = useState(false);
   useEffect(() => {
     if (!q.data) return;
     const a = q.data.account;
-    setForm({ plan: a.plan, status: a.status, limits: { ...a.limits }, flags: { ...a.feature_flags }, extend: '' });
+    setForm({ name: a.name, plan: a.plan, status: a.status, limits: { ...a.limits }, flags: { ...a.feature_flags }, extend: '' });
   }, [q.data]);
   const save = useMutation({
     mutationFn: () => {
       const a = q.data.account;
       const limits = {};
       for (const k of q.data.options.limits) { const v = form.limits[k]; limits[k] = v === undefined || v === '' ? null : Number(v); }
-      return updateAccount(id, { plan: form.plan, status: form.status, limits, feature_flags: form.flags, ...(form.extend ? { trial_extend_days: Number(form.extend) } : {}) });
+      return updateAccount(id, { ...(form.name.trim() !== a.name ? { name: form.name.trim() } : {}), plan: form.plan, status: form.status, limits, feature_flags: form.flags, ...(form.extend ? { trial_extend_days: Number(form.extend) } : {}) });
     },
     onSuccess: () => { setSaved(true); setError(''); qc.invalidateQueries({ queryKey: ['plat-account', id] }); qc.invalidateQueries({ queryKey: ['plat-accounts'] }); },
     onError: (e) => { setSaved(false); setError(e.message); },
@@ -234,6 +374,7 @@ function AccountDetail() {
       <div className="plat-cols">
         <Card title="Plan, status and limits">
           <div className="stack">
+            <Field label="Business name" maxLength={150} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
             <Field label="Plan">{(p) => <select {...p} className="input" value={form.plan} onChange={(e) => setForm({ ...form, plan: e.target.value })}>{options.plans.map((x) => <option key={x}>{x}</option>)}</select>}</Field>
             <Field label="Status">{(p) => <select {...p} className="input" value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value })}>{options.statuses.map((x) => <option key={x}>{x}</option>)}</select>}</Field>
             <Field label="Extend trial by days" hint={account.trial_ends_at ? `Trial ends ${when(account.trial_ends_at)}.` : 'No trial end date yet.'} inputMode="numeric" maxLength={3} placeholder="0" value={form.extend} onChange={(e) => setForm({ ...form, extend: e.target.value.replace(/\D/g, '') })} />
@@ -270,12 +411,19 @@ function AccountDetail() {
             {properties.length === 0 ? <p className="muted">No property added yet.</p> : <ul className="plat-audit">{properties.map((p) => <li key={p.public_id}><strong className="wrap-any">{p.name}</strong><span className="muted">{[p.type, p.city, p.status].filter(Boolean).join(', ')}</span></li>)}</ul>}
           </Card>
           <Card title="People">
-            <ul className="plat-audit">{users.map((u) => <li key={u.public_id}><strong className="wrap-any">{u.name}</strong><span className="muted">{u.role}, {u.status}, {u.phone_masked}, {u.authenticator_confirmed ? 'authenticator on' : 'no authenticator'}</span></li>)}</ul>
+            <ul className="plat-audit">{users.map((u) => <li key={u.public_id}><strong className="wrap-any">{u.name}</strong><span className="muted">{[u.role, u.status, u.phone_masked, u.authenticator_confirmed ? 'authenticator on' : 'no authenticator', u.google_linked ? 'Google linked' : 'no Google', u.signup_pending ? 'sign up not finished' : null].filter(Boolean).join(', ')}</span></li>)}</ul>
           </Card>
         </div>
       </div>
       <Card title="Recent platform audit"><AuditList items={recent} /></Card>
+      <Card title="Delete this subscription">
+        <div className="stack">
+          <p className="muted">Removes this account and everything in it: people, properties, tenants, rent, payments, bills, imports, requests, logs and every stored file. Only this account. This cannot be undone.</p>
+          <Button variant="ghost" onClick={() => setDelDlg(true)}>Delete this subscription</Button>
+        </div>
+      </Card>
       {dlg ? <SupportDialog account={account} onClose={() => setDlg(false)} /> : null}
+      {delDlg ? <DeleteDialog account={account} onClose={() => setDelDlg(false)} /> : null}
     </div>
   );
 }
@@ -456,7 +604,7 @@ function RegistrationsPage() {
 function AuditPage() {
   const [action, setAction] = useState('');
   const q = useQuery({ queryKey: ['plat-audit', action], queryFn: () => listAudit({ action, limit: 100 }) });
-  const ACTIONS = [['', 'All'], ['admin.login', 'Logins'], ['account.created', 'Accounts opened'], ['account.updated', 'Changes'], ['user.updated', 'People changes'], ['user.authenticator_reset', 'Authenticator resets'], ['impersonation.started', 'Support started'], ['impersonation.ended', 'Support ended']];
+  const ACTIONS = [['', 'All'], ['admin.login', 'Logins'], ['account.created', 'Accounts opened'], ['account.updated', 'Changes'], ['account.deleted', 'Subscriptions deleted'], ['user.updated', 'People changes'], ['user.authenticator_reset', 'Authenticator resets'], ['impersonation.started', 'Support started'], ['impersonation.ended', 'Support ended']];
   return (
     <div className="stack plat-stack">
       <h1 style={{ fontSize: 22 }}>Audit</h1>
@@ -487,6 +635,7 @@ export default function PlatformApp() {
         <Route path="leads" element={<LeadsPage />} />
         <Route path="product" element={<Suspense fallback={<div className="card" aria-busy="true" />}><ProductHealth /></Suspense>} />
         <Route path="settings" element={<SettingsPage />} />
+        <Route path="logs" element={<LogsPage />} />
         <Route path="audit" element={<AuditPage />} />
         <Route path="*" element={<Navigate to="/platform" replace />} />
       </Routes>

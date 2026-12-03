@@ -236,28 +236,24 @@ describe('team: what deactivation does', () => {
     assert.equal((await s.get('/properties')).status, 200, 'the same token works again after reactivation');
   });
 
-  it('a deactivated staff member can not sign in, with a password or with a one time code, and can again after reactivation', async () => {
+  it('a deactivated staff member can not sign in or reset a password, and can again after reactivation', async () => {
     const phone = f.randomPhone();
+    const totp = require('../src/modules/platform/totp');
     const created = (await o.post('/staff', { name: 'Sign In Test', phone })).body;
     const made = created.staff;
-    // first sign in with the code of the authenticator app (the QR the owner was shown), then set a password
-    const otp = await f.http().post(`${API}/auth/request-otp`).send({ phone });
-    assert.equal(otp.status, 200);
-    assert.equal(otp.body.method, 'authenticator');
-    const appCode = require('../src/modules/platform/totp').codeAt(created.authenticator.secret, require('../src/modules/platform/totp').stepNow());
-    const verified = await f.http().post(`${API}/auth/verify-otp`).send({ phone, code: appCode });
-    assert.equal(verified.status, 200, JSON.stringify(verified.body));
-    assert.equal(verified.body.user.role, 'staff');
-    assert.equal(verified.body.user.public_id, made.public_id);
-    const set = await call(verified.body.token).post('/auth/set-password', { password: 'staff-pass-123' });
-    assert.equal(set.status, 200, JSON.stringify(set.body));
-    assert.equal((await f.http().post(`${API}/auth/login-password`).send({ phone, password: 'staff-pass-123' })).status, 200);
+    // The owner hands over the QR; the staff member makes the first password with the code of that app (forgot password, authenticator path).
+    const appCode = totp.codeAt(created.authenticator.secret, totp.stepNow());
+    const reset = await f.http().post(`${API}/auth/forgot-password/reset`).send({ phone, code: appCode, password: 'staff-pass-123' });
+    assert.equal(reset.status, 200, JSON.stringify(reset.body));
+    const login = await f.http().post(`${API}/auth/login-password`).send({ phone, password: 'staff-pass-123' });
+    assert.equal(login.status, 200);
+    assert.equal(login.body.user.role, 'staff');
+    assert.equal(login.body.user.public_id, made.public_id);
 
     assert.equal((await o.patch(`/staff/${made.public_id}`, { status: 'inactive' })).status, 200);
     assert.equal((await f.http().post(`${API}/auth/login-password`).send({ phone, password: 'staff-pass-123' })).status, 401);
-    const otp2 = await f.http().post(`${API}/auth/request-otp`).send({ phone });
-    const refused = await f.http().post(`${API}/auth/verify-otp`).send({ phone, code: otp2.body.devCode });
-    assert.equal(refused.status, 401);
+    const refused = await f.http().post(`${API}/auth/forgot-password/reset`).send({ phone, code: totp.codeAt(created.authenticator.secret, totp.stepNow() + 1), password: 'another-pass-456' });
+    assert.equal(refused.status, 401, 'an inactive person can not reset a password');
 
     assert.equal((await o.patch(`/staff/${made.public_id}`, { status: 'active' })).status, 200);
     assert.equal((await f.http().post(`${API}/auth/login-password`).send({ phone, password: 'staff-pass-123' })).status, 200);

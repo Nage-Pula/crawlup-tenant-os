@@ -7,6 +7,7 @@ import { useInstall } from '../lib/install.js';
 import { useSelectedProperty } from '../state/useSelectedProperty.js';
 import { usePendingCount } from '../state/usePendingCount.js';
 import { useBillCount } from '../state/useBillCount.js';
+import { useRequestCount } from '../state/useRequestCount.js';
 import Icon from './Icon.jsx';
 
 const ITEMS = [
@@ -15,6 +16,7 @@ const ITEMS = [
   { to: '/rent', label: 'Rent', icon: 'rent' },
   { to: '/verify', label: 'Payments to verify', icon: 'wallet' },
   { to: '/tenants', label: 'Tenants', icon: 'tenants' },
+  { to: '/requests', label: 'Requests', icon: 'message' },
   { to: '/activity', label: 'Activity', icon: 'activity', ownerOnly: true },
   { to: '/bills', label: 'Bills', icon: 'bill' },
   { to: '/meters', label: 'Meter reading', icon: 'bolt' },
@@ -106,6 +108,7 @@ export default function SideNav() {
   const owner = user && user.role === 'owner';
   const waiting = usePendingCount();
   const bills = useBillCount();
+  const requests = useRequestCount();
   return (
     <nav className="side-nav" aria-label="Main">
       <div className="side-brand">
@@ -132,6 +135,7 @@ export default function SideNav() {
               <span className="side-label">{item.label}</span>
               {item.to === '/verify' && waiting > 0 ? <span className="count-badge" aria-hidden="true">{waiting > 99 ? '99+' : waiting}</span> : null}
               {item.to === '/bills' && bills > 0 ? <span className="count-badge" aria-hidden="true">{bills > 99 ? '99+' : bills}</span> : null}
+              {item.to === '/requests' && requests > 0 ? <span className="count-badge" aria-hidden="true">{requests > 99 ? '99+' : requests}</span> : null}
             </NavLink>
           </li>
           );

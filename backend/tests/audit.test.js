@@ -179,25 +179,23 @@ describe('one audit row per successful write', () => {
 describe('auth events', () => {
   after(f.cleanup);
 
-  const requestCode = async (phone) => (await f.http().post(`${API}/auth/request-otp`).send({ phone })).body.devCode;
   const noSecrets = (rows, acct, extra = []) => {
     const text = JSON.stringify(rows);
     for (const needle of [acct.phone, acct.e164, '$2a$', '$2b$', 'eyJ', 'password_hash', ...extra]) assert.ok(!text.includes(needle), `found ${needle}`);
   };
+  const loginPw = (body) => f.http().post(`${API}/auth/login-password`).set('User-Agent', UA).send(body);
 
-  it('a one time code login records the user, not the phone, and a wrong code records nothing', async () => {
-    const acct = await f.createAccount({ name: 'Otp Audit' });
-    const code = await requestCode(acct.phone);
-    const wrong = code === '000000' ? '111111' : '000000';
-    assert.equal((await f.http().post(`${API}/auth/verify-otp`).send({ phone: acct.phone, code: wrong })).status, 401);
+  it('a password login records the user, not the phone, and a wrong password records nothing', async () => {
+    const acct = await f.createAccount({ name: 'Otp Audit', password: 'audit login pw 2' });
+    assert.equal((await loginPw({ phone: acct.phone, password: 'not the password' })).status, 401);
     assert.equal(await logCount(acct.accountId), 0);
 
-    const ok = await f.http().post(`${API}/auth/verify-otp`).set('User-Agent', UA).send({ phone: acct.phone, code });
+    const ok = await loginPw({ phone: acct.phone, password: 'audit login pw 2' });
     assert.equal(ok.status, 200);
     const rows = await logRows(acct.accountId);
     assert.equal(rows.length, 1);
     const r = rows[0];
-    assert.equal(r.action, 'auth.login_otp');
+    assert.equal(r.action, 'auth.login_password');
     assert.equal(r.entity_type, 'user');
     assert.equal(r.entity_public_id, acct.userPublicId);
     assert.equal(r.actor_user_id, acct.userId);
@@ -205,17 +203,16 @@ describe('auth events', () => {
     assert.equal(r.changes, null);
     assert.equal(r.user_agent, UA);
     assert.match(r.request_id, UUID_RE);
-    noSecrets(rows, acct, [code]);
+    noSecrets(rows, acct, ['audit login pw 2']);
   });
 
   it('several accounts: the 409 records nothing, the chosen login records one row in that account only', async () => {
-    const first = await f.createAccount({ name: 'Multi One' });
-    const second = await f.createAccountWithPhone(first.phone, { name: 'Multi Two', role: 'staff' });
-    const code = await requestCode(first.phone);
-    assert.equal((await f.http().post(`${API}/auth/verify-otp`).send({ phone: first.phone, code })).status, 409);
+    const first = await f.createAccount({ name: 'Multi One', password: 'multi audit pw 3' });
+    const second = await f.createAccountWithPhone(first.phone, { name: 'Multi Two', role: 'staff', password: 'multi audit pw 3' });
+    assert.equal((await loginPw({ phone: first.phone, password: 'multi audit pw 3' })).status, 409);
     assert.equal(await logCount(first.accountId) + await logCount(second.accountId), 0);
 
-    const ok = await f.http().post(`${API}/auth/verify-otp`).send({ phone: first.phone, code, ownerAccountPublicId: second.accountPublicId });
+    const ok = await loginPw({ phone: first.phone, password: 'multi audit pw 3', ownerAccountPublicId: second.accountPublicId });
     assert.equal(ok.status, 200);
     assert.equal(await logCount(first.accountId), 0);
     const rows = await logRows(second.accountId);

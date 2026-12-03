@@ -8,7 +8,7 @@
 //
 // Needs, running: the Vite dev server (http://localhost:5173), the backend in development with the stress data
 // (cd backend && npm run seed:stress) and a high API rate limit (cd backend && npm run dev:sweep). Node 22 or newer.
-// Logs in as the stress owner with the development OTP once and caches the token in owner-web/.check-320-token.
+// Logs in as the stress owner with the development password once and caches the token in owner-web/.check-320-token.
 // Writes owner-web/check-320-report.txt and screenshots to owner-web/check-320-shots/ (both git ignored).
 // Exits 1 if any check fails.
 
@@ -27,6 +27,7 @@ const REPORT_FILE = join(ROOT, 'check-320-report.txt');
 const SHOT_DIR = join(ROOT, 'check-320-shots');
 const STRESS_PHONE = '0000000099';
 const STRESS_ACCOUNT = 'Stress Test Owner';
+const STRESS_PASSWORD = 'stress-pass-1234'; // development only, set by backend/src/db/seed_stress.js
 
 let VIEWPORTS_EXTRA;
 const VIEWPORTS = [
@@ -286,7 +287,7 @@ function auditPage(opts) {
 
   // 6. fixed bars never cover the last interactive element
   if (opts.bottom) {
-    window.scrollTo(0, de.scrollHeight);
+    window.scrollTo({ top: de.scrollHeight, behavior: 'instant' }); // instant: the showcase sets smooth scrolling, which would still be moving when we measure
     const last = interactive
       .filter((el) => !isFixed(el))
       .map((el) => ({ el, r: el.getBoundingClientRect() }))
@@ -334,16 +335,13 @@ async function getToken() {
     const me = await call('GET', '/auth/me', cached);
     if (me.status === 200 && me.body.account && me.body.account.name === STRESS_ACCOUNT) return cached;
   }
-  const otp = await call('POST', '/auth/request-otp', null, { phone: STRESS_PHONE });
-  if (otp.status === 429) die('the OTP request is throttled (one per minute, five per hour). Wait a minute and run again, or keep the cached token file.');
-  if (!otp.body || !otp.body.devCode) die('the backend did not return a development OTP. Run the backend with NODE_ENV=development and ALLOW_DEV_OTP=true, and run npm run seed:stress.');
-  let ver = await call('POST', '/auth/verify-otp', null, { phone: STRESS_PHONE, code: otp.body.devCode });
+  let ver = await call('POST', '/auth/login-password', null, { phone: STRESS_PHONE, password: STRESS_PASSWORD });
   if (ver.status === 409) {
     const account = ver.body.accounts.find((a) => a.name === STRESS_ACCOUNT);
     if (!account) die(`the phone has no account named "${STRESS_ACCOUNT}". Run: cd backend && npm run seed:stress`);
-    ver = await call('POST', '/auth/verify-otp', null, { phone: STRESS_PHONE, code: otp.body.devCode, ownerAccountPublicId: account.public_id });
+    ver = await call('POST', '/auth/login-password', null, { phone: STRESS_PHONE, password: STRESS_PASSWORD, ownerAccountPublicId: account.public_id });
   }
-  if (ver.status !== 200) die(`login as the stress owner failed (${ver.status}). Run: cd backend && npm run seed:stress`);
+  if (ver.status !== 200 || !ver.body.token) die(`login as the stress owner failed (${ver.status}). Run: cd backend && npm run seed:stress (it sets the development password ${STRESS_PASSWORD})`);
   writeFileSync(TOKEN_FILE, ver.body.token, { mode: 0o600 });
   return ver.body.token;
 }
@@ -432,36 +430,94 @@ function buildStates(withFlows = false) {
     await must(c, `location.pathname.endsWith('/login-host') && !document.body.innerText.includes('Next')`, 'Host Login on the showcase did not open the login screen');
     await c.sleep(300);
   });
-  add('tenant-login-soon', { auth: false, forms: true }, async (c) => { await c.open('/login-tenant', { auth: false }); await must(c, `document.body.innerText.includes('Tenant')`, 'The tenant login screen did not show'); });
+  // Tenant Login is the same domain address /login-tenant; it hands the renter to the renter app, so here only the link is checked.
+  add('tenant-login-link', { auth: false, forms: true }, async (c) => { await c.open('/login', { auth: false }); await must(c, `[...document.querySelectorAll('a')].some((a) => a.textContent.trim() === 'Tenant Login' && a.getAttribute('href').endsWith('/login-tenant'))`, 'Tenant Login does not point at /login-tenant on this domain'); });
   add('login', { auth: false, forms: true }, async (c) => { await c.open('/login', { auth: false }); });
+  add('login-host', { auth: false, forms: true }, async (c) => {
+    await c.open('/login-host', { auth: false });
+    await must(c, `Boolean(document.querySelector('.auth-shell .auth-shell-card'))`, 'login-host did not render inside AuthLayout');
+  });
   add('login-validation', { auth: false }, async (c) => { await c.open('/login', { auth: false }); await c.type('input[type=tel]', '5'); });
-  add('login-password', { auth: false, forms: true }, async (c) => { await c.open('/login', { auth: false }); await c.click('Use password instead'); await c.type('input[type=password]', 'secret-password'); await c.click('Show password'); });
+  add('login-password', { auth: false, forms: true }, async (c) => { await c.open('/login', { auth: false }); await c.type('input[type=password]', 'secret-password'); await c.click('Show password'); });
   add('login-error', { auth: false }, async (c) => {
     c.mock('POST', /login-password/, 401, { error: 'invalid credentials' });
-    await c.open('/login', { auth: false }); await c.click('Use password instead');
+    await c.open('/login', { auth: false });
     await c.type('input[type=tel]', '9876543210'); await c.type('input[type=password]', 'wrong-password'); await c.click('Log in');
+    await c.until(`document.body.innerText.includes('Incorrect phone number or password')`);
   });
   add('login-account-picker', { auth: false }, async (c) => {
     c.mock('POST', /login-password/, 409, { error: 'multiple accounts', accounts: LONG_ACCOUNTS });
-    await c.open('/login', { auth: false }); await c.click('Use password instead');
+    await c.open('/login', { auth: false });
     await c.type('input[type=tel]', '9876543210'); await c.type('input[type=password]', 'a-password'); await c.click('Log in');
     await c.until(`document.body.innerText.includes('Choose an account')`);
   });
-  const toOtp = async (c) => {
-    c.mock('POST', /request-otp/, 200, { requested: true, expiresInSeconds: 300, devCode: '123456' });
-    await c.open('/login', { auth: false }); await c.type('input[type=tel]', '9876543210'); await c.click('Send OTP');
-    await c.until(`location.pathname.endsWith('/otp')`);
+  const toSecond = async (c, methods) => {
+    c.mock('POST', /login-password/, 200, { second_factor_required: true, methods, challenge: 'test-challenge', expires_in_seconds: 600 });
+    await c.open('/login', { auth: false });
+    await c.type('input[type=tel]', '9876543210'); await c.type('input[type=password]', 'a-password'); await c.click('Log in');
+    await c.until(`document.body.innerText.includes('One more step')`);
     await c.sleep(300);
   };
-  const fillCode = (c) => c.ev(`(() => { const boxes = [...document.querySelectorAll('.otp-box')]; const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; '123456'.split('').forEach((ch, i) => { set.call(boxes[i], ch); boxes[i].dispatchEvent(new Event('input', { bubbles: true })); }); return 1; })()`);
-  add('otp', { auth: false, forms: true }, async (c) => { await toOtp(c); });
-  add('otp-error', { auth: false }, async (c) => {
-    await toOtp(c); c.mock('POST', /verify-otp/, 401, { error: 'invalid or expired code' });
-    await fillCode(c); await c.click('Verify and continue'); await c.until(`document.body.innerText.includes('incorrect or has expired')`);
+  add('login-second-both', { auth: false, forms: true }, async (c) => { await toSecond(c, ['whatsapp_otp', 'totp']); });
+  add('login-second-app', { auth: false, forms: true }, async (c) => { await toSecond(c, ['totp']); await must(c, `document.body.innerText.includes('authenticator app')`, 'the app code step did not show'); });
+  add('login-second-whatsapp-sent', { auth: false, forms: true }, async (c) => {
+    await toSecond(c, ['whatsapp_otp']);
+    c.mock('POST', /second-factor\/send/, 200, { sent: true, method: 'whatsapp_otp', expiresInSeconds: 600, resendAfterSeconds: 45 });
+    await c.click('Send the code'); await c.until(`document.body.innerText.includes('Code from WhatsApp')`);
   });
-  add('otp-account-picker', { auth: false }, async (c) => {
-    await toOtp(c); c.mock('POST', /verify-otp/, 409, { error: 'multiple accounts', accounts: LONG_ACCOUNTS });
-    await fillCode(c); await c.click('Verify and continue'); await c.until(`document.body.innerText.includes('Choose an account')`);
+  add('login-second-error', { auth: false }, async (c) => {
+    await toSecond(c, ['totp']); c.mock('POST', /second-factor\/verify/, 401, { error: 'invalid or expired code' });
+    await c.type('input[autocomplete=one-time-code]', '123456'); await c.click('Confirm and log in'); await c.until(`document.body.innerText.includes('incorrect or has expired')`);
+  });
+  add('forgot-password', { auth: false, forms: true }, async (c) => { await c.open('/forgot-password', { auth: false }); });
+  add('forgot-password-whatsapp', { auth: false, forms: true }, async (c) => {
+    c.mock('POST', /forgot-password\/start/, 200, { requested: true, method: 'whatsapp_otp', alternative: 'authenticator', expiresInSeconds: 300, resendAfterSeconds: 45 });
+    await c.open('/forgot-password', { auth: false }); await c.type('input[type=tel]', '9876543210'); await c.click('Continue');
+    await c.until(`document.body.innerText.includes('Check WhatsApp')`);
+  });
+  add('forgot-password-app', { auth: false, forms: true }, async (c) => {
+    c.mock('POST', /forgot-password\/start/, 200, { requested: true, method: 'authenticator', expiresInSeconds: 0 });
+    await c.open('/forgot-password', { auth: false }); await c.type('input[type=tel]', '9876543210'); await c.click('Continue');
+    await c.until(`document.body.innerText.includes('Use your authenticator app')`);
+  });
+  add('register-google', { auth: false, forms: true }, async (c) => {
+    c.mock('GET', /auth\/config/, 200, { google: { enabled: false, oauthClient: null }, whatsapp: { configured: true } });
+    await c.open('/register', { auth: false }); await c.until(`document.body.innerText.includes('Sign in with Google')`);
+  });
+  add('platform-login', { auth: false, forms: true }, async (c) => { await c.open('/platform', { auth: false }); await must(c, `document.body.innerText.includes('CrawlUP Platform')`, 'the platform sign in did not show'); });
+  add('platform-login-error', { auth: false, forms: true }, async (c) => {
+    c.mock('POST', /platform\/auth\/login/, 401, { error: 'invalid credentials' });
+    await c.open('/platform', { auth: false }); await c.type('input[autocomplete=username]', 'admin@example.com'); await c.type('input[type=password]', 'a-password'); await c.type('input[autocomplete=one-time-code]', '123456'); await c.click('Sign in');
+    await c.until(`document.body.innerText.includes('Those details are not right')`);
+  });
+  add('platform-forgot', { auth: false, forms: true }, async (c) => {
+    await c.open('/platform', { auth: false }); await c.click('Forgot password?');
+    await c.until(`document.body.innerText.includes('Set the new password')`);
+  });
+
+  // Platform screens (the staff area keeps its own token in sessionStorage; the API is mocked, only the layout is checked).
+  const platformOpen = async (c, path) => {
+    await c.open('/login', { auth: false });
+    await c.ev(`sessionStorage.setItem('crawlup_platform_token', 'layout-check')`);
+    await c.open(path, { auth: false });
+  };
+  const PLAT_LOG = (i, level) => ({ id: `00000000-0000-0000-0000-00000000010${i}`, level, source: i % 2 ? 'whatsapp' : 'auth', event_code: 'whatsapp.otp_send_failed_with_a_long_event_code', message: 'A very long message that must wrap inside the card on the smallest phone without any sideways scroll at all, even with averyveryveryveryverylongwordinit', http_method: 'POST', route_path: '/api/v1/auth/forgot-password/start-with-a-long-path', status_code: 502, duration_ms: 812, request_id: '00000000-0000-0000-0000-000000000abc', metadata: { purpose: 'reset_password', note: 'x'.repeat(60) }, created_at: '2026-12-01T09:30:00.000Z', subscription: { public_id: '00000000-0000-0000-0000-000000000901', name: 'వెంకట సత్యనారాయణ మూర్తి చిట్టిబాబు PG' }, tenant: { public_id: '00000000-0000-0000-0000-000000000902', name_masked: 'L**** N********' }, user: { public_id: '00000000-0000-0000-0000-000000000903', role: 'owner', name_masked: 'V**** S*****' }, property: { public_id: '00000000-0000-0000-0000-000000000904', name: 'A Property With A Really Long Name Hostel' } });
+  const LOGS = { items: [PLAT_LOG(1, 'error'), PLAT_LOG(2, 'warn'), PLAT_LOG(3, 'info')], total: 120, page: 1, limit: 50, counts: { info: 60, warn: 40, error: 19, critical: 1 }, options: { levels: ['info', 'warn', 'error', 'critical'], sources: ['api', 'auth'] } };
+  add('platform-logs', { auth: false, forms: true }, async (c) => {
+    c.mock('GET', /platform\/logs/, 200, LOGS);
+    await platformOpen(c, '/platform/logs'); await must(c, `document.body.innerText.includes('Apply filters') && document.body.innerText.includes('120 lines')`, 'the platform log viewer did not show');
+  });
+  add('platform-logs-open', { auth: false }, async (c) => {
+    c.mock('GET', /platform\/logs/, 200, LOGS);
+    await platformOpen(c, '/platform/logs'); await must(c, `document.body.innerText.includes('120 lines')`, 'no log lines');
+    await c.click('whatsapp.otp_send_failed_with_a_long_event_code'); await c.until(`document.body.innerText.includes('Request id')`);
+  });
+  const DETAIL = { account: { public_id: '00000000-0000-0000-0000-000000000901', name: 'వెంకట సత్యనారాయణ మూర్తి చిట్టిబాబు PG', plan: 'trial', status: 'active', created_at: '2026-11-01T00:00:00.000Z', trial_ends_at: '2026-12-31T00:00:00.000Z', limits: {}, feature_flags: {}, counts: { properties: 9, units: 18, tenants: 32, active_tenancies: 30, users: 3 } }, users: [{ public_id: '00000000-0000-0000-0000-000000000903', name: 'Owner', role: 'owner', status: 'active', phone_masked: '******0099', authenticator_confirmed: false, google_linked: true, signup_pending: false }], properties: [], registration: null, recent_audit: [], options: { plans: ['free', 'trial', 'pro', 'enterprise'], statuses: ['active', 'suspended'], feature_flags: ['ocr'], limits: ['max_properties'] } };
+  // A modal covers the page behind it on purpose, so this state does not run the covered-by-fixed check of the form walk.
+  add('platform-account-delete', { auth: false, skipBottom: true }, async (c) => {
+    c.mock('GET', /platform\/accounts\/00000000/, 200, DETAIL);
+    await platformOpen(c, '/platform/accounts/00000000-0000-0000-0000-000000000901'); await must(c, `document.body.innerText.includes('Delete this subscription')`, 'the account page did not show');
+    await c.click('Delete this subscription'); await c.until(`document.body.innerText.includes('permanently deletes')`);
   });
 
   // data screens for every kind of property
@@ -737,7 +793,7 @@ function buildStates(withFlows = false) {
   const PAY_PAGE = {
     property_name: PROPS.hostel, unit_label: 'Bed', unit: 'Dorm Hall With Twenty Beds / 17', tenant_first_name: 'Venkatasatyanarayana',
     payee_name: 'Sri Venkateswara Sai Residency Boys Hostel', upi_uri: 'upi://pay?pa=sri.venkateswara.sai.residency.boys.hostel@okaxis&pn=Sri%20Venkateswara&am=27000.00&cu=INR&tn=Rent%20Nov%202026',
-    outstanding_paise: 2700000, overdue_paise: 1800000, next_due_date: '2026-10-01', has_pending_submission: false, max_amount_paise: 10800000,
+    outstanding_paise: 2700000, amount_paise: 2700000, amount_is_custom: false, upi_vpa: 'sri.venkateswara.sai.residency.boys.hostel@okaxis', overdue_paise: 1800000, next_due_date: '2026-10-01', has_pending_submission: false, max_amount_paise: 10800000,
   };
   const PAY_SENT = { received: true, status: 'pending_verification', amount_paise: 2700000, utr_number: '********8901' };
   const uuidN = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
@@ -761,8 +817,8 @@ function buildStates(withFlows = false) {
 
   add('p1:pay:page', { auth: false, skipBottom: true, zoom: true }, async (c) => {
     await payOpen(c);
-    await must(c, `!!document.querySelector('canvas.pay-qr') && document.body.innerText.includes('Open my UPI app') && document.body.innerText.includes('Copy UPI ID') && document.body.innerText.includes('I have paid')`, 'the pay page lacks the QR, the buttons or the form');
-    await must(c, `document.querySelector('a.btn.accent').getAttribute('href').startsWith('upi://pay?')`, 'Open my UPI app does not carry the upi link');
+    await must(c, `!!document.querySelector('canvas.pay-qr') && document.body.innerText.includes('Try opening my UPI app') && document.body.innerText.includes('Copy UPI ID') && document.body.innerText.includes('Copy amount') && document.body.innerText.includes('I have paid')`, 'the pay page lacks the QR, the buttons or the form');
+    await must(c, `document.querySelector('a.btn[href^="upi:"]').getAttribute('href').startsWith('upi://pay?')`, 'the UPI app button does not carry the upi link');
     await must(c, `!!document.querySelector('meta[name=robots][content*=noindex]') && !!document.querySelector('meta[name=referrer][content=no-referrer]')`, 'the pay page lacks noindex or no-referrer');
     await must(c, `document.querySelector('#pay-utr').inputMode === 'numeric'`, 'the UTR field has no numeric keyboard');
   });
@@ -796,7 +852,7 @@ function buildStates(withFlows = false) {
   });
   add('p1:pay:waiting', { auth: false, skipBottom: true }, async (c) => { await payOpen(c, { ...PAY_PAGE, has_pending_submission: true }); await must(c, `document.body.innerText.includes('Waiting for your owner')`, 'the waiting state did not show'); });
   add('p1:pay:no-upi', { auth: false, skipBottom: true }, async (c) => { await payOpen(c, { ...PAY_PAGE, upi_uri: null, payee_name: null }); await must(c, `document.body.innerText.includes('has not set up UPI')`, 'the no UPI state did not show'); });
-  add('p1:pay:nothing-due', { auth: false, skipBottom: true }, async (c) => { await payOpen(c, { ...PAY_PAGE, outstanding_paise: 0, overdue_paise: 0, next_due_date: null, upi_uri: PAY_PAGE.upi_uri.replace('&am=27000.00', '') }); await must(c, `document.body.innerText.includes('Nothing is due')`, 'the nothing due state did not show'); });
+  add('p1:pay:nothing-due', { auth: false, skipBottom: true }, async (c) => { await payOpen(c, { ...PAY_PAGE, outstanding_paise: 0, amount_paise: 0, overdue_paise: 0, next_due_date: null, upi_uri: PAY_PAGE.upi_uri.replace('&am=27000.00', '') }); await must(c, `document.body.innerText.includes('Nothing is due')`, 'the nothing due state did not show'); });
   add('p1:pay:dead-link', { auth: false, skipBottom: true }, async (c) => { await payOpen(c, { error: 'not found' }, 404); await must(c, `document.body.innerText.includes('not working')`, 'the dead link state did not show'); });
 
   add('p1:verify:list', { zoom: true }, async (c) => {
@@ -1030,9 +1086,16 @@ function buildStates(withFlows = false) {
   });
   add('not-found', { auth: false }, async (c) => { await c.open('/this/route/does/not/exist', { auth: false }); await must(c, `document.body.innerText.includes('Page not found')`, 'Not found screen did not show'); });
   add('not-found:signed-in', { property: 'hostel' }, async (c) => { await c.open('/this/route/does/not/exist', { property: 'hostel' }); await must(c, `document.body.innerText.includes('Go to dashboard')`, 'Not found screen did not offer the dashboard'); });
-  add('login:ios-no-hint', { auth: false }, async (c) => {
-    await c.setUA(IOS_UA); await c.open('/login', { auth: false }); await c.sleep(400);
-    if (await c.ev(`document.body.innerText.includes('Add to Home Screen')`)) throw new Error('an install hint shows on the login screen');
+  // The login screens show the iPhone hint (iPhone has no install button), the install banner while the browser offers the prompt, and the same support block.
+  add('login:ios-hint', { auth: false, skipBottom: true }, async (c) => {
+    await c.setUA(IOS_UA); await c.open('/login-host', { auth: false });
+    await c.until(`document.body.innerText.includes('Add to Home Screen')`);
+  });
+  add('login-host:install-banner', { auth: false, forms: true }, async (c) => {
+    await c.open('/login-host', { auth: false });
+    await c.ev(`window.dispatchEvent(new Event('beforeinstallprompt'))`);
+    await c.until(`document.body.innerText.includes('Install CrawlUP PWA for offline access') && document.body.innerText.includes('Install App')`);
+    await must(c, `document.body.innerText.includes('Need help?') && document.body.innerText.includes('Privacy Policy') && document.body.innerText.includes('Terms of Service') && document.body.innerText.includes('By continuing you agree to the Terms and Privacy Policy') && Boolean(document.querySelector('.wa-float'))`, 'the host login lost its support block or the floating WhatsApp button');
   });
 
   // ---- Brick U4: property setup, switcher, settings --------------------------------------------------------------
@@ -1461,13 +1524,6 @@ function buildStates(withFlows = false) {
   add('u6:account:install', {}, async (c) => {
     c.mock('GET', /\/auth\/me$/, 200, OWNER_ME(true));
     await c.open('/account'); await c.fireInstall(); await must(c, `[...document.querySelectorAll('button')].some((b) => b.textContent.trim() === 'Install app')`, 'the install button did not show');
-  });
-  add('u6:account:logout', { skipBottom: true }, async (c) => {
-    c.mock('GET', /\/auth\/me$/, 200, OWNER_ME(true));
-    await c.open('/account', { property: 'hostel' });
-    await must(c, `!!localStorage.getItem('crawlup_property')`, 'the property choice was not stored');
-    await c.click('Log out');
-    await must(c, `location.pathname === '/login' && !localStorage.getItem('crawlup_token') && !localStorage.getItem('crawlup_property')`, 'logging out did not clear the token and the property choice');
   });
 
   if (withFlows) {
@@ -2349,12 +2405,24 @@ function buildStates(withFlows = false) {
     impMocks(c);
     await impOpen(c); await c.click('Import 4 rows'); await mustTexts(c, ['2 rows could not be imported', 'Download errors'], 'failed rows are not reported');
   });
+  add('im3:hub', { property: 'hostel' }, async (c) => {
+    await c.open('/import', { property: 'hostel' }); await mustTexts(c, ['Import from a file', 'Properties', 'Rooms', 'Tenants'], 'the import hub lacks a part');
+  });
+  add('im3:properties:step1', { property: 'hostel', forms: true }, async (c) => {
+    await c.open('/import/properties', { property: 'hostel' }); await mustTexts(c, ['Import properties', 'Start from the template', 'Download CSV', 'How it works'], 'the properties import lacks a part');
+  });
+  add('im3:rooms:step1', { property: 'hostel', forms: true }, async (c) => {
+    await c.open('/import/rooms', { property: 'hostel' }); await mustTexts(c, ['Import rooms', 'Which property?', 'Download Excel', 'Continue'], 'the rooms import lacks a part');
+  });
+  add('im3:rooms:step2', { property: 'hostel', forms: true }, async (c) => {
+    await c.open('/import/rooms', { property: 'hostel' }); await c.click('Continue'); await mustTexts(c, ['Upload your file', 'Choose a file'], 'step 2 lacks a part');
+  });
   add('im1:tenants:import-button', { property: 'hostel' }, async (c) => {
-    await c.open('/tenants', { property: 'hostel' }); await must(c, `!!document.querySelector('a[aria-label="Import tenants from a file"]')`, 'the owner has no Import button on Tenants');
+    await c.open('/tenants', { property: 'hostel' }); await must(c, `!!document.querySelector('a[aria-label="Import from a file"]')`, 'the owner has no Import button on Tenants');
   });
   add('im1:staff:no-import', { property: 'hostel' }, async (c) => {
     c.mock('GET', /\/auth\/me$/, 200, STAFF_ME);
-    await c.open('/tenants', { property: 'hostel' }); await must(c, `!document.querySelector('a[aria-label="Import tenants from a file"]')`, 'staff see the Import button');
+    await c.open('/tenants', { property: 'hostel' }); await must(c, `!document.querySelector('a[aria-label="Import from a file"]')`, 'staff see the Import button');
     await c.open('/tenants/import', { property: 'hostel' }); await mustTexts(c, ['Owner only'], 'staff can open the import screen');
   });
 
@@ -2367,7 +2435,7 @@ function buildStates(withFlows = false) {
     { public_id: uuidN(521), action: 'impersonation.started', reason: 'ticket 4471: tenant list looks wrong, long reason text to wrap on a phone', meta: {}, created_at: '2026-03-15T10:00:00.000Z', admin: { public_id: uuidN(1), name: 'Support Person' }, account: { public_id: PAID, name: 'Account 0' } },
     { public_id: uuidN(522), action: 'impersonation.request', reason: null, meta: { method: 'GET', route: '/api/v1/tenants/:tenantId', status: 200 }, created_at: '2026-03-15T10:01:00.000Z', admin: { public_id: uuidN(1), name: 'Support Person' }, account: null },
   ];
-  const platDetail = { account: platAccount(0), users: [{ public_id: uuidN(531), name: 'Venkata Satyanarayana Murthy Chittibabu', role: 'owner', status: 'active', phone_masked: '******3210' }], recent_audit: platAudit, options: { plans: ['free', 'trial', 'pro'], statuses: ['active', 'suspended'], feature_flags: ['bulk_import', 'ocr', 'utilities', 'pay_links'], limits: ['max_properties', 'max_units', 'max_staff'] } };
+  const platDetail = { account: platAccount(0), registration: { contact_name: 'Venkata Satyanarayana Murthy Chittibabu', business_name: 'Sri Venkateswara Sai Residency Boys Hostel', email: 'venkata.satyanarayana.murthy.chittibabu@example.com', city: 'Hyderabad', expected_properties: 3, created_at: '2026-01-05T10:00:00.000Z' }, properties: [{ public_id: uuidN(541), name: 'Sri Venkateswara Sai Residency Boys Hostel Near Kukatpally Metro Station', type: 'pg', city: 'Hyderabad', status: 'active' }], users: [{ public_id: uuidN(531), name: 'Venkata Satyanarayana Murthy Chittibabu', role: 'owner', status: 'active', phone_masked: '******3210' }], recent_audit: platAudit, options: { plans: ['free', 'trial', 'pro'], statuses: ['active', 'suspended'], feature_flags: ['bulk_import', 'ocr', 'utilities', 'pay_links'], limits: ['max_properties', 'max_units', 'max_staff'] } };
   const platStats = { accounts: { total: 3, by_plan_status: [] }, users: 9, properties: 8, units: 70, tenants: 120, active_tenancies: 90, open_support_sessions: 1 };
   const platMocks = (c, empty = false) => {
     const list = { items: empty ? [] : [platAccount(0), platAccount(1, { status: 'suspended', plan: 'pro' }), platAccount(2)], next_cursor: null };
@@ -2384,7 +2452,11 @@ function buildStates(withFlows = false) {
     await c.ev(`location.reload(); 1`); await c.sleep(900);
   };
   add('pa1:login', { auth: false, forms: true }, async (c) => {
-    await c.open('/platform', { auth: false }); await c.ev(`sessionStorage.clear(); location.reload(); 1`); await c.sleep(900); await mustTexts(c, ['CrawlUP Platform', 'Staff sign in', 'Email', 'Password', '6 digit code', 'Sign in'], 'the platform login lacks a part');
+    await c.open('/platform', { auth: false }); await c.ev(`sessionStorage.clear(); location.reload(); 1`); await c.sleep(900); await mustTexts(c, ['CrawlUP Platform', 'Staff sign in', 'Email', 'Password', 'Authenticator code', 'Forgot password?', 'Sign in'], 'the platform login lacks a part');
+  });
+  add('pa1:login:forgot', { auth: false, forms: true }, async (c) => {
+    await c.open('/platform', { auth: false }); await c.ev(`sessionStorage.clear(); location.reload(); 1`); await c.sleep(900);
+    await c.click('Forgot password?'); await mustTexts(c, ['Forgot password', 'Email', 'Authenticator code', 'New password', 'Set the new password', 'Back to sign in'], 'the forgot password form lacks a part');
   });
   add('pa1:login:locked', { auth: false }, async (c) => {
     c.mock('POST', /^\/platform\/auth\/login$/, 429, { error: 'too many attempts, try again later' });
@@ -2394,16 +2466,18 @@ function buildStates(withFlows = false) {
   });
   add('pa1:accounts', { auth: false }, async (c) => { platMocks(c); await platOpen(c, '/platform'); await mustTexts(c, ['Accounts', 'Sri Venkateswara', 'suspended', '3 accounts'], 'the accounts list lacks a part'); });
   add('pa1:accounts:empty', { auth: false }, async (c) => { platMocks(c, true); await platOpen(c, '/platform'); await mustTexts(c, ['No accounts'], 'the empty list did not show'); });
-  add('pa1:account', { auth: false, forms: true }, async (c) => { platMocks(c); await platOpen(c, `/platform/accounts/${PAID}`); await mustTexts(c, ['View as support', 'Plan, status and limits', 'Feature flags', 'Save changes', 'Recent platform audit', '******3210'], 'the account detail lacks a part'); });
+  add('pa1:account', { auth: false, forms: true }, async (c) => { platMocks(c); await platOpen(c, `/platform/accounts/${PAID}`); await mustTexts(c, ['View as support', 'Plan, status and limits', 'Feature flags', 'Save changes', 'Recent platform audit', 'Registration form', 'Properties (1)', '******3210'], 'the account detail lacks a part'); });
   add('pa1:account:support-dialog', { auth: false, forms: true, skipBottom: true }, async (c) => {
     platMocks(c); await platOpen(c, `/platform/accounts/${PAID}`); await c.click('View as support');
     await must(c, `!!document.querySelector('.dlg') && document.querySelector('.dlg').innerText.includes('read only')`, 'the support dialog did not open');
   });
   add('pa1:audit', { auth: false }, async (c) => { platMocks(c); await platOpen(c, '/platform/audit'); await mustTexts(c, ['Audit', 'impersonation.started', 'ticket 4471'], 'the audit page lacks a part'); });
   add('pa1:banner', { property: 'hostel', skipBottom: true }, async (c) => {
+    await c.open('/tenants', { property: 'hostel' }); // signs in first: c.api needs the page's token
     const me = (await c.api('GET', '/auth/me')).body;
     c.mock('GET', /\/auth\/me$/, 200, { ...me, support_session: { read_only: true, account_name: me.account.name, expires_at: '2026-03-15T10:30:00.000Z' } });
     await c.open('/tenants', { property: 'hostel' });
+    await c.until(`!!document.querySelector('.support-exit')`);
     await must(c, `!!document.querySelector('.support-banner') && document.querySelector('.support-banner').innerText.includes('as support, read only') && document.querySelector('.support-exit').getBoundingClientRect().height >= 44`, 'the red support banner is missing or its Exit is too small');
   });
 
@@ -2491,6 +2565,15 @@ function buildStates(withFlows = false) {
       }
     });
   }
+
+  // Last on purpose: it ends the session, so no later state may run against it.
+  add('u6:account:logout', { skipBottom: true }, async (c) => {
+    c.mock('GET', /\/auth\/me$/, 200, OWNER_ME(true));
+    await c.open('/account', { property: 'hostel' });
+    await must(c, `!!localStorage.getItem('crawlup_property')`, 'the property choice was not stored');
+    await c.click('Log out');
+    await must(c, `(location.pathname === '/login-host' || location.pathname === '/login') && !localStorage.getItem('crawlup_token') && !localStorage.getItem('crawlup_property')`, 'logging out did not clear the token and the property choice');
+  });
   return S;
 }
 

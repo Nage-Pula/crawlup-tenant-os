@@ -47,14 +47,15 @@ describe('phone rules', () => {
   });
 
   it('the API rejects a non Indian number by default and accepts an Indian one', async () => {
-    const bad = await f.http().post('/api/v1/auth/request-otp').send({ phone: '+14155552671' });
+    // Forgot password is the one phone entry that answers with the phone's own validity (login says only "invalid credentials").
+    const bad = await f.http().post('/api/v1/auth/forgot-password/start').send({ phone: '+14155552671' });
     assert.equal(bad.status, 400);
     assert.equal(bad.body.error, 'invalid phone');
 
     const phone = f.randomPhone();
-    const good = await f.http().post('/api/v1/auth/request-otp').send({ phone });
+    const good = await f.http().post('/api/v1/auth/forgot-password/start').send({ phone });
     assert.equal(good.status, 200);
     assert.equal(good.body.requested, true);
-    await f.fx.query('DELETE FROM `otp_code` WHERE `phone` = ?', [`+91${phone}`]);
+    await f.fx.query('DELETE FROM `auth_otp_code` WHERE `phone_e164` = ?', [`+91${phone}`]);
   });
 });

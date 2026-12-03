@@ -26,7 +26,7 @@ No secret belongs in this repo, in a chat, or in this file. The real settings li
                 Lightsail managed MySQL 8.4.13 (remote)
 ```
 
-OCR is deferred (PaddleOCR does not fit in 1 GB). It is not installed and not in PM2. The app already falls back to typing the values by hand.
+OCR (PaddleOCR) is a separate step, `docs/DEPLOY_OCR_AWS.md`, done after the API is live. Until then it is not installed and the app falls back to typing the values by hand.
 
 On the instance:
 
@@ -214,7 +214,7 @@ Start from the template (no secrets in it): `~/crawlup/deploy/aws/backend.env.ex
   | `STORAGE_DIR` | `/home/ubuntu/crawlup-storage` | **mandatory** and absolute when local |
   | `PLATFORM_ADMIN_ENABLED` | `true` only if you want the platform console | off by default; see step L |
 
-  Never set `ALLOW_DEV_OTP`. Leave `OCR_SERVICE_URL` unset.
+  Never set `ALLOW_DEV_OTP`. Leave `OCR_SERVICE_URL` unset until `docs/DEPLOY_OCR_AWS.md`.
 
 - [ ] (on the server) Check the settings load: `cd ~/crawlup/backend && source ~/.nvm/nvm.sh && node -e "require('./src/config/env'); console.log('environment OK')"` prints `environment OK`. If it lists names, fix those lines and run it again.
 
@@ -358,7 +358,7 @@ Replace nothing: these are the real addresses.
 - **Migrations are forward only.** Rolling the code back does not undo them. To undo a bad migration, restore the Lightsail snapshot taken in step F (this loses what was written after it).
 - **APP_ENCRYPTION_KEY is forever.** It encrypts the settings vault (Platform > Settings: WhatsApp token, SMTP password, Sentry DSN). If it is lost or changed, every stored setting becomes unreadable and must be entered again. Keep it, `OTP_PEPPER` and `JWT_SECRET` in a password manager. Changing `JWT_SECRET` signs everyone out.
 - **After a reboot:** `pm2 status` shows `crawlup-api` online, `systemctl list-timers 'crawlup-*'` shows the timers. If PM2 did not come back, repeat the `pm2 startup` line in step H.
-- **OCR later:** it needs a bigger machine. Put `ocr-service` on it, set `OCR_SERVICE_URL` and `OCR_INTERNAL_KEY` in `backend/.env`, and `ecosystem.config.cjs` will start the `crawlup-ocr` app only when `ocr-service/.venv` exists on that machine.
+- **OCR:** follow `docs/DEPLOY_OCR_AWS.md` (2 GB RAM plus swap, venv, PM2 app `crawlup-ocr` capped at 900 MB). `ecosystem.config.cjs` starts it only when `ocr-service/.venv` exists.
 
 ## N. Things that could not be verified from the Mac
 

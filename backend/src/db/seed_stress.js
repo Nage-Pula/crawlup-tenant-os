@@ -21,6 +21,8 @@ if (effectiveEnv === 'production') {
 
 const ACCOUNT_PUBLIC_ID = '00000000-0000-0000-0000-000000009901';
 const PHONE = '+910000000099';
+// Development only. owner-web's check:320 signs in with it (scripts/check-320.mjs). The login is password first now; no code is sent.
+const STRESS_PASSWORD = 'stress-pass-1234';
 const OWNER_NAME = 'వెంకట సత్యనారాయణ మూర్తి చిట్టిబాబు';
 const MAX_RENT_PAISE = 1234567850; // 1,23,45,678.50 rupees
 const SIXTY = 'Sixty Character Name '.repeat(3).slice(0, 60);
@@ -92,7 +94,7 @@ async function run() {
     }
     await conn.query('DELETE FROM `owner_account` WHERE `public_id` = ?', [ACCOUNT_PUBLIC_ID]);
     accountId = await insert('owner_account', { public_id: ACCOUNT_PUBLIC_ID, name: 'Stress Test Owner', plan: 'trial', status: 'active', payee_name: 'Stress Test Owner' });
-    await insert('user', { public_id: randomUUID(), owner_account_id: accountId, role: 'owner', name: OWNER_NAME, phone: PHONE, status: 'active' });
+    await insert('user', { public_id: randomUUID(), owner_account_id: accountId, role: 'owner', name: OWNER_NAME, phone: PHONE, status: 'active', password_hash: require('bcryptjs').hashSync(STRESS_PASSWORD, 10) });
 
     // 1. Only beds: the long hostel name, 13 floors, a 4 sharing room, a 20 bed room, reserved and occupied beds, long meter group
     const hostel = await property('Sri Venkateswara Sai Residency Boys Hostel Near Kukatpally Metro Station', 'hostel', { city: 'Kukatpally Housing Board Colony Phase Two' });

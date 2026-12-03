@@ -4,8 +4,13 @@
 // The template (WHATSAPP_OTP_TEMPLATE_NAME) has {{1}} in the body and a copy code / URL button that takes the same code.
 // The access token and the code are never logged. In development without a token nothing is sent.
 
-const { IS_PRODUCTION, DEV_OTP_ENABLED, WHATSAPP } = require('../../config/env');
+const config = require('../../config/env');
+const { WHATSAPP } = config;
 const { logSystemEvent } = require('../syslog/systemLog.service');
+
+// Meta error codes that mean "this number cannot receive it": 131026 not on WhatsApp or undeliverable, 131030 not on the allowed list (test mode),
+// 131021 sender and recipient are the same number.
+const UNDELIVERABLE_CODES = new Set([131026, 131030, 131021]);
 
 const graphUrl = () => `https://graph.facebook.com/${WHATSAPP.apiVersion}/${encodeURIComponent(WHATSAPP.phoneNumberId)}/messages`;
 
@@ -39,18 +44,21 @@ async function postPayload(payload) {
     throw new Error(`whatsapp request failed: ${err && err.name}`);
   }
   if (!res.ok) {
-    let meta = '';
-    try { const j = await res.json(); meta = j && j.error ? ` meta_code=${j.error.code} ${String(j.error.message || '').slice(0, 120)}` : ''; } catch (_e) { /* no body */ }
-    throw new Error(`whatsapp send failed status=${res.status}${meta}`.replace(/\d{6}/g, '******'));
+    let meta = ''; let metaCode = null;
+    try { const j = await res.json(); if (j && j.error) { metaCode = Number(j.error.code); meta = ` meta_code=${j.error.code} ${String(j.error.message || '').slice(0, 120)}`; } } catch (_e) { /* no body */ }
+    const failure = new Error(`whatsapp send failed status=${res.status}${meta}`.replace(/\d{6}/g, '******'));
+    // Meta says the number cannot get the message (not on WhatsApp, or not allowed yet): the caller offers the authenticator app instead.
+    if (metaCode !== null && UNDELIVERABLE_CODES.has(metaCode)) failure.undeliverable = true;
+    throw failure;
   }
 }
 
 // Resolves { sent: true } or { sent: false, dev: true }. Throws an Error with a safe message (no token, no code, no phone) on failure.
 async function sendWhatsAppOtp(phoneE164, otpCode) {
   if (!WHATSAPP.accessToken || !WHATSAPP.phoneNumberId) {
-    if (IS_PRODUCTION) throw new Error('whatsapp is not configured');
+    if (config.IS_PRODUCTION) { const e = new Error('whatsapp is not configured'); e.notConfigured = true; throw e; }
     // Not production: say so, and show the code only when the explicit dev switch (ALLOW_DEV_OTP) is on.
-    console.log(DEV_OTP_ENABLED
+    console.log(config.DEV_OTP_ENABLED
       ? `\n[DEV WHATSAPP OTP] not configured, nothing sent. ${phoneE164} -> ${otpCode}\n`
       : '[DEV WHATSAPP OTP] not configured, nothing sent.');
     return { sent: false, dev: true };
@@ -59,13 +67,14 @@ async function sendWhatsAppOtp(phoneE164, otpCode) {
   return { sent: true };
 }
 
-const bodyTemplate = (phoneE164, name, values) => ({
+// Utility templates (reminder, receipt, login link) all take their language from WHATSAPP_TEMPLATE_LANG.
+const bodyTemplate = (phoneE164, name, values, lang = WHATSAPP.templateLang) => ({
   messaging_product: 'whatsapp',
   to: phoneE164.replace(/^\+/, ''),
   type: 'template',
   template: {
     name,
-    language: { code: WHATSAPP.otpLang },
+    language: { code: lang },
     components: [{ type: 'body', parameters: values.map((v) => ({ type: 'text', text: String(v === null || v === undefined || v === '' ? '-' : v).replace(/[\n\t]+/g, ' ').slice(0, 200) })) }],
   },
 });
@@ -95,4 +104,13 @@ function sendPaymentReceiptConfirmation(phoneE164, d, ctx) {
     [d.tenantName, d.amountFormatted, d.utrNumber, d.propertyName, d.receiptNumber], ctx);
 }
 
-module.exports = { sendWhatsAppOtp, sendRentDueReminder, sendPaymentReceiptConfirmation, buildPayload, bodyTemplate };
+// {{1}} tenant first name, {{2}} the tenant app link. Never carries a password: the owner shares that separately.
+function sendTenantLoginLink(phoneE164, d, ctx) {
+  return sendUtility('whatsapp.login_link_send_failed', WHATSAPP.loginLinkTemplate, phoneE164, [d.firstName, d.appUrl], ctx);
+}
+
+function whatsappConfigured() {
+  return Boolean(WHATSAPP.accessToken && WHATSAPP.phoneNumberId);
+}
+
+module.exports = { sendTenantLoginLink, whatsappConfigured, sendWhatsAppOtp, sendRentDueReminder, sendPaymentReceiptConfirmation, buildPayload, bodyTemplate };

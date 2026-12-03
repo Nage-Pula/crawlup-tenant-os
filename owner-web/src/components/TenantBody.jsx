@@ -26,6 +26,8 @@ import EmptyState from './EmptyState.jsx';
 import ErrorState from './ErrorState.jsx';
 import { ScreenSkeleton } from './Spinner.jsx';
 import PayLinkCard from './PayLinkCard.jsx';
+import TenantAppAccess from './TenantAppAccess.jsx';
+import TenantLoginLink from './TenantLoginLink.jsx';
 import TenancyDocuments from './TenancyDocuments.jsx';
 
 // All the data of one tenant screen: the tenant, and the tenancy that is open (or the one picked).
@@ -313,10 +315,11 @@ export default function TenantBody({ tenantId }) {
         )
       ) : (
         <>
-          <div className="quick-grid three">
+          <div className={`quick-grid ${owner ? 'four' : 'three'}`}>
             {open ? <Link to={`/tenancies/${ty.public_id}/pay`} className="quick"><Icon name="wallet" /><span>Record payment</span></Link> : (owes > 0 ? <Link to={`/tenancies/${ty.public_id}/pay`} className="quick"><Icon name="wallet" /><span>Record payment</span></Link> : <span className="quick is-off"><Icon name="wallet" /><span>Moved out</span></span>)}
             {remind ? <a className="quick warm" href={remind} target="_blank" rel="noopener noreferrer"><Icon name="send" /><span>Remind</span></a> : <span className="quick is-off"><Icon name="send" /><span>No dues</span></span>}
             <a className="quick" href={`tel:${tenant.phone}`}><Icon name="phone" /><span>Call</span></a>
+            {owner ? <TenantLoginLink tenant={tenant} /> : null}
           </div>
 
           <div className="grid-2">
@@ -345,6 +348,7 @@ export default function TenantBody({ tenantId }) {
         </>
       )}
 
+      {owner ? <TenantAppAccess tenant={tenant} /> : null}
       <Details tenant={tenant} tenancy={ty} />
       {ty ? <TenancyDocuments key={ty.public_id} tenancy={ty} /> : null}
 

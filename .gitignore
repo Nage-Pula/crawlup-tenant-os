@@ -5,6 +5,7 @@ dist/
 # Secrets and local settings
 .env
 .env.local
+.env.production
 release.env.local
 
 # Release packages and database backups (backups contain phone numbers and password hashes)

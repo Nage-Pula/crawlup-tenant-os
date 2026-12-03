@@ -64,7 +64,7 @@ export default function CrawlupLogo({
             display: 'flex',
             justifyContent: 'space-between',
             width: '100%',
-            fontSize: Math.max(8, Math.round(height * 0.25)),
+            fontSize: Math.max(11, Math.round(height * 0.28)),
             fontWeight: 700,
             textTransform: 'uppercase',
             color: subColor,

@@ -17,7 +17,7 @@ const { authError } = require('./errors');
 const config = require('../../config/env');
 const { WHATSAPP } = config;
 
-const METHODS = ['whatsapp_otp', 'totp', 'both'];
+const METHODS = ['whatsapp_otp', 'totp', 'both', 'none'];
 
 const CODE_COUNT = 8;
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -141,14 +141,18 @@ function clearDeviceCookie(res, secure) {
 
 // ---- signed in actions ----
 async function ownUser(context) {
-  const [[row]] = await pool.query('SELECT `id`, `public_id`, `totp_confirmed_at`, `two_factor_method` FROM `user` WHERE `id` = ? AND `owner_account_id` = ? LIMIT 1', [context.userId, context.ownerAccountId]);
+  const [[row]] = await pool.query('SELECT `id`, `public_id`, `totp_confirmed_at`, `two_factor_method`, `whatsapp_status`, `google_sub`, `google_email` FROM `user` WHERE `id` = ? AND `owner_account_id` = ? LIMIT 1', [context.userId, context.ownerAccountId]);
   if (!row) throw authError(401, 'unauthorized');
   return row;
 }
 
 async function overview(context) {
   const u = await ownUser(context);
-  return { has_authenticator: Boolean(u.totp_confirmed_at), backup_codes_remaining: await remainingBackupCodes(u.id), trusted_devices: await activeDevices(u.id), trust_days: trustDays(), two_factor_method: u.two_factor_method, whatsapp_available: Boolean(WHATSAPP.accessToken) || process.env.NODE_ENV !== 'production' };
+  return {
+    has_authenticator: Boolean(u.totp_confirmed_at), backup_codes_remaining: await remainingBackupCodes(u.id), trusted_devices: await activeDevices(u.id), trust_days: trustDays(),
+    two_factor_method: u.two_factor_method, whatsapp_available: u.whatsapp_status !== 'unavailable' && (Boolean(WHATSAPP.accessToken) || process.env.NODE_ENV !== 'production'),
+    whatsapp_status: u.whatsapp_status, google: { linked: Boolean(u.google_sub), email: u.google_email || null },
+  };
 }
 
 async function regenerateForSelf(context, ctx) {
@@ -166,14 +170,17 @@ async function revokeForSelf(context, ctx) {
   return { revoked: n };
 }
 
-// An owner picks how they sign in: WhatsApp code, authenticator app, or either. The app choices need an app that is already set up.
+// A person chooses their second step after the password: a WhatsApp code, the authenticator app, both (they then pick at sign in), or none.
+// The app choices need an app that is already on. WhatsApp is refused for a number Meta said is not on WhatsApp.
 async function setTwoFactorMethod(context, method, ctx) {
-  if (!METHODS.includes(method)) throw authError(400, 'method must be whatsapp_otp, totp or both');
+  if (!METHODS.includes(method)) throw authError(400, 'method must be whatsapp_otp, totp, both or none');
   const u = await ownUser(context);
-  if (method !== 'whatsapp_otp' && !u.totp_confirmed_at) throw authError(409, 'set up the authenticator app first');
-  await pool.query('UPDATE `user` SET `two_factor_method` = ? WHERE `id` = ?', [method, u.id]);
-  await audit.record(ctx, { action: ACTIONS.AUTH_2FA_METHOD_SET, entityType: 'user', entityPublicId: u.public_id, summary: `Sign in method set to ${method}` });
-  return { two_factor_method: method };
+  if ((method === 'totp' || method === 'both') && !u.totp_confirmed_at) throw authError(409, 'turn on the authenticator app first');
+  if ((method === 'whatsapp_otp' || method === 'both') && u.whatsapp_status === 'unavailable') throw authError(409, 'your number is not on WhatsApp');
+  const stored = method === 'none' ? null : method;
+  await pool.query('UPDATE `user` SET `two_factor_method` = ? WHERE `id` = ?', [stored, u.id]);
+  await audit.record(ctx, { action: ACTIONS.AUTH_2FA_METHOD_SET, entityType: 'user', entityPublicId: u.public_id, summary: `Second step set to ${method}` });
+  return { two_factor_method: stored };
 }
 
 module.exports = {

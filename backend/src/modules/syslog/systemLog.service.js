@@ -5,39 +5,74 @@ const pool = require('../../db/pool');
 const { newPublicId, UUID_PATTERN } = require('../../utils/ids');
 const { scrub } = require('../../observability/scrub');
 const { notifySlack } = require('../runtime_settings/slack');
+const { forwardSystemEvent } = require('../../observability/logger');
 
 const LEVELS = ['info', 'warn', 'error', 'critical'];
-const SOURCES = ['api', 'auth', 'ocr', 'whatsapp', 'import', 'billing', 'system'];
+const SOURCES = ['api', 'auth', 'ocr', 'whatsapp', 'import', 'billing', 'system', 'platform'];
 const MAX_META = 8000;
 
 const cut = (v, n) => (v === null || v === undefined ? null : String(v).slice(0, n));
 
-// ctx may be an Express req, or { ownerAccountId, requestId }.
-function ownerAndRequest(ctx) {
-  if (!ctx) return { owner: null, requestId: null };
-  const owner = (ctx.context && ctx.context.ownerAccountId) || ctx.ownerAccountId || null;
-  const rid = ctx.id || ctx.requestId || null;
-  return { owner, requestId: rid && UUID_PATTERN.test(rid) ? rid : null };
+const uuidOrNull = (v) => (typeof v === 'string' && UUID_PATTERN.test(v) ? v.toLowerCase() : null);
+
+// The scope of an event, so the platform can filter logs per subscription (owner account), tenant, host or user and property, like a Datadog
+// facet. ctx may be an Express req, or { ownerAccountId, requestId, actorUserId }. Anything unknown stays null, but the field is always there.
+//   owner     the subscription
+//   user      the signed in person (a host, a staff member or a renter)
+//   tenant    a renter: named by a :tenantId path value, or the renter who is signed in
+//   property  named by a :propertyId path value, a property_id query or body value
+// Tenant and property arrive as PUBLIC ids and are turned into rows inside the INSERT, always inside the owner's own account, so another
+// account's record can never be tagged.
+function scopeOf(ctx, e) {
+  const req = ctx && ctx.method && ctx.originalUrl ? ctx : null;
+  const c = (ctx && ctx.context) || {};
+  const owner = e.ownerAccountId || c.ownerAccountId || (ctx && ctx.ownerAccountId) || null;
+  const rid = (ctx && (ctx.id || ctx.requestId)) || null;
+  return {
+    owner,
+    userId: e.userId || c.userId || (ctx && ctx.actorUserId) || null,
+    tenantPublic: uuidOrNull(e.tenantPublicId) || uuidOrNull(req && req.params && req.params.tenantId),
+    tenantUserId: c.role === 'tenant' ? c.userId : null,
+    propertyPublic: uuidOrNull(e.propertyPublicId) || uuidOrNull(req && req.params && req.params.propertyId) || uuidOrNull(req && req.query && req.query.property_id) || uuidOrNull(req && req.body && req.body.property_id),
+    requestId: rid && UUID_PATTERN.test(rid) ? rid : null,
+    req,
+    publicIds: { subscription_id: c.ownerAccountPublicId || null, user_id: c.userPublicId || null },
+  };
 }
 
 function logSystemEvent(ctx, e) {
   try {
-    const { owner, requestId } = ownerAndRequest(ctx);
-    const req = ctx && ctx.method && ctx.originalUrl ? ctx : null;
+    const sc = scopeOf(ctx, e);
+    const req = sc.req;
     let meta = e.metadata ? JSON.stringify(scrub(e.metadata)) : null;
     if (meta && meta.length > MAX_META) meta = JSON.stringify({ truncated: true });
-    const row = [
-      newPublicId(), e.ownerAccountId || owner,
-      LEVELS.includes(e.level) ? e.level : 'info', SOURCES.includes(e.source) ? e.source : 'api',
-      cut(e.code || 'event', 64), cut(scrub(e.message || ''), 500),
-      cut(e.method || (req && req.method), 10), cut(e.route || (req && req.originalUrl.split('?')[0]), 255),
-      Number.isInteger(e.status) ? e.status : null, Number.isInteger(e.durationMs) ? Math.max(0, e.durationMs) : null,
-      meta, requestId,
-    ];
-    if (e.level === 'critical') notifySlack(`CrawlUP critical: ${cut(e.code || 'event', 64)}`);
+    const level = LEVELS.includes(e.level) ? e.level : 'info';
+    const source = SOURCES.includes(e.source) ? e.source : 'api';
+    const row = {
+      method: cut(e.method || (req && req.method), 10), route: cut(e.route || (req && req.originalUrl.split('?')[0]), 255),
+      status: Number.isInteger(e.status) ? e.status : null, durationMs: Number.isInteger(e.durationMs) ? Math.max(0, e.durationMs) : null,
+      message: cut(scrub(e.message || ''), 500), code: cut(e.code || 'event', 64),
+    };
+    forwardSystemEvent({
+      level, source, code: row.code, message: row.message, method: row.method, route: row.route, status: row.status, durationMs: row.durationMs,
+      requestId: sc.requestId, subscriptionId: sc.publicIds.subscription_id, userId: sc.publicIds.user_id,
+      tenantId: sc.tenantPublic, propertyId: sc.propertyPublic,
+    });
+    if (e.level === 'critical') notifySlack(`CrawlUP critical: ${row.code}`);
     pool.query(
-      `INSERT INTO \`system_event_log\` (\`public_id\`, \`owner_account_id\`, \`level\`, \`source\`, \`event_code\`, \`message\`, \`http_method\`, \`route_path\`, \`status_code\`, \`duration_ms\`, \`metadata_json\`, \`request_id\`)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, row
+      `INSERT INTO \`system_event_log\` (\`public_id\`, \`owner_account_id\`, \`tenant_id\`, \`user_id\`, \`property_id\`, \`level\`, \`source\`, \`event_code\`, \`message\`, \`http_method\`, \`route_path\`, \`status_code\`, \`duration_ms\`, \`metadata_json\`, \`request_id\`)
+       VALUES (?, ?,
+         COALESCE((SELECT t.id FROM \`tenant\` t WHERE t.public_id = ? AND t.owner_account_id = ? LIMIT 1), (SELECT t2.id FROM \`tenant\` t2 WHERE t2.user_id = ? AND t2.owner_account_id = ? LIMIT 1)),
+         ?,
+         (SELECT p.id FROM \`property\` p WHERE p.public_id = ? AND p.owner_account_id = ? LIMIT 1),
+         ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        newPublicId(), sc.owner,
+        sc.tenantPublic, sc.owner, sc.tenantUserId, sc.owner,
+        sc.userId,
+        sc.propertyPublic, sc.owner,
+        level, source, row.code, row.message, row.method, row.route, row.status, row.durationMs, meta, sc.requestId,
+      ]
     ).catch((err) => console.warn(`system log write failed code=${err && err.code}`));
   } catch (err) {
     console.warn(`system log failed name=${err && err.name}`);
@@ -96,4 +131,4 @@ async function listSystemLogs(owner, q = {}) {
   return { items: rows.map(view), total: Number(total), page, limit, counts };
 }
 
-module.exports = { logSystemEvent, listSystemLogs, LEVELS, SOURCES };
+module.exports = { logSystemEvent, listSystemLogs, parseDate, LEVELS, SOURCES };

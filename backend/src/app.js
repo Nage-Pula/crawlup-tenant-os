@@ -19,15 +19,18 @@ const teamRouter       = require('./modules/team/team.routes');
 const utilitiesRouter  = require('./modules/utilities/utilities.routes');
 const ocrRouter        = require('./modules/ocr/ocr.routes');
 const importsRouter    = require('./modules/imports/imports.routes');
+const { host: tenantAppHostRouter, mine: tenantMeRouter } = require('./modules/tenantapp/tenantapp.routes');
 const platformRouter   = require('./modules/platform/platform.routes');
 const { createPublicRouter } = require('./modules/payments_p1/public.routes');
 const { maintenance } = require('./middleware/maintenance');
 const { requestId }    = require('./middleware/requestId');
+const { requestLog }   = require('./observability/logger');
 const { inputIdGuard } = require('./http/inputGuard');
 const { responseIdGuard } = require('./http/responseGuard');
 const { systemLogMiddleware } = require('./modules/syslog/systemLog.middleware');
 const syslogRouter     = require('./modules/syslog/syslog.routes');
 const analyticsRouter  = require('./modules/analytics/analytics.routes');
+const whatsappWebhookRouter = require('./modules/whatsapp_webhook/webhook.routes');
 const { nowUtc } = require('./utils/datetime');
 
 const app = express();
@@ -60,9 +63,10 @@ function corsGate(req, res, next) {
 
 app.use(requestId);
 app.use(helmet());
+app.use(requestLog);
 app.use(systemLogMiddleware);
 app.use(corsGate);
-app.use(cors({ origin: true, credentials: true, maxAge: 600, exposedHeaders: ['X-Request-Id', 'X-Refreshed-Token'] }));
+app.use(cors({ origin: true, credentials: true, maxAge: 600, allowedHeaders: ['Authorization', 'Content-Type', 'Accept', 'X-Requested-With', 'X-Request-Id'], exposedHeaders: ['X-Request-Id', 'X-Refreshed-Token'] }));
 
 if (IS_DEV && process.env.DISABLE_HTTP_LOG !== 'true') {
   app.use(morgan('dev'));
@@ -85,9 +89,12 @@ app.get('/health/db', async (req, res) => {
   }
 });
 
+// WhatsApp webhook: public, raw body for the HMAC check, its own generous limiter, outside the app limiter and the maintenance gate.
+app.use('/api/v1/whatsapp/webhook', makeLimiter(1200, 60 * 1000), express.raw({ type: () => true, limit: '1mb' }), whatsappWebhookRouter);
+
 app.use('/api', apiLimiter);
 app.use(
-  ['/api/v1/auth/request-otp', '/api/v1/auth/verify-otp', '/api/v1/auth/send-whatsapp-otp', '/api/v1/auth/verify-whatsapp-otp', '/api/v1/auth/login-password', '/api/v1/auth/login-trusted', '/api/v1/auth/register', '/api/v1/auth/register/confirm'],
+  ['/api/v1/auth/login-password', '/api/v1/auth/second-factor', '/api/v1/auth/google', '/api/v1/auth/forgot-password', '/api/v1/auth/register', '/api/v1/auth/signup', '/api/v1/auth/config', '/api/v1/platform/auth'],
   authLimiter
 );
 
@@ -106,6 +113,8 @@ app.use('/api/v1/system-logs', syslogRouter);
 app.use('/api/v1/analytics', analyticsRouter);
 app.use('/api/v1/staff',   teamRouter);
 app.use('/api/v1/public',  createPublicRouter());
+app.use('/api/v1/me',      tenantMeRouter);
+app.use('/api/v1',         tenantAppHostRouter);
 app.use('/api/v1',         tenancyRouter);
 app.use('/api/v1',         utilitiesRouter);
 app.use('/api/v1',         ocrRouter);

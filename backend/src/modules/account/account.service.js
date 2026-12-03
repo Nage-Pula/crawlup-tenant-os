@@ -15,6 +15,10 @@ function accountError(status, message) {
 // Strict field map: only these two fields can change, everything else (name, plan, status, ids) is a 400.
 // A trimmed empty string or null clears the value.
 const OWNER_FIELDS = {
+  allow_tenant_edit: (val, name) => {
+    if (typeof val !== 'boolean') throw accountError(400, `${name} must be true or false`);
+    return val ? 1 : 0;
+  },
   default_upi_vpa: (val, name) => parseUpiVpa(val, name, (message) => accountError(400, message)),
   payee_name: (val, name) => {
     if (val === null) return null;
@@ -28,7 +32,7 @@ const OWNER_FIELDS = {
 
 async function loadAccount(ownerAccountId) {
   const [[row]] = await pool.query(
-    'SELECT `public_id`, `name`, `plan`, `status`, `default_upi_vpa`, `payee_name` FROM `owner_account` WHERE `id` = ? LIMIT 1',
+    'SELECT `public_id`, `name`, `plan`, `status`, `default_upi_vpa`, `payee_name`, `allow_tenant_edit` FROM `owner_account` WHERE `id` = ? LIMIT 1',
     [ownerAccountId]
   );
   return row || null;
@@ -40,6 +44,7 @@ function serialize(row, role) {
   if (role === 'owner') {
     out.default_upi_vpa = row.default_upi_vpa || null;
     out.payee_name = row.payee_name || null;
+    out.allow_tenant_edit = Boolean(row.allow_tenant_edit);
   }
   return out;
 }

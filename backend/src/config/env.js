@@ -55,8 +55,9 @@ function parseOrigins(raw) {
 }
 
 const corsOrigins = parseOrigins(process.env.CORS_ORIGINS);
-if (IS_DEV && !corsOrigins.includes('http://localhost:5173')) {
-  corsOrigins.push('http://localhost:5173');
+// In development the host app (5173) and the renter app (5174) run on their own ports.
+if (IS_DEV) {
+  for (const o of ['http://localhost:5173', 'http://localhost:5174']) if (!corsOrigins.includes(o)) corsOrigins.push(o);
 }
 
 // Lazy, because runtimeSettings loads the DB pool and the pool requires this file.
@@ -97,8 +98,12 @@ module.exports = {
     get wabaId() { return rt().get('WHATSAPP_WABA_ID'); },
     get reminderTemplate() { return rt().get('WHATSAPP_REMINDER_TEMPLATE_NAME'); },
     get receiptTemplate() { return rt().get('WHATSAPP_RECEIPT_TEMPLATE_NAME'); },
+    get loginLinkTemplate() { return rt().get('WHATSAPP_LOGIN_LINK_TEMPLATE_NAME'); },
     get verifyToken() { return rt().get('WHATSAPP_VERIFY_TOKEN'); },
+    get appSecret() { return rt().get('WHATSAPP_APP_SECRET'); },
     // Not in the vault: rarely changed.
+    // Language code of the utility templates (reminder, receipt, login link). Must match the language the template was approved in (en, en_US ...).
+    get templateLang() { return String(rt().get('WHATSAPP_TEMPLATE_LANG') || 'en').trim(); },
     otpLang:       String(process.env.WHATSAPP_OTP_TEMPLATE_LANG || 'en').trim(),
     apiVersion:    String(process.env.WHATSAPP_API_VERSION || 'v21.0').trim(),
   },
@@ -122,6 +127,8 @@ module.exports = {
   STORAGE_DIR:       process.env.STORAGE_DIR || (IS_PRODUCTION ? '' : require('path').join(require('os').homedir(), 'rental-saas-dev-files')),
   // The origin (and base path) of the web app, for pay links: https://app.example.com or https://example.com/owner. No trailing slash.
   get APP_BASE_URL() { return rt().get('APP_BASE_URL') || (IS_PRODUCTION ? '' : 'http://localhost:5173'); },
+  // The origin of the tenant (renter) app, for the invite text the owner sends. No trailing slash. Optional.
+  TENANT_APP_URL:    String(process.env.TENANT_APP_URL || '').trim().replace(/\/+$/, ''),
   get API_BASE_URL() { return rt().get('API_BASE_URL'); },
 
   // The self hosted OCR service (ocr-service/). Optional: when it is down or unset, scans answer ocr_available false and people type the values.

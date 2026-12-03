@@ -13,6 +13,7 @@ const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const { f, API, call, must, buildWorld, clock } = require('./helpers/world');
 const totp = require('../src/modules/platform/totp');
+const kit = require('./helpers/authkit');
 
 const adminIds = [];
 const accountIdsTouched = new Set();
@@ -30,36 +31,39 @@ after(async () => {
 
 const PASSWORD = 'Correct-Horse-9';
 let seq = 0;
-async function makeAdmin() {
+// An admin has an email, a password and an authenticator secret. There is no phone: nothing is ever sent to a platform admin.
+async function makeAdmin(over = {}) {
   seq += 1;
-  const secret = totp.newSecret();
   const email = `pa1-admin-${Date.now()}-${seq}@crawlup.test`;
-  const [res] = await f.fx.query('INSERT INTO `platform_admin` (`public_id`, `email`, `name`, `password_hash`, `totp_secret`) VALUES (UUID(), ?, ?, ?, ?)', [email, 'Support Person', bcrypt.hashSync(PASSWORD, 4), totp.seal(secret)]);
+  const secret = totp.newSecret();
+  const sealed = over.noAuthenticator ? null : totp.seal(secret);
+  const [res] = await f.fx.query('INSERT INTO `platform_admin` (`public_id`, `email`, `name`, `password_hash`, `totp_secret`, `totp_confirmed_at`) VALUES (UUID(), ?, ?, ?, ?, ?)', [email, 'Support Person', bcrypt.hashSync(PASSWORD, 4), sealed, sealed ? new Date() : null]);
   adminIds.push(res.insertId);
-  return { email, secret, id: res.insertId };
+  return { email, id: res.insertId, secret, lastStep: null };
+}
+
+// The next valid authenticator code. A code is spent once, so each call uses a newer time step (three fit in one 30 second window).
+function nextCode(admin) {
+  admin.lastStep = admin.lastStep === null ? totp.stepNow() - 1 : admin.lastStep + 1;
+  return totp.codeAt(admin.secret, admin.lastStep);
 }
 
 const raw = (token) => ({
   get: (p) => f.http().get(`${API}${p}`).set(token ? f.auth(token) : {}),
   post: (p, b = {}) => f.http().post(`${API}${p}`).set(token ? f.auth(token) : {}).send(b),
   patch: (p, b = {}) => f.http().patch(`${API}${p}`).set(token ? f.auth(token) : {}).send(b),
+  del: (p, b = {}) => f.http().delete(`${API}${p}`).set(token ? f.auth(token) : {}).send(b),
 });
 
-// Logging in again needs a code with a higher step than the last one used. The clock is moved a step forward for each login.
-let loginCount = 0;
+// Email, password and the authenticator code, in one call.
 async function login(admin, over = {}) {
-  loginCount += 1;
-  const step = totp.stepNow() + loginCount;
-  const realNow = Date.now;
-  Date.now = () => step * 30 * 1000 + 1000;
-  try {
-    return await f.http().post(`${API}/platform/auth/login`).send({ email: admin.email, password: PASSWORD, totp: totp.codeAt(admin.secret, step), ...over });
-  } finally { Date.now = realNow; }
+  return f.http().post(`${API}/platform/auth/login`).send({ email: over.email === undefined ? admin.email : over.email, password: over.password === undefined ? PASSWORD : over.password, code: over.code === undefined ? nextCode(admin) : over.code });
 }
 
 describe('platform login', () => {
-  let admin;
-  before(async () => { admin = await makeAdmin(); });
+  let admin; let wa;
+  before(async () => { admin = await makeAdmin(); wa = kit.stubWhatsApp('ok'); });
+  after(() => wa.restore());
 
   it('is off (404) unless PLATFORM_ADMIN_ENABLED is true, and an allowlist hides it from other addresses', async () => {
     process.env.PLATFORM_ADMIN_ENABLED = 'false';
@@ -72,43 +76,110 @@ describe('platform login', () => {
     assert.equal((await f.http().get(`${API}/platform/stats`)).status, 401);
   });
 
-  it('needs the password and a valid, unused 6 digit code; a wrong one is the same 401 and nothing says which part was wrong', async () => {
-    const badPw = await login(admin, { password: 'wrong-password' });
-    const badCode = await login(admin, { totp: '000000' });
-    const noSuch = await login(admin, { email: 'nobody@crawlup.test' });
-    for (const r of [badPw, badCode, noSuch]) { assert.equal(r.status, 401); assert.deepEqual(r.body, { error: 'invalid credentials' }); }
-    assert.equal((await f.http().post(`${API}/platform/auth/login`).send({ email: admin.email, password: PASSWORD })).status, 400);
-    assert.equal((await f.http().post(`${API}/platform/auth/login`).send({ email: admin.email, password: PASSWORD, totp: '1', owner_account_id: 1 })).status, 400, 'mass assignment guard');
-  });
-
-  it('signs in with the right three, sets the 2FA as confirmed, and refuses the same code a second time', async () => {
+  it('password plus a valid authenticator code signs in; the token opens /auth/me', async () => {
     const ok = await login(admin);
     assert.equal(ok.status, 200, JSON.stringify(ok.body));
     assert.ok(ok.body.token);
-    const [[row]] = await f.fx.query('SELECT `totp_confirmed_at`, `last_login_at`, `last_totp_step` FROM `platform_admin` WHERE `id` = ?', [admin.id]);
-    assert.ok(row.totp_confirmed_at && row.last_login_at);
-    const step = Number(row.last_totp_step);
-    const realNow = Date.now; Date.now = () => step * 30000 + 1000;
-    const replay = await f.http().post(`${API}/platform/auth/login`).send({ email: admin.email, password: PASSWORD, totp: totp.codeAt(admin.secret, step) });
-    Date.now = realNow;
-    assert.equal(replay.status, 401, 'a code works once');
-    const me = await raw(ok.body.token).get('/platform/auth/me');
-    assert.equal(me.status, 200);
+    assert.equal((await raw(ok.body.token).get('/platform/auth/me')).status, 200);
+    const [[row]] = await f.fx.query('SELECT `last_login_at` FROM `platform_admin` WHERE `id` = ?', [admin.id]);
+    assert.ok(row.last_login_at);
+  });
+
+  it('a wrong code, a wrong password, an unknown admin and an admin with no authenticator are the same 401', async () => {
+    const noApp = await makeAdmin({ noAuthenticator: true });
+    const badCode = await login(admin, { code: '000000' });
+    const badPw = await login(admin, { password: 'wrong-password' });
+    const noSuch = await login(admin, { email: 'nobody@crawlup.test' });
+    const noAppTry = await login(noApp, { code: '123456' });
+    for (const r of [badCode, badPw, noSuch, noAppTry]) { assert.equal(r.status, 401); assert.deepEqual(r.body, { error: 'invalid credentials' }); }
+    assert.equal((await f.http().post(`${API}/platform/auth/login`).send({ email: admin.email, password: PASSWORD })).status, 400, 'the code is required');
+    assert.equal((await f.http().post(`${API}/platform/auth/login`).send({ email: admin.email, password: PASSWORD, code: '123456', owner_account_id: 1 })).status, 400, 'mass assignment guard');
+    assert.equal((await f.http().post(`${API}/platform/auth/login`).send({ identifier: admin.email, password: PASSWORD, code: '123456' })).status, 400, 'email only, no phone login');
+  });
+
+  it('a code works once: the same code again is refused', async () => {
+    const fresh = await makeAdmin();
+    const code = nextCode(fresh);
+    assert.equal((await login(fresh, { code })).status, 200);
+    assert.equal((await login(fresh, { code })).status, 401);
+  });
+
+  it('the old two step routes are gone, and no WhatsApp message is attempted on any platform admin path', async () => {
+    const [[otpBefore]] = await f.fx.query("SELECT COUNT(*) AS c FROM `auth_otp_code` WHERE `purpose` = 'admin_login'");
+    assert.ok([401, 404].includes((await f.http().post(`${API}/platform/auth/verify-otp`).send({ challenge: 'x', code: '123456' })).status), 'no verify-otp step any more');
+    const fresh = await makeAdmin();
+    await login(fresh); await login(fresh, { code: '000000' }); await login(fresh, { password: 'nope' });
+    await f.http().post(`${API}/platform/auth/forgot-password`).send({ email: fresh.email, code: nextCode(fresh), new_password: 'Another-Pass-77' });
+    await f.http().post(`${API}/platform/auth/forgot-password`).send({ email: 'nobody@crawlup.test', code: '123456', new_password: 'Another-Pass-77' });
+    assert.equal(wa.calls.length, 0, 'login and forgot password never send a WhatsApp message');
+    const [[n]] = await f.fx.query("SELECT COUNT(*) AS c FROM `auth_otp_code` WHERE `purpose` = 'admin_login'");
+    assert.equal(n.c, otpBefore.c, 'no admin login code is made (rows from older runs of the test database are ignored)');
   });
 
   it('locks after repeated failures, like the owner login', async () => {
     const victim = await makeAdmin();
-    for (let i = 0; i < 5; i += 1) assert.equal((await login(victim, { password: 'nope' })).status, 401);
+    for (let i = 0; i < 5; i += 1) assert.equal((await login(victim, { code: '000000' })).status, 401);
     const locked = await login(victim);
     assert.equal(locked.status, 429, 'even the right login is refused while locked');
     await f.fx.query("DELETE FROM `login_throttle` WHERE `phone` LIKE 'adm:%'");
   });
 
-  it('writes the logins to platform_audit and no email or password into it', async () => {
+  it('writes the logins to platform_audit and no email, password or code into it', async () => {
     const [rows] = await f.fx.query('SELECT * FROM `platform_audit` WHERE `admin_id` = ?', [admin.id]);
     assert.ok(rows.some((r) => r.action === 'admin.login'));
     assert.ok(rows.some((r) => r.action === 'admin.login_failed'));
     assert.ok(!JSON.stringify(rows).includes(admin.email));
+  });
+});
+
+describe('platform forgot password', () => {
+  let wa;
+  before(() => { wa = kit.stubWhatsApp('ok'); });
+  after(() => { wa.restore(); });
+  const reset = (body) => f.http().post(`${API}/platform/auth/forgot-password`).send(body);
+
+  it('a valid authenticator code sets the new password, the old one stops working, and platform_audit gets a row without secrets', async () => {
+    const admin = await makeAdmin();
+    const code = nextCode(admin);
+    const r = await reset({ email: admin.email, code, new_password: 'Brand-New-Pass-1' });
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    assert.deepEqual(r.body, { reset: true });
+    assert.equal((await login(admin)).status, 401, 'the old password no longer works');
+    assert.equal((await login(admin, { password: 'Brand-New-Pass-1' })).status, 200, 'the new password works');
+    const [rows] = await f.fx.query("SELECT * FROM `platform_audit` WHERE `admin_id` = ? AND `action` = 'admin.password_reset'", [admin.id]);
+    assert.equal(rows.length, 1);
+    const text = JSON.stringify(rows);
+    for (const secret of [code, 'Brand-New-Pass-1', admin.email, admin.secret]) assert.ok(!text.includes(secret));
+    assert.equal(wa.calls.length, 0);
+  });
+
+  it('an invalid code, a reused code, an unknown email and an admin with no authenticator all fail the same way and change nothing', async () => {
+    const admin = await makeAdmin();
+    const noApp = await makeAdmin({ noAuthenticator: true });
+    const [[before]] = await f.fx.query('SELECT `password_hash` FROM `platform_admin` WHERE `id` = ?', [admin.id]);
+    const tries = [
+      await reset({ email: admin.email, code: '000000', new_password: 'Brand-New-Pass-2' }),
+      await reset({ email: 'nobody@crawlup.test', code: '123456', new_password: 'Brand-New-Pass-2' }),
+      await reset({ email: noApp.email, code: '123456', new_password: 'Brand-New-Pass-2' }),
+    ];
+    for (const t of tries) { assert.equal(t.status, 401); assert.deepEqual(t.body, { error: 'invalid or expired code' }); }
+    const used = nextCode(admin);
+    assert.equal((await reset({ email: admin.email, code: used, new_password: 'Brand-New-Pass-3' })).status, 200);
+    assert.equal((await reset({ email: admin.email, code: used, new_password: 'Brand-New-Pass-4' })).status, 401, 'a code is spent once');
+    const [[after]] = await f.fx.query('SELECT `password_hash` FROM `platform_admin` WHERE `id` = ?', [noApp.id]);
+    assert.ok(after.password_hash);
+    assert.notEqual(before.password_hash, (await f.fx.query('SELECT `password_hash` FROM `platform_admin` WHERE `id` = ?', [admin.id]))[0][0].password_hash);
+    const [[fails]] = await f.fx.query("SELECT COUNT(*) AS c FROM `platform_audit` WHERE `action` = 'admin.password_reset_failed' AND `admin_id` = ?", [admin.id]);
+    assert.ok(fails.c >= 2);
+  });
+
+  it('refuses a weak new password and unknown fields, and locks after repeated wrong codes', async () => {
+    const admin = await makeAdmin();
+    assert.equal((await reset({ email: admin.email, code: nextCode(admin), new_password: 'short' })).status, 400);
+    assert.equal((await reset({ email: admin.email, code: '123456', new_password: 'Brand-New-Pass-5', role: 'x' })).status, 400);
+    for (let i = 0; i < 5; i += 1) assert.equal((await reset({ email: admin.email, code: '000000', new_password: 'Brand-New-Pass-6' })).status, 401);
+    assert.equal((await reset({ email: admin.email, code: nextCode(admin), new_password: 'Brand-New-Pass-6' })).status, 429);
+    await f.fx.query("DELETE FROM `login_throttle` WHERE `phone` LIKE 'adm:%'");
   });
 });
 
@@ -123,7 +194,7 @@ describe('separate principals', () => {
   it('a platform token is refused by the normal app, and owner, staff and no token are refused on every platform route', async () => {
     for (const p of ['/tenants', '/auth/me', '/properties', '/activity', '/imports']) assert.equal((await raw(adminToken).get(p)).status, 401, p);
     assert.equal((await raw(adminToken).post('/tenants', { name: 'x', phone: '9876500000' })).status, 401);
-    const routes = require('./route_registry').filter((r) => r.roles.includes('platform_admin') && !r.path.endsWith('/auth/login'));
+    const routes = require('./route_registry').filter((r) => r.roles.includes('platform_admin') && !r.path.endsWith('/auth/login') && !r.path.endsWith('/auth/forgot-password'));
     for (const r of routes) {
       const url = r.path.replace(API, '').replace(/:(\w+)/g, () => randomUUID());
       for (const [name, token, want] of [['none', null, 401], ['owner', w.ownerToken, 403], ['staff', w.staffToken, 403]]) {

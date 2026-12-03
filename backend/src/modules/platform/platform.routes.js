@@ -21,11 +21,14 @@ function handle(fn, status = 200) {
 }
 
 router.post('/auth/login', handle((req) => auth.login(req.body, req)));
+router.post('/auth/forgot-password', handle((req) => auth.forgotReset(req.body, req)));
 router.get('/auth/me', auth.requirePlatformAdmin, handle((req) => ({ admin: { public_id: req.admin.public_id, name: req.admin.name }, act_as_enabled: session.actAsEnabled() })));
 router.get('/accounts', auth.requirePlatformAdmin, handle((req) => svc.listAccounts(req.admin, req.query)));
 router.post('/accounts', auth.requirePlatformAdmin, handle((req) => svc.createAccount(req.admin, req.body), 201));
 router.get('/accounts/:accountId', auth.requirePlatformAdmin, handle((req) => svc.getAccount(req.admin, req.params.accountId)));
 router.patch('/accounts/:accountId', auth.requirePlatformAdmin, handle((req) => svc.updateAccount(req.admin, req.params.accountId, req.body)));
+router.delete('/accounts/:accountId', auth.requirePlatformAdmin, handle((req) => require('./accountPurge.service').deleteAccount(req.admin, req.params.accountId, req.body)));
+router.get('/logs', auth.requirePlatformAdmin, handle((req) => require('./platformLogs.service').listLogs(req.admin, req.query)));
 router.post('/accounts/:accountId/impersonate', auth.requirePlatformAdmin, handle((req) => svc.startImpersonation(req.admin, req.params.accountId, req.body), 201));
 router.get('/audit', auth.requirePlatformAdmin, handle((req) => svc.listAudit(req.admin, req.query)));
 router.get('/leads', auth.requirePlatformAdmin, handle((req) => svc.listLeads(req.admin, req.query)));
@@ -33,7 +36,7 @@ router.get('/registrations', auth.requirePlatformAdmin, handle((req) => svc.list
 router.get('/users', auth.requirePlatformAdmin, handle((req) => svc.listUsers(req.admin, req.query)));
 router.patch('/users/:userId', auth.requirePlatformAdmin, handle((req) => svc.updateUser(req.admin, req.params.userId, req.body)));
 router.post('/users/:userId/reset-authenticator', auth.requirePlatformAdmin, handle((req) => svc.resetAuthenticator(req.admin, req.params.userId, req.body), 201));
-router.get('/analytics/founder-px', auth.requirePlatformAdmin, handle(async (req) => { await pa.recordSoft(null, { adminId: req.admin.id, action: pa.ACTIONS.STATS_VIEWED, meta: { view: 'founder_px' } }); return require('../analytics/founder.service').founderPx(); }));
+router.get('/analytics/founder-px', auth.requirePlatformAdmin, handle(async (req) => { await pa.recordSoft(null, { adminId: req.admin.id, action: pa.ACTIONS.STATS_VIEWED, meta: { view: 'founder_px' } }); return require('../analytics/founder.service').founderPx(req.query); }));
 
 // Runtime settings vault (Platform > Settings). Values are never written to the audit log, only key names.
 const runtime = require('../../config/runtimeSettings');

@@ -9,9 +9,9 @@ const { summary } = require('./summary.service');
 const router = createRouter();
 
 // 202 as soon as the batch is valid; the insert carries on in the background.
-router.post('/track', requireAuth, requireRole('owner', 'staff'), (req, res) => {
+router.post('/track', requireAuth, requireRole('owner', 'staff', 'tenant'), (req, res) => {
   let rows;
-  try { rows = track.validateBatch(req.body); } catch (err) {
+  try { rows = track.validateBatch(req.body, req.context.role); } catch (err) {
     if (err instanceof track.TrackError) return res.status(400).json({ error: err.message });
     throw err;
   }

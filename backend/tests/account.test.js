@@ -58,7 +58,7 @@ describe('account me: read and change the default UPI details', () => {
   it('the owner gets the basics plus both UPI fields, null until set', async () => {
     const res = await get();
     assert.equal(res.status, 200);
-    assert.deepEqual(res.body, { account: { public_id: owner.accountPublicId, name: 'Upi Co', plan: 'trial', status: 'active', default_upi_vpa: null, payee_name: null } });
+    assert.deepEqual(res.body, { account: { public_id: owner.accountPublicId, name: 'Upi Co', plan: 'trial', status: 'active', default_upi_vpa: null, payee_name: null, allow_tenant_edit: false } });
   });
 
   it('staff and tenants get the basics only, never the UPI fields', async () => {
@@ -78,7 +78,7 @@ describe('account me: read and change the default UPI details', () => {
   it('PATCH stores trimmed values, returns the account and GET agrees', async () => {
     const res = await patch({ default_upi_vpa: '  rent.owner@okicici ', payee_name: '  Sri Lakshmi PG  ' });
     assert.equal(res.status, 200);
-    assert.deepEqual(res.body, { account: { public_id: owner.accountPublicId, name: 'Upi Co', plan: 'trial', status: 'active', default_upi_vpa: 'rent.owner@okicici', payee_name: 'Sri Lakshmi PG' } });
+    assert.deepEqual(res.body, { account: { public_id: owner.accountPublicId, name: 'Upi Co', plan: 'trial', status: 'active', default_upi_vpa: 'rent.owner@okicici', payee_name: 'Sri Lakshmi PG', allow_tenant_edit: false } });
     assert.deepEqual((await get()).body, res.body);
     const one = await patch({ payee_name: 'Only The Payee' });
     assert.equal(one.body.account.default_upi_vpa, 'rent.owner@okicici', 'a field that is not sent stays');

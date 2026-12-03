@@ -106,3 +106,48 @@ def test_id_aadhaar_with_dot_separators():
     assert r["id_type"] == "aadhaar" and r["id_last4"] == "9012"
     assert "4321" not in repr(r)
     assert "4321" not in mask_ids("no 4321.8765.9012 here")
+
+
+# ---------------------------------------------------------------- name picker (fake data only)
+
+PAN_REAL_LAYOUT = ["INCOME TAX DEPARTMENT", "Hrror", "GOVT. OF INDIA", "Permanent Account Number", "ZZZZZ9999Z", "Name", "ASHA DEVI TEST",
+                   "Father's Name", "RAMESH TEST", "Date of Birth", "01/01/1990", "Signature"]
+PAN_NO_LABEL = ["INCOME TAX DEPARTMENT", "Hrror", "ASHA DEVI TEST", "Father's Name", "RAMESH TEST", "ZZZZZ9999Z", "01/01/1990"]
+AADHAAR_LAYOUT = ["Government of India", "Unique Identification Authority of India", "आशा देवी", "Asha Devi Test",
+                  "DOB: 01/01/1990", "FEMALE", "9999 9999 9999", "Aadhaar - Aam Aadmi ka Adhikar"]
+AADHAAR_YOB = ["Government of India", "Kamalesh Test", "Year of Birth : 1990", "Male", "9999 9999 9999"]
+
+
+def test_name_pan_label_beats_header_noise():
+    r = x.extract_id_card(PAN_REAL_LAYOUT, 0.95)
+    assert r["id_type"] == "pan" and r["full_name"] == "Asha Devi Test" and r["id_last4"] == "999Z"
+
+
+def test_name_pan_without_label_uses_father_anchor():
+    assert x.extract_id_card(PAN_NO_LABEL, 0.95)["full_name"] == "Asha Devi Test"
+
+
+def test_name_aadhaar_above_dob_skips_local_language():
+    r = x.extract_id_card(AADHAAR_LAYOUT, 0.95)
+    assert r["id_type"] == "aadhaar" and r["full_name"] == "Asha Devi Test"
+
+
+def test_name_aadhaar_year_of_birth_and_male_inside_name():
+    assert x.extract_id_card(AADHAAR_YOB, 0.95)["full_name"] == "Kamalesh Test"
+
+
+@pytest.mark.parametrize("line", ["INCOME TAX DEPARTMENT", "GOVT. OF INDIA", "Permanent Account Number Card", "Date of Birth", "Father's Name",
+                                  "Unique Identification Authority of India", "MALE", "9999 9999 9999", "ZZZZZ9999Z", "x"])
+def test_name_rejects_headers_and_digits(line):
+    assert x._clean_name(line) is None
+
+
+def test_name_noisy_or_empty_input_is_blank_not_garbage():
+    for lines in ([], ["Hrror"], ["INCOME TAX DEPARTMENT", "Hrror", "GOVT. OF INDIA", "ZZZZZ9999Z"], ["|||", "12", "~~ ~~"], ["Name", "Father's Name"]):
+        r = x.extract_id_card(lines, 0.95)
+        assert r["full_name"] == "" and r["confidence"]["full_name"] == 0.0
+
+
+def test_name_low_confidence_is_blank():
+    r = x.extract_id_card(PAN_REAL_LAYOUT, 0.5)
+    assert r["full_name"] == "" and r["id_last4"] == "999Z" and r["id_type"] == "pan"

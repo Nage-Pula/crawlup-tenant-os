@@ -20,7 +20,7 @@ async function call(method, path, body, token = getPlatformToken()) {
   let data = null;
   try { data = await res.json(); } catch { data = null; }
   if (!res.ok) {
-    if (res.status === 401 && token && path !== '/auth/login') { clearPlatformToken(); window.dispatchEvent(new Event('crawlup:platform-signed-out')); }
+    if (res.status === 401 && token && path !== '/auth/login' && path !== '/auth/forgot-password') { clearPlatformToken(); window.dispatchEvent(new Event('crawlup:platform-signed-out')); }
     throw { status: res.status, message: (data && data.error) || `Request failed (${res.status})` };
   }
   return data;
@@ -28,7 +28,11 @@ async function call(method, path, body, token = getPlatformToken()) {
 
 const qs = (p) => { const e = Object.entries(p).filter(([, v]) => v !== undefined && v !== ''); return e.length ? `?${e.map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(v)}`).join('&')}` : ''; };
 
+// Staff sign in is two calls: email or phone with the password (a WhatsApp code is sent to the admin's phone), then the code.
 export const platformLogin = (body) => call('POST', '/auth/login', body);
+export const platformForgotPassword = (body) => call('POST', '/auth/forgot-password', body);
+export const deleteAccount = (id, body) => call('DELETE', `/accounts/${id}`, body);
+export const listLogs = (p) => call('GET', `/logs${qs(p)}`);
 export const listAccounts = (p) => call('GET', `/accounts${qs(p)}`);
 export const getAccount = (id) => call('GET', `/accounts/${id}`);
 export const updateAccount = (id, body) => call('PATCH', `/accounts/${id}`, body);
@@ -39,7 +43,7 @@ export const listRegistrations = (p) => call('GET', `/registrations${qs(p)}`);
 export const listUsers = (p) => call('GET', `/users${qs(p)}`);
 export const updateUser = (id, body) => call('PATCH', `/users/${id}`, body);
 export const resetAuthenticator = (id, reason) => call('POST', `/users/${id}/reset-authenticator`, { reason });
-export const getFounderPx = () => call('GET', '/analytics/founder-px');
+export const getFounderPx = (granularity = 'month') => call('GET', `/analytics/founder-px${qs({ granularity })}`);
 export const getRuntimeSettings = () => call('GET', '/runtime-settings');
 export const saveRuntimeSettings = (settings) => call('PUT', '/runtime-settings', { settings });
 export const revealRuntimeSetting = (key) => call('GET', `/runtime-settings/${encodeURIComponent(key)}/reveal`);

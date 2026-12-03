@@ -90,30 +90,104 @@ def extract_payment(lines, ocr_conf=0.9):
 # ---------------------------------------------------------------- ID cards
 
 DOB_RE = re.compile(r"(\d{2})[/\-.](\d{2})[/\-.](\d{4})")
-NAME_OK = re.compile(r"^[A-Za-z][A-Za-z .'\-]{1,58}[A-Za-z.]$")
-NOISE = re.compile(
-    r"government|india|bharat|aadhaar|aadhar|unique|identification|authority|income\s*tax|permanent|account|number|card|male|female|dob|birth|"
-    r"year|address|father|mother|signature|driving|licen[cs]e|union|transport|valid|issue|class|vehicle|vid|enrol|help|www|uidai|dept|department",
+NAME_FLOOR = 0.6  # a name below this confidence is returned blank so the owner types it
+STOPWORDS = re.compile(
+    r"\b(?:INCOME\s*TAX|DEPARTMENT|DEPT|GOVT|GOVERNMENT|OF\s+INDIA|INDIA|BHARAT|PERMANENT|ACCOUNT|NUMBER|CARD|SIGNATURE|DATE\s+OF\s+BIRTH|"
+    r"D\.?O\.?B|YEAR\s+OF\s+BIRTH|YOB|BIRTH|FATHER|MOTHER|HUSBAND|GUARDIAN|NAME|MALE|FEMALE|TRANSGENDER|UNIQUE|IDENTIFICATION|AUTHORITY|"
+    r"AADHAAR|AADHAR|UIDAI|VID|ADDRESS|ENROLMENT|ENROLLMENT|HELP|WWW|DRIVING|LICEN[CS]E|UNION|TRANSPORT|VALID|ISSUE|CLASS|VEHICLE|YEAR)\b"
+    r"|\b[SDWC]/[OD]\b|\bS/D/W\b",
     re.IGNORECASE,
 )
+LABEL_NAME = re.compile(r"^\s*(?:name|nm)\b\s*[:\-]?\s*", re.IGNORECASE)
+RELATIVE = re.compile(r"father|mother|husband|guardian|\b[sdwc]/[od]\b|s/d/w", re.IGNORECASE)
+ANCHOR_AADHAAR = re.compile(r"\bdob\b|d\.o\.b|birth|\byob\b|\b(?:male|female|transgender)\b", re.IGNORECASE)
 
 
 def _title(name: str) -> str:
     return " ".join(w.capitalize() for w in re.sub(r"\s+", " ", name).strip().split(" "))
 
 
+def _norm_lines(lines):
+    out = []
+    for raw in lines:
+        t = re.sub(r"\s+", " ", str(raw)).strip()
+        if len(t) > 1:
+            out.append(t)
+    return out
+
+
 def _clean_name(line: str):
-    line = re.sub(r"^(?:name|nm)\s*[:\-]?\s*", "", line.strip(), flags=re.IGNORECASE)
-    line = re.sub(r"[^A-Za-z .'\-]", "", line).strip()
-    if NAME_OK.match(line) and len(line.split()) <= 5:
-        return line
-    return None
-
-
-def _plausible_name(line: str):
-    if NOISE.search(line):
+    """A plausible Latin-script person name from one line, or None. Labels are not stripped here."""
+    if any(ord(c) > 127 and c.isalpha() for c in line):  # local-language duplicate
         return None
-    return _clean_name(line)
+    if any(c.isdigit() for c in line) or STOPWORDS.search(line):
+        return None
+    t = re.sub(r"[^A-Za-z .'\-]", " ", line)
+    t = re.sub(r"\s+", " ", t).strip(" .'-")
+    words = t.split(" ") if t else []
+    letters = sum(c.isalpha() for c in t)
+    if letters < 2 or not 1 <= len(words) <= 5:
+        return None
+    if letters < 0.8 * len(re.sub(r"\s", "", line)):  # mostly noise symbols
+        return None
+    if not any(sum(c.isalpha() for c in w) >= 2 for w in words):
+        return None
+    for w in words:
+        core = re.sub(r"[^A-Za-z]", "", w)
+        if len(core) >= 3 and not re.search(r"[AEIOUYaeiouy]", core):
+            return None
+    return t
+
+
+def pick_name(lines, kind: str):
+    """Deterministic, anchored name choice. Returns (name, rule_confidence); ("", 0.0) when nothing is trustworthy."""
+    ls = _norm_lines(lines)
+    cand = rule = None
+    # 1. a "Name" label: the same line, else the next line (never a father or mother label)
+    for i, line in enumerate(ls):
+        if RELATIVE.search(line) or not LABEL_NAME.match(line):
+            continue
+        rest = LABEL_NAME.sub("", line).strip()
+        cand = _clean_name(rest) if rest else None
+        if not cand and i + 1 < len(ls) and not RELATIVE.search(ls[i + 1]):
+            cand = _clean_name(ls[i + 1])
+        if cand:
+            rule = 0.85
+            break
+    # 2. PAN: the clean line just above the father label
+    if not cand and kind == "pan":
+        for i, line in enumerate(ls):
+            if re.search(r"father|\bs/o\b", line, re.IGNORECASE):
+                for j in range(i - 1, max(-1, i - 3), -1):
+                    cand = _clean_name(ls[j])
+                    if cand:
+                        rule = 0.8
+                        break
+                break
+    # 3. Aadhaar and others: the nearest clean line above the DOB, year of birth or gender line
+    if not cand and kind != "pan":
+        for i, line in enumerate(ls):
+            if ANCHOR_AADHAAR.search(line):
+                for j in range(i - 1, max(-1, i - 4), -1):
+                    cand = _clean_name(ls[j])
+                    if cand:
+                        rule = 0.8
+                        break
+                break
+    # 4. PAN with no label or anchor: the first clean line, only if it has two or more words
+    if not cand and kind == "pan":
+        for line in ls:
+            c = _clean_name(line)
+            if c and len(c.split()) >= 2:
+                cand, rule = c, 0.7
+                break
+    if not cand:
+        return "", 0.0
+    if len(cand.split()) < 2:
+        rule = min(rule, 0.5)  # one word is rarely a full name: below the floor unless the owner confirms
+    if cand.isupper():
+        cand = _title(cand)
+    return cand, rule
 
 
 def detect_id_type(text: str) -> str:
@@ -148,50 +222,24 @@ def extract_id_card(lines, ocr_conf=0.9):
     last4 = last4_of(number) if number else None
 
     dob = None
-    dob_idx = None
     for i, line in enumerate(lines):
         m = DOB_RE.search(line)
         if m and re.search(r"dob|birth|d\.o\.b", line + (lines[i - 1] if i else ""), re.IGNORECASE):
             d, mo, y = int(m.group(1)), int(m.group(2)), int(m.group(3))
             try:
                 dob = date(y, mo, d).isoformat()
-                dob_idx = i
             except ValueError:
                 pass
             break
 
-    name = None
-    # 1. "Name" label: the same line, or the next one (not "Father's Name")
-    for i, line in enumerate(lines):
-        if re.search(r"father|mother|husband|s/o|d/o|w/o|s/d/w|guardian", line, re.IGNORECASE):
-            continue
-        if re.match(r"^\s*name\b", line, re.IGNORECASE):
-            same = _clean_name(line)
-            if same and not NOISE.search(re.sub(r"^\s*name\s*[:\-]?", "", line, flags=re.IGNORECASE)):
-                name = same
-            elif i + 1 < len(lines):
-                name = _plausible_name(lines[i + 1])
-            if name:
-                break
-    # 2. Aadhaar: the line above the date of birth
-    if not name and dob_idx is not None:
-        for j in range(dob_idx - 1, max(-1, dob_idx - 3), -1):
-            name = _plausible_name(lines[j])
-            if name:
-                break
-    # 3. PAN: the first plausible line after the department header
-    if not name and kind == "pan":
-        for line in lines:
-            name = _plausible_name(line)
-            if name:
-                break
-    if name:
-        name = _title(name)
+    name, name_rule = pick_name(lines, kind)
 
     oc = ocr_conf if ocr_conf is not None else 0.9
+    if name and name_rule * oc < NAME_FLOOR:
+        name, name_rule = "", 0.0
     conf = {
         "id_type": round((0.9 if kind != "unknown" else 0.2) * oc, 3),
-        "full_name": round((0.8 if name else 0.0) * oc, 3),
+        "full_name": round(name_rule * oc, 3) if name else 0.0,
         "id_last4": round((0.9 if last4 else 0.0) * oc, 3),
         "dob": round((0.85 if dob else 0.0) * oc, 3),
     }

@@ -9,7 +9,7 @@ import {
   ShieldCheck,
   Smartphone,
 } from 'lucide-react';
-import { APP_URL, FEATURES, TECH } from './config.js';
+import { APP_URL, TENANT_LOGIN_URL, FEATURES, TECH } from './config.js';
 import { ctaClick } from './lib/analytics.js';
 import { Link } from './lib/router.jsx';
 import useReveal from './lib/useReveal.js';
@@ -273,8 +273,8 @@ export default function RentalOsPage({ onDemo }) {
               <Magnetic
                 as="a"
                 className="btn ghost-dark lg"
-                href={`${APP_URL}/login-tenant`}
-                onClick={() => ctaClick('tenant_login', 'tenant_os_page', `${APP_URL}/login-tenant`)}
+                href={TENANT_LOGIN_URL}
+                onClick={() => ctaClick('tenant_login', 'tenant_os_page', TENANT_LOGIN_URL)}
               >
                 Tenant Login
               </Magnetic>

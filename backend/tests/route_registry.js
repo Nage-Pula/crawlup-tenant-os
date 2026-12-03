@@ -16,6 +16,7 @@
 const OS = ['owner', 'staff'];
 const ALL = ['owner', 'staff', 'tenant'];
 const OWNER = ['owner'];
+const TENANT = ['tenant'];
 const PUBLIC = ['public'];
 // Brick PA1: CrawlUP staff, a principal of their own (a platform token). Never an owner, staff or tenant. tests/platform.test.js checks these routes.
 const PLATFORM = ['platform_admin'];
@@ -29,28 +30,41 @@ module.exports = [
   // The company site lead form (Brick L1): public, honeypot, its own strict limiter. Tested in tests/leads.test.js.
   { method: 'POST', path: `${P}/public/leads`, roles: PUBLIC },
   { method: 'GET', path: `${P}/public/runtime-config`, roles: PUBLIC },
-  { method: 'POST', path: `${P}/auth/request-otp`, roles: PUBLIC },
-  { method: 'POST', path: `${P}/auth/verify-otp`, roles: PUBLIC },
-  { method: 'POST', path: `${P}/auth/send-whatsapp-otp`, roles: PUBLIC },
-  { method: 'POST', path: `${P}/auth/verify-whatsapp-otp`, roles: PUBLIC },
-  { method: 'PUT', path: `${P}/auth/2fa-method`, roles: OWNER, body: () => ({ method: 'whatsapp_otp' }) },
+  // WhatsApp Cloud API webhook: public, raw body, outside the app limiter. A GET without the verify token is a 403 by design (refuses403).
+  // Tested in tests/whatsapp_webhook.test.js.
+  { method: 'GET', path: `${P}/whatsapp/webhook`, roles: PUBLIC, refuses403: true },
+  { method: 'POST', path: `${P}/whatsapp/webhook`, roles: PUBLIC },
+  // Auth redesign: password first. WhatsApp is sent only by signup/send-code, forgot-password/start, second-factor/send and the platform admin login.
+  { method: 'GET', path: `${P}/auth/config`, roles: PUBLIC },
   { method: 'POST', path: `${P}/auth/login-password`, roles: PUBLIC },
-  { method: 'POST', path: `${P}/auth/login-trusted`, roles: PUBLIC },
+  { method: 'POST', path: `${P}/auth/second-factor/send`, roles: PUBLIC },
+  { method: 'POST', path: `${P}/auth/second-factor/verify`, roles: PUBLIC },
+  { method: 'POST', path: `${P}/auth/google/verify`, roles: PUBLIC },
+  { method: 'POST', path: `${P}/auth/google/login`, roles: PUBLIC },
+  { method: 'POST', path: `${P}/auth/forgot-password/start`, roles: PUBLIC },
+  { method: 'POST', path: `${P}/auth/forgot-password/reset`, roles: PUBLIC },
   { method: 'POST', path: `${P}/auth/register`, roles: PUBLIC },
-  { method: 'POST', path: `${P}/auth/register/confirm`, roles: PUBLIC },
+  { method: 'POST', path: `${P}/auth/signup/send-code`, roles: PUBLIC },
+  { method: 'POST', path: `${P}/auth/signup/use-authenticator`, roles: PUBLIC },
+  { method: 'POST', path: `${P}/auth/signup/confirm`, roles: PUBLIC },
+  { method: 'PUT', path: `${P}/auth/2fa-method`, roles: OS, body: () => ({ method: 'none' }) },
   { method: 'POST', path: `${P}/auth/authenticator/setup`, roles: OS, body: () => ({}) },
+  { method: 'POST', path: `${P}/auth/authenticator/confirm`, roles: OS, body: () => ({ code: '123456' }) },
+  { method: 'DELETE', path: `${P}/auth/authenticator`, roles: OS },
+  { method: 'POST', path: `${P}/auth/google/link`, roles: ALL },
   { method: 'POST', path: `${P}/auth/set-password`, roles: OS },
   { method: 'GET', path: `${P}/auth/security`, roles: OS },
   { method: 'POST', path: `${P}/auth/backup-codes/regenerate`, roles: OS, body: () => ({}) },
   { method: 'POST', path: `${P}/auth/revoke-devices`, roles: OS, body: () => ({}) },
   { method: 'GET', path: `${P}/auth/me`, roles: ALL },
+  { method: 'POST', path: `${P}/auth/refresh`, roles: ALL },
 
   { method: 'GET', path: `${P}/account/me`, roles: ALL },
   { method: 'PATCH', path: `${P}/account/me`, roles: OWNER },
   { method: 'GET', path: `${P}/account/usage`, roles: ALL },
 
   { method: 'GET', path: `${P}/system-logs`, roles: OWNER },
-  { method: 'POST', path: `${P}/analytics/track`, roles: OS, body: () => ({ events: [{ event_type: 'feature_used', feature_key: 'dashboard_view', session_id: 'sess-registry-0001' }] }) },
+  { method: 'POST', path: `${P}/analytics/track`, roles: ALL, body: () => ({ events: [{ event_type: 'feature_used', feature_key: 'dashboard_view', session_id: 'sess-registry-0001' }] }) },
   { method: 'GET', path: `${P}/analytics/summary`, roles: OS, queryIds: ['property_id'] },
   { method: 'GET', path: `${P}/activity`, roles: OWNER, list: true, queryIds: ['property_id'] },
 
@@ -164,8 +178,45 @@ module.exports = [
   // Bulk import (Brick IM1). Owner only to write, owner and staff to read and download. POST /imports is multipart: the sample body is read
   // before the file is, so the property is looked up first and another account's property_id is a 404.
   // The template has no queryIds entry: it needs a mode as well, so the shared property_id=all check does not fit. import.test.js covers its ids.
+  // The tenant app (Brick TA). Host side: the owner switches the app on or off per tenant, owner and staff answer requests.
+  { method: 'GET', path: `${P}/tenants/:tenantId/app-access`, roles: OS },
+  { method: 'POST', path: `${P}/tenants/:tenantId/app-access/enable`, roles: OWNER, body: () => ({}) },
+  { method: 'POST', path: `${P}/tenants/:tenantId/app-access/disable`, roles: OWNER, body: () => ({}) },
+  { method: 'POST', path: `${P}/tenants/:tenantId/app-access/invite`, roles: OWNER, body: () => ({}) },
+  { method: 'POST', path: `${P}/tenants/:tenantId/app-access/regenerate-password`, roles: OWNER, body: () => ({}) },
+  { method: 'POST', path: `${P}/tenants/:tenantId/app-access/send-login-link`, roles: OWNER, body: () => ({}) },
+  { method: 'PUT', path: `${P}/tenants/:tenantId/self-edit`, roles: OWNER, body: () => ({ allowed: false }) },
+  { method: 'GET', path: `${P}/requests`, roles: OS, list: true, queryIds: ['property_id'] },
+  { method: 'GET', path: `${P}/requests/count`, roles: OS },
+  { method: 'GET', path: `${P}/requests/:requestId`, roles: OS },
+  { method: 'GET', path: `${P}/requests/:requestId/photo`, roles: OS },
+  { method: 'POST', path: `${P}/requests/:requestId/reply`, roles: OS, body: () => ({ text: 'We will send someone today.' }) },
+  { method: 'POST', path: `${P}/requests/:requestId/status`, roles: OS, body: () => ({ status: 'in_progress' }) },
+  // Tenant side: only a tenant login, and only that tenant's own tenancies (tests/tenant_app.test.js). A login with no tenant row linked gets 404.
+  { method: 'GET', path: `${P}/me/home`, roles: TENANT },
+  { method: 'GET', path: `${P}/me/dues`, roles: TENANT },
+  { method: 'GET', path: `${P}/me/rent-history`, roles: TENANT },
+  { method: 'GET', path: `${P}/me/pay`, roles: TENANT },
+  { method: 'GET', path: `${P}/me/payment-submissions`, roles: TENANT },
+  { method: 'POST', path: `${P}/me/payment-submissions`, roles: TENANT },
+  { method: 'POST', path: `${P}/me/scan-payment`, roles: TENANT },
+  { method: 'GET', path: `${P}/me/payments`, roles: TENANT },
+  { method: 'GET', path: `${P}/me/payments/:paymentId`, roles: TENANT },
+  { method: 'GET', path: `${P}/me/bills`, roles: TENANT },
+  { method: 'GET', path: `${P}/me/bills/:billId/file`, roles: TENANT },
+  { method: 'GET', path: `${P}/me/notices`, roles: TENANT },
+  { method: 'GET', path: `${P}/me/profile`, roles: TENANT },
+  { method: 'PATCH', path: `${P}/me/profile`, roles: TENANT, body: () => ({}) },
+  { method: 'POST', path: `${P}/me/password`, roles: TENANT, body: () => ({}) },
+  { method: 'GET', path: `${P}/me/requests`, roles: TENANT },
+  { method: 'POST', path: `${P}/me/requests`, roles: TENANT },
+  { method: 'GET', path: `${P}/me/requests/:requestId`, roles: TENANT },
+  { method: 'GET', path: `${P}/me/requests/:requestId/photo`, roles: TENANT },
+  { method: 'POST', path: `${P}/me/requests/:requestId/reply`, roles: TENANT, body: () => ({ text: 'Any update?' }) },
+
   // Platform admin (Brick PA1). Behind PLATFORM_ADMIN_ENABLED. The generic matrix tests skip these: owner, staff and tenant tokens are refused (403), no token is 401.
   { method: 'POST', path: `${P}/platform/auth/login`, roles: PLATFORM },
+  { method: 'POST', path: `${P}/platform/auth/forgot-password`, roles: PLATFORM },
   { method: 'GET', path: `${P}/platform/auth/me`, roles: PLATFORM },
   { method: 'POST', path: `${P}/platform/accounts`, roles: PLATFORM },
   { method: 'GET', path: `${P}/platform/registrations`, roles: PLATFORM },
@@ -175,6 +226,8 @@ module.exports = [
   { method: 'GET', path: `${P}/platform/accounts`, roles: PLATFORM, list: true },
   { method: 'GET', path: `${P}/platform/accounts/:accountId`, roles: PLATFORM },
   { method: 'PATCH', path: `${P}/platform/accounts/:accountId`, roles: PLATFORM, body: () => ({ plan: 'pro' }) },
+  { method: 'DELETE', path: `${P}/platform/accounts/:accountId`, roles: PLATFORM },
+  { method: 'GET', path: `${P}/platform/logs`, roles: PLATFORM, list: true },
   { method: 'POST', path: `${P}/platform/accounts/:accountId/impersonate`, roles: PLATFORM, body: () => ({ reason: 'support ticket 1' }) },
   { method: 'POST', path: `${P}/platform/impersonation/end`, roles: PLATFORM, body: () => ({}) },
   { method: 'GET', path: `${P}/platform/audit`, roles: PLATFORM, list: true },
@@ -197,6 +250,16 @@ module.exports = [
   { method: 'GET', path: `${P}/imports/:importId/result.csv`, roles: OS },
   { method: 'GET', path: `${P}/imports/:importId/result.xlsx`, roles: OS },
   { method: 'GET', path: `${P}/imports/:importId/errors.csv`, roles: OS },
+  // Part 3: properties and rooms imports. POST is multipart: the sample body is kind + property_id.
+  { method: 'GET', path: `${P}/structure-imports/template`, roles: OS },
+  { method: 'POST', path: `${P}/structure-imports`, roles: OWNER, bodyIds: ['property_id'], body: (ids) => ({ kind: 'rooms', property_id: ids.propertyId }) },
+  { method: 'GET', path: `${P}/structure-imports/:importId`, roles: OS },
+  { method: 'GET', path: `${P}/structure-imports/:importId/rows`, roles: OS },
+  { method: 'PATCH', path: `${P}/structure-imports/:importId/mapping`, roles: OWNER, body: () => ({ mapping: {} }) },
+  { method: 'POST', path: `${P}/structure-imports/:importId/commit`, roles: OWNER, body: () => ({}) },
+  { method: 'GET', path: `${P}/structure-imports/:importId/result.csv`, roles: OS },
+  { method: 'GET', path: `${P}/structure-imports/:importId/result.xlsx`, roles: OS },
+  { method: 'GET', path: `${P}/structure-imports/:importId/errors.csv`, roles: OS },
 
   { method: 'GET', path: `${P}/ocr/status`, roles: OS },
   { method: 'POST', path: `${P}/ocr/scan-payment`, roles: OS, bodyIds: ['tenancy_id'], body: (ids) => ({ tenancy_id: ids.tenancyId }) },

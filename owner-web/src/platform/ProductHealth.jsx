@@ -1,15 +1,17 @@
-import { useQuery } from '@tanstack/react-query';
+import { useState } from 'react';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { getFounderPx } from './api.js';
 import Card from '../components/Card.jsx';
 import ErrorState from '../components/ErrorState.jsx';
+import GranularityPicker from '../components/GranularityPicker.jsx';
+import { bucketLabel } from '../lib/ist.js';
 
 // Product adoption and health (founder view). Numbers come from px_analytics_event and the account tables, across every account.
 const BLUE = '#1f5fd0';
 const BLUE_LIGHT = '#5d93ee';
 const TONE = { Healthy: { bg: '#dff3e8', fg: '#1e7f4f' }, 'Needs Attention': { bg: '#fff0cc', fg: '#6b3f00' }, Inactive: { bg: '#fde0de', fg: '#9b1c1c' } };
 const label = (key) => key.replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase());
-const day = (d) => d.slice(5).replace('-', '/');
 
 function Kpi({ name, value }) {
   return <div className="kpi"><span className="num value">{value}</span><span className="label">{name}</span></div>;
@@ -24,7 +26,8 @@ function Chart({ title, aria, height = 240, children, note }) {
 }
 
 export default function ProductHealth() {
-  const q = useQuery({ queryKey: ['plat-founder-px'], queryFn: getFounderPx });
+  const [unit, setUnit] = useState('month');
+  const q = useQuery({ queryKey: ['plat-founder-px', unit], queryFn: () => getFounderPx(unit), placeholderData: keepPreviousData });
   if (q.isPending) return <div className="stack plat-stack"><h1 style={{ fontSize: 22 }}>Product</h1><div className="card" style={{ minHeight: 280 }} aria-busy="true" /></div>;
   if (q.isError) return <ErrorState error={q.error} onRetry={() => q.refetch()} />;
   const d = q.data;
@@ -37,6 +40,7 @@ export default function ProductHealth() {
   return (
     <div className="stack plat-stack">
       <h1 style={{ fontSize: 22 }}>Product adoption and health</h1>
+      <GranularityPicker value={unit} onChange={setUnit} />
       <div className="rep-kpis">
         <Kpi name="DAU (today)" value={d.active_users.dau} />
         <Kpi name="WAU (7 days)" value={d.active_users.wau} />
@@ -45,15 +49,15 @@ export default function ProductHealth() {
       </div>
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: 16 }}>
-        <Chart title="DAU and WAU" note="last 30 days" aria="Area chart of daily and weekly active users over the last 30 days">
+        <Chart title={unit === 'day' ? 'DAU and WAU' : 'Active users'} note={`${{ day: 'last 30 days', month: 'last 12 months', year: 'last 5 years' }[unit]}, IST`} aria={`Area chart of active users by ${unit}`}>
           <AreaChart data={d.trend} margin={{ top: 8, right: 8, left: -12, bottom: 0 }}>
             <CartesianGrid vertical={false} strokeDasharray="3 3" />
-            <XAxis dataKey="date" tickFormatter={day} tickLine={false} axisLine={false} fontSize={12} minTickGap={24} />
+            <XAxis dataKey="date" tickFormatter={bucketLabel} tickLine={false} axisLine={false} fontSize={12} minTickGap={24} />
             <YAxis allowDecimals={false} tickLine={false} axisLine={false} fontSize={12} />
-            <Tooltip labelFormatter={day} />
+            <Tooltip labelFormatter={bucketLabel} />
             <Legend iconType="circle" wrapperStyle={{ fontSize: 12 }} />
-            <Area type="monotone" dataKey="wau" name="WAU" stroke={BLUE_LIGHT} fill={BLUE_LIGHT} fillOpacity={0.15} />
-            <Area type="monotone" dataKey="dau" name="DAU" stroke={BLUE} fill={BLUE} fillOpacity={0.3} />
+            {unit === 'day' ? <Area type="monotone" dataKey="wau" name="WAU" stroke={BLUE_LIGHT} fill={BLUE_LIGHT} fillOpacity={0.15} /> : null}
+            {unit === 'day' ? <Area type="monotone" dataKey="dau" name="DAU" stroke={BLUE} fill={BLUE} fillOpacity={0.3} /> : <Area type="monotone" dataKey="active" name="Active users" stroke={BLUE} fill={BLUE} fillOpacity={0.3} />}
           </AreaChart>
         </Chart>
 

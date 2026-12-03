@@ -3,6 +3,12 @@
 
 // This landing now lives inside the owner app, so app links are relative to the app's own base path ('' on tenant.crawlup.in).
 export const APP_URL = import.meta.env.BASE_URL.replace(/\/+$/, '');
+// Tenant Login is always the same domain page /login-tenant (for example https://tenant.crawlup.in/login-tenant), never another subdomain.
+// That page sends the renter on to the renter app: VITE_TENANT_APP_URL when it is set at build time (local development), else the renter app
+// served on this same domain under /my/ (see docs/DEPLOY_TENANT_WEB.md).
+export const TENANT_LOGIN_URL = `${APP_URL}/login-tenant`;
+const TENANT_APP = (import.meta.env.VITE_TENANT_APP_URL || '').trim().replace(/\/+$/, '');
+export const TENANT_APP_ENTRY = TENANT_APP ? `${TENANT_APP}/` : `${APP_URL}/my/`;
 export const SITE_URL = 'https://crawlup.in';
 
 export const CORP = {

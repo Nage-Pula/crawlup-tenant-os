@@ -6,7 +6,7 @@ import Icon from './Icon.jsx';
 
 const IOS_HINT_KEY = 'crawlup_ios_install_hint_dismissed';
 const UPDATE_CHECK_MS = 60 * 60 * 1000;
-// Home shows the iPhone steps in plain text, and the login screens stay free of install hints.
+// Home shows the iPhone steps in plain text, so the hint stays off Home. The login screens show it (iPhone has no install button there).
 const NO_INSTALL_HINT = new Set(['/', '/login', '/otp']);
 
 const swOptions = {
@@ -20,7 +20,7 @@ const swOptions = {
 
 // Offline notice, "update available" prompt and the one time iOS install hint.
 // Lives at the app root so the offline and update notices also show on the login screens. The iOS install hint does not:
-// it is kept off Home and the login screens. It never reloads the page by itself.
+// it is kept off Home. It never reloads the page by itself.
 export default function PwaStatus() {
   const online = useOnlineStatus();
   const { pathname } = useLocation();

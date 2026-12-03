@@ -65,7 +65,7 @@ export default function Tenants() {
       actions={
         <>
           {isOwner ? (
-            <Link to="/tenants/import" className="btn ghost mobile-hide-label" aria-label="Import tenants from a file">
+            <Link to="/import" className="btn ghost mobile-hide-label" aria-label="Import from a file">
               <Icon name="download" size={18} />
               <span>Import</span>
             </Link>
