@@ -62,6 +62,8 @@ module.exports = [
   { method: 'GET', path: `${P}/account/me`, roles: ALL },
   { method: 'PATCH', path: `${P}/account/me`, roles: OWNER },
   { method: 'GET', path: `${P}/account/usage`, roles: ALL },
+  { method: 'GET', path: `${P}/account/whatsapp-bot`, roles: OWNER },
+  { method: 'PUT', path: `${P}/account/whatsapp-bot`, roles: OWNER, body: () => ({ enabled: false }) },
 
   { method: 'GET', path: `${P}/system-logs`, roles: OWNER },
   { method: 'POST', path: `${P}/analytics/track`, roles: ALL, body: () => ({ events: [{ event_type: 'feature_used', feature_key: 'dashboard_view', session_id: 'sess-registry-0001' }] }) },

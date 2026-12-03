@@ -14,6 +14,8 @@ UTR_LABEL = re.compile(
     r"\s*[:\-#.]?\s*(\d[\d ]{9,18}\d)",
     re.IGNORECASE,
 )
+# A UPI id (VPA) such as owner@okicici. An email address has a dot in the part after the @, a VPA does not.
+UPI_ID_RE = re.compile(r"(?<![\w.@-])([A-Za-z0-9][\w.\-]{1,63}@[A-Za-z][A-Za-z0-9]{1,29})(?![\w.@-])")
 BARE_12 = re.compile(r"(?<!\d)(\d{12})(?!\d)")
 AMOUNT_RE = re.compile(r"(?:₹|Rs\.?|INR|Rupees?)\s*([0-9][0-9,]*(?:\.\d{1,2})?)", re.IGNORECASE)
 AMOUNT_HINT = re.compile(r"paid|sent|amount|debited|transferred|payment", re.IGNORECASE)
@@ -71,6 +73,11 @@ def extract_payment(lines, ocr_conf=0.9):
     else:
         status, status_conf = "unknown", 0.3
 
+    upi_id = None
+    for m in UPI_ID_RE.finditer(text):
+        upi_id = m.group(1)
+        break
+
     oc = ocr_conf if ocr_conf is not None else 0.9
     conf = {
         "utr_number": round(utr_conf * oc, 3),
@@ -81,6 +88,7 @@ def extract_payment(lines, ocr_conf=0.9):
     return {
         "utr_number": utr,
         "extracted_amount_paise": amount,
+        "upi_id": upi_id,
         "status_detected": status,
         "confidence": conf,
         "raw_lines": mask_lines(lines),

@@ -109,8 +109,41 @@ function sendTenantLoginLink(phoneE164, d, ctx) {
   return sendUtility('whatsapp.login_link_send_failed', WHATSAPP.loginLinkTemplate, phoneE164, [d.firstName, d.appUrl], ctx);
 }
 
+// Free form replies for the tenant bot. They only work inside the 24 hour window that the tenant's own message opens, which is the only
+// time the bot ever sends. Never throws: a Meta failure is logged and { sent: false } comes back.
+async function sendSession(code, payload, ctx) {
+  if (!WHATSAPP.accessToken || !WHATSAPP.phoneNumberId) return { sent: false, skipped: 'not_configured' };
+  try {
+    await postPayload(payload);
+    return { sent: true };
+  } catch (err) {
+    logSystemEvent(ctx, { source: 'whatsapp', level: 'error', code, status: 502, message: String(err && err.message).slice(0, 300) });
+    return { sent: false, error: true };
+  }
+}
+
+const toDigits = (phoneE164) => String(phoneE164).replace(/\D/g, '');
+
+function sendBotText(phoneE164, text, ctx) {
+  return sendSession('whatsapp.bot.send_failed', { messaging_product: 'whatsapp', to: toDigits(phoneE164), type: 'text', text: { body: String(text).slice(0, 4000), preview_url: false } }, ctx);
+}
+
+// An interactive list: one tap picks a row, and the reply comes back as interactive.list_reply.id.
+function sendBotMenu(phoneE164, d, ctx) {
+  return sendSession('whatsapp.bot.send_failed', {
+    messaging_product: 'whatsapp',
+    to: toDigits(phoneE164),
+    type: 'interactive',
+    interactive: {
+      type: 'list',
+      body: { text: String(d.body).slice(0, 1024) },
+      action: { button: String(d.button).slice(0, 20), sections: [{ title: String(d.title).slice(0, 24), rows: d.rows.map((r) => ({ id: r.id, title: String(r.title).slice(0, 24), description: String(r.description || '').slice(0, 72) })) }] },
+    },
+  }, ctx);
+}
+
 function whatsappConfigured() {
   return Boolean(WHATSAPP.accessToken && WHATSAPP.phoneNumberId);
 }
 
-module.exports = { sendTenantLoginLink, whatsappConfigured, sendWhatsAppOtp, sendRentDueReminder, sendPaymentReceiptConfirmation, buildPayload, bodyTemplate };
+module.exports = { sendBotText, sendBotMenu, sendTenantLoginLink, whatsappConfigured, sendWhatsAppOtp, sendRentDueReminder, sendPaymentReceiptConfirmation, buildPayload, bodyTemplate };

@@ -121,7 +121,8 @@ async function submit(token, body, file, meta) {
 }
 
 // The one claim path. link is { owner_account_id, tenancy_id, rent_paise, link_id } (link_id is null for the signed in tenant app).
-async function submitFor(link, body, file, meta, { channel = 'web_link', actorUserId = null, actorRole = null } = {}) {
+// screenshotKey: a picture the caller already stored (the WhatsApp bot does, so it can keep it between two chat messages). The caller owns it: it is never deleted here.
+async function submitFor(link, body, file, meta, { channel = 'web_link', actorUserId = null, actorRole = null, screenshotKey = null } = {}) {
   const a = link.owner_account_id;
   const input = body && typeof body === 'object' ? body : {};
   for (const key of Object.keys(input)) {
@@ -140,7 +141,7 @@ async function submitFor(link, body, file, meta, { channel = 'web_link', actorUs
     if (!ext) throw propError(400, 'screenshot must be a jpeg, png or webp picture');
   }
 
-  let key = null;
+  let key = screenshotKey || null;
   let submissionId = null;
   try {
     if (ext) key = await getStorage().put(file.buffer, ext);
@@ -171,12 +172,12 @@ async function submitFor(link, body, file, meta, { channel = 'web_link', actorUs
       if (link.link_id) await conn.query('UPDATE `pay_link` SET `last_used_at` = UTC_TIMESTAMP() WHERE `id` = ? AND `owner_account_id` = ?', [link.link_id, a]);
       await audit.recordStrict({ ownerAccountId: a, actorUserId, actorRole, ip: meta.ip || null, userAgent: meta.userAgent || null, requestId: meta.requestId || null }, {
         action: ACTIONS.PAYMENT_SUBMISSION_CREATE, entityType: 'payment_submission', entityPublicId: publicId, propertyPublicId: t.property_public_id,
-        summary: `A tenant sent a payment claim of ${rupees(amount)} ${channel === 'tenant_app' ? 'from the tenant app' : 'through the payment link'} (UTR ending ${utr.slice(-4)}${key ? ', with a screenshot' : ''})`,
+        summary: `A tenant sent a payment claim of ${rupees(amount)} ${channel === 'tenant_app' ? 'from the tenant app' : channel === 'whatsapp' ? 'on WhatsApp' : 'through the payment link'} (UTR ending ${utr.slice(-4)}${key ? ', with a screenshot' : ''})`,
         changes: { channel: { from: null, to: channel }, amount_paise: { from: null, to: amount } },
       }, conn);
     });
   } catch (err) {
-    if (key) await getStorage().delete(key).catch(() => {});
+    if (key && key !== screenshotKey) await getStorage().delete(key).catch(() => {});
     throw err;
   }
   return { received: true, status: 'pending_verification', amount_paise: amount, utr_number: redactUtr(utr), public_id: submissionId };

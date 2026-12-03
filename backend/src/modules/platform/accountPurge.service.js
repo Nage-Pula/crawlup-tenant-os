@@ -31,7 +31,7 @@ const ACCOUNT_TABLES = [
   'import_row', 'import_mapping_pref', 'import_batch', 'opening_entry',
   'utility_charge_link', 'utility_bill', 'meter_reading', 'utility_account',
   'payment_submission', 'pay_link', 'payment_allocation', 'payment_reversal', 'payment',
-  'tenancy_deposit_deduction', 'rent_charge', 'tenancy_rent_change', 'tenancy_extra', 'tenancy_occupant', 'tenancy', 'tenant', 'receipt_counter',
+  'vacate_notice', 'tenancy_deposit_deduction', 'rent_charge', 'tenancy_rent_change', 'tenancy_extra', 'tenancy_occupant', 'tenancy', 'tenant', 'receipt_counter',
   'sharing_rent', 'recurring_charge_default', 'rent_reminder_log', 'property_config',
   'bed', 'room', 'meter_group', 'floor', 'building', 'property',
   'px_analytics_event', 'activity_log', 'system_event_log', 'owner_registration', 'user',
@@ -47,7 +47,19 @@ async function counts(conn, accountId) {
     units: await one('SELECT COUNT(*) AS c FROM `room` WHERE `owner_account_id` = ?'),
     tenants: await one('SELECT COUNT(*) AS c FROM `tenant` WHERE `owner_account_id` = ?'),
     payments: await one('SELECT COUNT(*) AS c FROM `payment` WHERE `owner_account_id` = ?'),
+    rent_charges: await one('SELECT COUNT(*) AS c FROM `rent_charge` WHERE `owner_account_id` = ?'),
+    utility_bills: await one('SELECT COUNT(*) AS c FROM `utility_bill` WHERE `owner_account_id` = ?'),
+    requests: await one('SELECT COUNT(*) AS c FROM `tenant_request` WHERE `owner_account_id` = ?'),
   };
+}
+
+// What a delete would wipe, shown in the confirmation window before anything is removed. Read only.
+async function preview(publicId) {
+  if (!isUuid(publicId)) throw propError(404, 'account not found');
+  const [[a]] = await pool.query('SELECT `id`, `public_id`, `name` FROM `owner_account` WHERE `public_id` = ? LIMIT 1', [publicId.toLowerCase()]);
+  if (!a) throw propError(404, 'account not found');
+  const c = await counts(pool, a.id);
+  return { account_public_id: a.public_id, name: a.name, counts: c, records: Object.values(c).reduce((x, y) => x + y, 0) };
 }
 
 async function deleteAccount(admin, publicId, body) {
@@ -70,6 +82,8 @@ async function deleteAccount(admin, publicId, body) {
       for (const r of rows) if (typeof r.k === 'string' && KEY.test(r.k)) keys.push(r.k);
     }
     await conn.query('DELETE FROM `platform_impersonation` WHERE `account_id` = ?', [a.id]);
+    // WhatsApp bot chat state hangs off the tenant (no owner column), so it goes first, through the tenant.
+    await conn.query('DELETE s FROM `whatsapp_bot_session` s JOIN `tenant` t ON t.id = s.tenant_id WHERE t.owner_account_id = ?', [a.id]);
     for (const table of ACCOUNT_TABLES) await conn.query(`DELETE FROM \`${table}\` WHERE \`owner_account_id\` = ?`, [a.id]);
     await conn.query('DELETE FROM `owner_account` WHERE `id` = ?', [a.id]);
     await pa.record(conn, { adminId: admin.id, action: pa.ACTIONS.ACCOUNT_DELETED, targetAccountId: null, reason, meta: { account_public_id: a.public_id, plan: a.plan, removed: before, files: keys.length } });
@@ -87,4 +101,4 @@ async function deleteAccount(admin, publicId, body) {
   return { deleted: true, account_public_id: done.publicId, removed: done.before, files: { removed, failed } };
 }
 
-module.exports = { deleteAccount, ACCOUNT_TABLES };
+module.exports = { deleteAccount, preview, ACCOUNT_TABLES };

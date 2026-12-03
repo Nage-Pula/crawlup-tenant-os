@@ -28,6 +28,7 @@ router.post('/accounts', auth.requirePlatformAdmin, handle((req) => svc.createAc
 router.get('/accounts/:accountId', auth.requirePlatformAdmin, handle((req) => svc.getAccount(req.admin, req.params.accountId)));
 router.patch('/accounts/:accountId', auth.requirePlatformAdmin, handle((req) => svc.updateAccount(req.admin, req.params.accountId, req.body)));
 router.delete('/accounts/:accountId', auth.requirePlatformAdmin, handle((req) => require('./accountPurge.service').deleteAccount(req.admin, req.params.accountId, req.body)));
+router.get('/accounts/:accountId/delete-preview', auth.requirePlatformAdmin, handle((req) => require('./accountPurge.service').preview(req.params.accountId)));
 router.get('/logs', auth.requirePlatformAdmin, handle((req) => require('./platformLogs.service').listLogs(req.admin, req.query)));
 router.post('/accounts/:accountId/impersonate', auth.requirePlatformAdmin, handle((req) => svc.startImpersonation(req.admin, req.params.accountId, req.body), 201));
 router.get('/audit', auth.requirePlatformAdmin, handle((req) => svc.listAudit(req.admin, req.query)));

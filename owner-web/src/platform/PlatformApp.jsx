@@ -4,7 +4,7 @@ import { lazy, Suspense, useEffect, useState } from 'react';
 const ProductHealth = lazy(() => import('./ProductHealth.jsx'));
 import { Link, NavLink, Navigate, Route, Routes, useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { clearPlatformToken, createAccount, getAccount, getPlatformToken, getStats, listAccounts, listAudit, listLeads, listRegistrations, listUsers, platformLogin, platformForgotPassword, deleteAccount, listLogs, resetAuthenticator, setPlatformToken, startSupport, updateAccount, updateUser } from './api.js';
+import { clearPlatformToken, createAccount, getAccount, getPlatformToken, getStats, listAccounts, listAudit, listLeads, listRegistrations, listUsers, platformLogin, platformForgotPassword, deleteAccount, listLogs, previewDelete, resetAuthenticator, setPlatformToken, startSupport, updateAccount, updateUser } from './api.js';
 import QRCode from 'qrcode';
 import AuthenticatorQr from '../components/AuthenticatorQr.jsx';
 import { setToken } from '../api/client.js';
@@ -19,6 +19,7 @@ import ErrorState from '../components/ErrorState.jsx';
 import { Dialog } from '../components/Dialog.jsx';
 import { ScreenSkeleton } from '../components/Spinner.jsx';
 import SettingsPage from './RuntimeSettings.jsx';
+import './platform.css';
 
 const when = (iso) => (iso ? new Date(iso).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : '');
 
@@ -26,7 +27,7 @@ function Shell({ children, onSignOut }) {
   return (
     <div className="plat">
       <header className="plat-bar">
-        <strong className="plat-brand">CrawlUP Platform</strong>
+        <strong className="plat-brand"><span className="plat-logo" aria-hidden="true">C</span>CrawlUP Platform<span className="plat-pill-live">Super Admin</span></strong>
         <nav className="plat-nav" aria-label="Platform">
           <NavLink to="/platform" end>Accounts</NavLink>
           <NavLink to="/platform/registrations">Registrations</NavLink>
@@ -56,9 +57,9 @@ function Login({ onSignedIn }) {
   const [notice, setNotice] = useState('');
   const sixDigits = (e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6));
   const signIn = useMutation({
-    mutationFn: () => platformLogin({ email: email.trim(), password, code }),
+    mutationFn: () => platformLogin({ email: email.trim(), password, code: code.replace(/\s/g, '') }),
     onSuccess: (r) => { setPlatformToken(r.token); onSignedIn(); },
-    onError: (e) => setError(e.status === 429 ? 'Too many attempts. Try again later.' : e.status === 401 ? 'Those details are not right, or the code has expired.' : e.message),
+    onError: (e) => setError(e.status === 429 ? 'Too many attempts. Try again later.' : e.status === 401 ? 'Those details are not right, or the code has expired. Check the email, the password and a fresh 6 digit code.' : e.status === 404 ? 'Platform sign in is switched off on this server (PLATFORM_ADMIN_ENABLED).' : e.message),
   });
   const reset = useMutation({
     mutationFn: () => platformForgotPassword({ email: email.trim(), code, new_password: newPassword }),
@@ -69,6 +70,7 @@ function Login({ onSignedIn }) {
     <div className="plat plat-login">
       {mode === 'login' ? (
         <form className="card plat-form" onSubmit={(e) => { e.preventDefault(); setError(''); setNotice(''); signIn.mutate(); }}>
+          <span className="plat-logo plat-logo-lg" aria-hidden="true">C</span>
           <h1 style={{ fontSize: 22 }}>CrawlUP Platform</h1>
           <p className="muted">Staff sign in with your email, your password and the 6 digit code from your authenticator app.</p>
           {notice ? <p className="muted" role="status">{notice}</p> : null}
@@ -91,6 +93,36 @@ function Login({ onSignedIn }) {
           <button type="button" className="link-btn" onClick={() => { setMode('login'); setError(''); setCode(''); setNewPassword(''); }}>Back to sign in</button>
         </form>
       )}
+    </div>
+  );
+}
+
+const PLAN_CLASS = { pro: 'pro', enterprise: 'pro', free: 'starter', trial: 'trial' };
+function PlanPill({ plan }) { return <span className={`plat-plan ${PLAN_CLASS[plan] || 'starter'}`}>{plan}</span>; }
+function StatusPill({ status }) { return <span className={`plat-plan ${status === 'active' ? 'ok' : 'expired'}`}>{status === 'active' ? 'active' : status}</span>; }
+
+// Real numbers only, from /platform/stats. Revenue is not tracked in the database, so the violet card counts paying (Pro) accounts instead.
+function Kpis({ s }) {
+  const by = s.accounts.by_plan_status;
+  const sum = (f) => by.filter(f).reduce((t, r) => t + r.count, 0);
+  const pro = sum((r) => (r.plan === 'pro' || r.plan === 'enterprise') && r.status === 'active');
+  const attention = sum((r) => r.status !== 'active') + s.open_support_sessions;
+  const cards = [
+    { cls: 'blue', icon: '👥', name: 'Owners / subscriptions', value: s.accounts.total, sub: `${s.users} people in total` },
+    { cls: 'green', icon: '🏢', name: 'Properties & units', value: `${s.properties} / ${s.units}`, sub: `${s.tenants} tenants, ${s.active_tenancies} active tenancies` },
+    { cls: 'violet', icon: '💎', name: 'Paying accounts (Pro+)', value: pro, sub: `${sum((r) => r.plan === 'trial')} on trial` },
+    { cls: 'amber', icon: '⚠️', name: 'Needs attention', value: attention, sub: `${sum((r) => r.status !== 'active')} not active, ${s.open_support_sessions} support sessions` },
+  ];
+  return (
+    <div className="plat-kpis">
+      {cards.map((c) => (
+        <div key={c.name} className={`plat-kpi ${c.cls}`}>
+          <span className="plat-kpi-icon" aria-hidden="true">{c.icon}</span>
+          <span className="plat-kpi-name">{c.name}</span>
+          <span className="plat-kpi-value">{c.value}</span>
+          <span className="plat-kpi-sub">{c.sub}</span>
+        </div>
+      ))}
     </div>
   );
 }
@@ -148,19 +180,21 @@ function Accounts() {
   const [plan, setPlan] = useState('');
   const [status, setStatus] = useState('');
   const [dq, setDq] = useState('');
+  const [deleting, setDeleting] = useState(null);
   useEffect(() => { const t = setTimeout(() => setDq(q.trim()), 300); return () => clearTimeout(t); }, [q]);
   const accounts = useQuery({ queryKey: ['plat-accounts', dq, plan, status], queryFn: () => listAccounts({ q: dq, plan, status, limit: 50 }) });
   const stats = useQuery({ queryKey: ['plat-stats'], queryFn: getStats });
   return (
     <div className="stack plat-stack">
       <div className="row between plat-head">
-        <h1 style={{ fontSize: 22 }}>Accounts</h1>
+        <h1 style={{ fontSize: 22 }}>Overview</h1>
         <Button onClick={() => setInviting(true)}>Open account for a host</Button>
       </div>
       {inviting ? <InviteDialog onClose={() => setInviting(false)} /> : null}
-      {stats.data ? <p className="muted">{stats.data.accounts.total} accounts, {stats.data.properties} properties, {stats.data.tenants} tenants, {stats.data.active_tenancies} active tenancies. {stats.data.open_support_sessions} open support sessions.</p> : null}
+      {deleting ? <DeleteDialog account={deleting} onClose={() => setDeleting(null)} /> : null}
+      {stats.data ? <Kpis s={stats.data} /> : null}
       {stats.data ? (
-        <div className="plat-list">
+        <div className="plat-list plat-quick">
           <Link to="/platform/registrations" className="plat-row"><span className="plat-name">New registrations</span><span className="plat-badges"><Badge tone="paid">{stats.data.registrations_7d} in 7 days</Badge><Badge>{stats.data.registrations_total} total</Badge></span></Link>
           <Link to="/platform/users" className="plat-row"><span className="plat-name">People</span><span className="muted plat-counts">{stats.data.users} people, {stats.data.users_with_authenticator} with an authenticator app</span></Link>
           <Link to="/platform/leads" className="plat-row"><span className="plat-name">Leads</span><span className="muted plat-counts">{stats.data.leads_total} enquiries from the site</span></Link>
@@ -172,14 +206,24 @@ function Accounts() {
       {accounts.isPending ? <ScreenSkeleton /> : accounts.isError ? <ErrorState error={accounts.error} onRetry={() => accounts.refetch()} /> : accounts.data.items.length === 0 ? (
         <EmptyState icon="search" title="No accounts" text="No account matches." />
       ) : (
-        <div className="plat-list">
-          {accounts.data.items.map((a) => (
-            <Link key={a.public_id} to={`/platform/accounts/${a.public_id}`} className="plat-row">
-              <span className="plat-name wrap-any">{a.name}</span>
-              <span className="plat-badges"><Badge tone={a.status === 'active' ? 'paid' : 'overdue'}>{a.status}</Badge><Badge>{a.plan}</Badge></span>
-              <span className="muted plat-counts">{a.counts.properties} properties, {a.counts.units} units, {a.counts.tenants} tenants, {a.counts.users} users</span>
-            </Link>
-          ))}
+        <div className="plat-table-wrap">
+          <table className="plat-table">
+            <thead><tr><th>Account</th><th>Plan</th><th>Status</th><th className="num">Properties</th><th className="num">Units</th><th className="num">Tenants</th><th className="num">Users</th><th><span className="sr-only">Actions</span></th></tr></thead>
+            <tbody>
+              {accounts.data.items.map((a) => (
+                <tr key={a.public_id}>
+                  <td className="plat-cell-name"><Link to={`/platform/accounts/${a.public_id}`} className="wrap-any">{a.name}</Link></td>
+                  <td><PlanPill plan={a.plan} /></td>
+                  <td><StatusPill status={a.status} /></td>
+                  <td className="num">{a.counts.properties}</td><td className="num">{a.counts.units}</td><td className="num">{a.counts.tenants}</td><td className="num">{a.counts.users}</td>
+                  <td className="plat-actions">
+                    <Link className="btn ghost plat-mini" to={`/platform/accounts/${a.public_id}`}>Open</Link>
+                    <button type="button" className="plat-mini plat-danger" onClick={() => setDeleting(a)}>Delete Account &amp; All Data</button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
       )}
     </div>
@@ -224,29 +268,51 @@ function SupportDialog({ account, onClose }) {
   );
 }
 
+// Two steps. 1: exactly what will be wiped (counts from the server) and a reason. 2: type the phrase. Nothing is deleted before step 2.
 function DeleteDialog({ account, onClose }) {
   const qc = useQueryClient();
   const navigate = useNavigate();
   const phrase = `DELETE ${account.name}`;
+  const [step, setStep] = useState(1);
   const [confirm, setConfirm] = useState('');
   const [reason, setReason] = useState('');
   const [error, setError] = useState('');
+  const pv = useQuery({ queryKey: ['plat-delete-preview', account.public_id], queryFn: () => previewDelete(account.public_id) });
   const del = useMutation({
     mutationFn: () => deleteAccount(account.public_id, { confirm, reason: reason.trim() }),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ['plat-accounts'] }); navigate('/platform', { replace: true }); },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['plat-accounts'] }); qc.invalidateQueries({ queryKey: ['plat-stats'] }); onClose(); navigate('/platform', { replace: true }); },
     onError: (e) => setError(e.message),
   });
+  const c = pv.data ? pv.data.counts : null;
+  const rows = c ? [['People', c.users], ['Properties', c.properties], ['Units', c.units], ['Tenants', c.tenants], ['Rent charges', c.rent_charges], ['Payments', c.payments], ['Utility bills', c.utility_bills], ['Requests', c.requests]] : [];
   return (
-    <Dialog title="Delete this subscription" onClose={onClose} busy={del.isPending}>
+    <Dialog title={`Delete account & all data (step ${step} of 2)`} onClose={onClose} busy={del.isPending}>
       <div className="stack">
-        <div className="notice amber"><strong>This permanently deletes {account.name}: {account.counts.properties} properties, {account.counts.tenants} tenants, {account.counts.users} people and all their data and files.</strong></div>
-        <Field label="Reason" hint="Goes in the platform audit. 5 to 200 characters." maxLength={200} value={reason} onChange={(e) => setReason(e.target.value)} />
-        <Field label={`Type exactly: ${phrase}`} autoComplete="off" autoCapitalize="off" spellCheck={false} value={confirm} onChange={(e) => setConfirm(e.target.value)} />
-        {error ? <p className="field-error" role="alert">{error}</p> : null}
-        <div className="row" style={{ flexWrap: 'wrap', gap: 10 }}>
-          <Button disabled={del.isPending || confirm !== phrase || reason.trim().length < 5} onClick={() => { setError(''); del.mutate(); }}>{del.isPending ? 'Deleting' : 'Delete everything'}</Button>
-          <Button variant="ghost" onClick={onClose} disabled={del.isPending}>Cancel</Button>
-        </div>
+        <div className="notice amber"><strong>This permanently deletes {account.name} and everything in it, including stored files. It cannot be undone.</strong></div>
+        {pv.isPending ? <p className="muted" aria-busy="true">Counting what will be removed</p> : pv.isError ? <p className="field-error" role="alert">{pv.error.message}</p> : (
+          <>
+            <dl className="plat-wipe">{rows.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
+            <p className="muted"><strong>{pv.data.records}</strong> records in total will be wiped.</p>
+          </>
+        )}
+        {step === 1 ? (
+          <>
+            <Field label="Reason" hint="Goes in the platform audit. 5 to 200 characters." maxLength={200} value={reason} onChange={(e) => setReason(e.target.value)} />
+            <div className="row" style={{ flexWrap: 'wrap', gap: 10 }}>
+              <Button disabled={!pv.data || reason.trim().length < 5} onClick={() => setStep(2)}>Continue</Button>
+              <Button variant="ghost" onClick={onClose}>Cancel</Button>
+            </div>
+          </>
+        ) : (
+          <>
+            <Field label={`Type exactly: ${phrase}`} autoComplete="off" autoCapitalize="off" spellCheck={false} value={confirm} onChange={(e) => setConfirm(e.target.value)} />
+            {error ? <p className="field-error" role="alert">{error}</p> : null}
+            <div className="row" style={{ flexWrap: 'wrap', gap: 10 }}>
+              <Button disabled={del.isPending || confirm !== phrase} onClick={() => { setError(''); del.mutate(); }}>{del.isPending ? 'Deleting' : 'Delete everything'}</Button>
+              <Button variant="ghost" onClick={() => setStep(1)} disabled={del.isPending}>Back</Button>
+            </div>
+          </>
+        )}
       </div>
     </Dialog>
   );

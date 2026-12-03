@@ -32,6 +32,7 @@ const qs = (p) => { const e = Object.entries(p).filter(([, v]) => v !== undefine
 export const platformLogin = (body) => call('POST', '/auth/login', body);
 export const platformForgotPassword = (body) => call('POST', '/auth/forgot-password', body);
 export const deleteAccount = (id, body) => call('DELETE', `/accounts/${id}`, body);
+export const previewDelete = (id) => call('GET', `/accounts/${id}/delete-preview`);
 export const listLogs = (p) => call('GET', `/logs${qs(p)}`);
 export const listAccounts = (p) => call('GET', `/accounts${qs(p)}`);
 export const getAccount = (id) => call('GET', `/accounts/${id}`);

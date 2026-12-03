@@ -21,6 +21,7 @@ const STAFF_CANNOT = Object.freeze([
   { text: 'End a tenancy', routes: ['POST /tenancies/:tenancyId/end'] },
   { text: 'Archive or restore a tenant', routes: ['POST /tenants/:tenantId/archive', 'POST /tenants/:tenantId/restore'] },
   { text: 'Switch the tenant app on or off for a tenant', routes: ['POST /tenants/:tenantId/app-access/enable', 'POST /tenants/:tenantId/app-access/disable', 'POST /tenants/:tenantId/app-access/invite', 'POST /tenants/:tenantId/app-access/regenerate-password', 'POST /tenants/:tenantId/app-access/send-login-link', 'PUT /tenants/:tenantId/self-edit'] },
+  { text: 'Switch the WhatsApp tenant bot on or off, and see what it did', routes: ['GET /account/whatsapp-bot', 'PUT /account/whatsapp-bot'] },
   { text: 'See the Activity log', routes: ['GET /activity'] },
   { text: 'See the System logs', routes: ['GET /system-logs'] },
   { text: 'Change settings (property settings and UPI details)', routes: ['PATCH /properties/:propertyId/config', 'PATCH /account/me'] },

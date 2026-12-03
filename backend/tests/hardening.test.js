@@ -140,6 +140,7 @@ describe('the database and the trail', () => {
     webhook_event: 'one row per delivered provider event so a redelivery is ignored, never returned (used by brick P2)',
     system_runtime_setting: 'the settings vault, one row per setting key (the key is the identity), served only to platform admins as a masked list',
     rent_reminder_log: 'one row per tenancy and IST day (unique on both), the idempotency record of the reminder job, never returned',
+    whatsapp_bot_session: 'one row per tenant phone, the multi step state of the WhatsApp bot (the phone is the key), never returned',
     px_analytics_event: 'raw product analytics events, written in batches and only ever read as counts by the analytics endpoints, pruned after 180 days',
   };
 

@@ -151,3 +151,10 @@ def test_name_noisy_or_empty_input_is_blank_not_garbage():
 def test_name_low_confidence_is_blank():
     r = x.extract_id_card(PAN_REAL_LAYOUT, 0.5)
     assert r["full_name"] == "" and r["id_last4"] == "999Z" and r["id_type"] == "pan"
+
+
+def test_payment_upi_id_is_read_and_an_email_is_not():
+    r = x.extract_payment(["Paid to Sri Lakshmi", "rent.owner@okicici", "Rs 15,000", "UTR: 432198765012"], 0.95)
+    assert r["upi_id"] == "rent.owner@okicici"
+    assert x.extract_payment(["mail a.b@gmail.com", "Rs 5"], 0.9)["upi_id"] is None
+    assert x.extract_payment(["blurry", "text"], 0.4)["upi_id"] is None

@@ -5,6 +5,7 @@
 const crypto = require('crypto');
 const { WHATSAPP } = require('../../config/env');
 const { logSystemEvent } = require('../syslog/systemLog.service');
+const bot = require('../whatsapp_bot/bot.service');
 
 const STATUSES = ['sent', 'delivered', 'read', 'failed', 'deleted', 'warning'];
 
@@ -69,21 +70,23 @@ function logInbound(m) {
   });
 }
 
-// Never throws. Called after the 200 has gone out.
+// Never throws. Called after the 200 has gone out. Resolves when the tenant bot has finished with every inbound message (the route ignores it, tests wait on it).
 function processPayload(body) {
+  const work = [];
   try {
-    if (!body || typeof body !== 'object' || !Array.isArray(body.entry)) return;
+    if (!body || typeof body !== 'object' || !Array.isArray(body.entry)) return Promise.resolve();
     for (const entry of body.entry) {
       for (const change of (entry && Array.isArray(entry.changes) ? entry.changes : [])) {
         const value = change && change.value;
         if (!value || typeof value !== 'object') continue;
         for (const s of (Array.isArray(value.statuses) ? value.statuses : [])) if (s && typeof s === 'object') logStatus(s);
-        for (const m of (Array.isArray(value.messages) ? value.messages : [])) logInbound(m);
+        for (const m of (Array.isArray(value.messages) ? value.messages : [])) { logInbound(m); work.push(bot.handleInbound(m)); }
       }
     }
   } catch (err) {
     console.warn(`whatsapp webhook processing failed name=${err && err.name}`);
   }
+  return Promise.all(work).then(() => undefined, () => undefined);
 }
 
 module.exports = { handshake, checkSignature, processPayload, maskPhone };

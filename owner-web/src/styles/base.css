@@ -5511,3 +5511,52 @@ a.pay-row {
 
 /* The "see all imports" link in a hint line keeps a full tap area. */
 .imp-hint a { display: inline-flex; align-items: center; min-height: var(--tap); min-width: var(--tap); }
+
+/* WhatsApp tenant bot card (Integrations). Rows wrap below 360px so nothing scrolls sideways at 320px. */
+.bot-activity-title {
+  font-size: 15px;
+  margin: 4px 0 0;
+}
+
+.bot-activity {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.bot-activity-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 2px 12px;
+  min-width: 0;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--line, rgba(127, 127, 127, 0.25));
+}
+
+.bot-activity-row:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+
+.bot-activity-row.is-warn strong {
+  color: var(--red-text, #9b1c1c);
+}
+
+.bot-activity-text {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 200px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.bot-activity-time {
+  flex: none;
+  font-size: 13px;
+}
