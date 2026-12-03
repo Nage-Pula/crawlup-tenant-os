@@ -42,7 +42,12 @@ jobs:
         working-directory: backend
         run: |
           npm ci
-          node --test tests/auth-flow.test.js tests/whatsapp_bot.test.js
+          # `npm test` would do this as its pretest step; running node --test directly skips it, so create and migrate the test database here.
+          node tests/setup.js
+          node --test --test-concurrency=1 \
+            tests/auth-flow.test.js \
+            tests/whatsapp_bot.test.js \
+            tests/platform_manage.test.js
       - name: Owner web build
         working-directory: owner-web
         run: |
