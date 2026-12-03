@@ -7,9 +7,13 @@ import { PHONE_MESSAGE, normalizePhone, phoneHint } from '../lib/phone.js';
 import Button from '../components/Button.jsx';
 import Field from '../components/Field.jsx';
 import Icon from '../components/Icon.jsx';
-import AuthLayout from '../components/AuthLayout.jsx';
+import CrawlupLogo from '../components/CrawlupLogo.jsx';
+import FloatingWhatsApp from '../components/FloatingWhatsApp.jsx';
+import { AUTH_SUPPORT } from '../lib/authSupport.js';
 import GoogleButton from '../components/GoogleButton.jsx';
 import { isStandalone } from '../lib/pwa.js';
+import { useInstall } from '../lib/install.js';
+import '../styles/login-classic.css';
 import { returnFrom } from '../lib/returnTo.js';
 
 const METHOD_LABEL = { whatsapp_otp: 'A code on WhatsApp', totp: 'My authenticator app' };
@@ -34,6 +38,7 @@ export default function Login() {
   const [sent, setSent] = useState(false);
   const [code, setCode] = useState('');
   const [trust, setTrust] = useState(false);
+  const { canInstall, promptInstall } = useInstall();
   const notice = location.state && location.state.notice;
   const from = returnFrom(location);
 
@@ -117,96 +122,160 @@ export default function Login() {
   }
 
   return (
-    <AuthLayout back={isStandalone() ? null : { to: '/', label: 'Back to Tenant OS' }} label="Log in">
-      <div className="auth-mode-tabs" role="tablist" aria-label="Login portal type">
-        <span role="tab" aria-selected="true" className="auth-mode-tab on">Host Login</span>
-        <a role="tab" aria-selected="false" className="auth-mode-tab" href={TENANT_LOGIN_URL}>Tenant Login</a>
-      </div>
+    <div className="login-classic">
+      <div className="app-column auth-split">
+        <div className="auth-page">
+          <header className="auth-hero" data-overlap-ok="the card below is meant to tuck under the rounded hero; the guard still checks the hero content against it">
+            {isStandalone() ? null : (
+              <Link to="/" className="icon-btn glass auth-back" aria-label="Back to home">
+                <Icon name="chevronLeft" />
+              </Link>
+            )}
+            <Link to="/" className="auth-back-link">
+              ← Back to Tenant OS
+            </Link>
+            <div className="logo-box logo-svg">
+              <CrawlupLogo variant="tenant" height={40} />
+            </div>
+            <h1 className="hero-mobile">Host Portal</h1>
+            <p className="hero-mobile">Log in with your mobile number</p>
+            <div className="brand-copy auth-animate-in">
+              <h2>PG and rental management</h2>
+              <p>Rooms, beds, tenants and rent in one place, built for hosts &amp; owners in India.</p>
+            </div>
+            <div className="auth-float-widgets auth-animate-in" aria-hidden="true">
+              <div className="auth-widget w-green">
+                <span className="widget-dot green" />
+                <span>Live Occupancy Pulse • Real-time bed &amp; flat status</span>
+              </div>
+              <div className="auth-widget w-blue">
+                <span className="widget-dot blue" />
+                <span>Instant UPI Verification • 12-Digit AI OCR</span>
+              </div>
+              <div className="auth-widget w-orange">
+                <span className="widget-dot orange" />
+                <span>WhatsApp Automation • Zero Tenant App Needed</span>
+              </div>
+            </div>
+          </header>
 
-      <div className="card-title auth-animate-in">
-        <h1>{second ? 'One more step' : 'Host Login'}</h1>
-        <p>{second ? 'Confirm it is you to finish logging in.' : 'Log in with your host mobile number and password'}</p>
-      </div>
+          <section className="auth-card glass-auth-card" aria-label="Log in">
+          <div className="auth-mode-tabs" role="tablist" aria-label="Login portal type">
+            <span role="tab" aria-selected="true" className="auth-mode-tab on">Host Login</span>
+            <a role="tab" aria-selected="false" className="auth-mode-tab" href={TENANT_LOGIN_URL}>Tenant Login</a>
+          </div>
 
-      {notice ? <div className="inline-info" role="status">{notice}</div> : null}
-      {error ? <div className="inline-error" role="alert">{error}</div> : null}
+          <div key={second ? 'second' : 'host'} className="card-title auth-animate-in">
+            <h1>{second ? 'One more step' : 'Host Login'}</h1>
+            <p>{second ? 'Confirm it is you to finish logging in.' : 'Log in with your host mobile number and password'}</p>
+          </div>
 
-      {accounts ? (
-        <div className="stack">
-          <h2 style={{ fontSize: 18 }}>Choose an account</h2>
-          <p className="muted">This phone number belongs to more than one account.</p>
-          {accounts.map((a) => (
-            <Button key={a.public_id} variant="ghost" block disabled={busy} onClick={() => chooseAccount(a.public_id)}>
-              {a.name}{a.role ? ` (${a.role})` : ''}
-            </Button>
-          ))}
-          <button type="button" className="link-btn" onClick={() => { setAccounts(null); setPending(null); }}>Back</button>
-        </div>
-      ) : second ? (
-        <form className="stack" onSubmit={verifySecond} noValidate>
-          {second.methods.length > 1 ? (
-            <fieldset className="stack" style={{ border: 0, padding: 0, margin: 0 }}>
-              <legend className="muted" style={{ marginBottom: 6 }}>How do you want to confirm?</legend>
-              {second.methods.map((m) => (
-                <label key={m} className="imp-check" style={{ alignItems: 'flex-start' }}>
-                  <input type="radio" name="second-method" checked={method === m} onChange={() => { setMethod(m); setSent(false); setCode(''); setError(''); }} />
-                  <span><strong>{METHOD_LABEL[m]}</strong></span>
-                </label>
+          {notice ? <div className="inline-info" role="status">{notice}</div> : null}
+          {error ? <div className="inline-error" role="alert">{error}</div> : null}
+
+          {accounts ? (
+            <div className="stack">
+              <h2 style={{ fontSize: 18 }}>Choose an account</h2>
+              <p className="muted">This phone number belongs to more than one account.</p>
+              {accounts.map((a) => (
+                <Button key={a.public_id} variant="ghost" block disabled={busy} onClick={() => chooseAccount(a.public_id)}>
+                  {a.name}{a.role ? ` (${a.role})` : ''}
+                </Button>
               ))}
-            </fieldset>
-          ) : null}
-          {method === 'whatsapp_otp' && !sent ? (
-            <>
-              <p className="muted">We will send one 6 digit code to your WhatsApp number.</p>
-              <Button type="button" block disabled={busy} onClick={sendWhatsapp}>{busy ? 'Please wait' : 'Send the code'}</Button>
-            </>
-          ) : null}
-          {method === 'totp' || (method === 'whatsapp_otp' && sent) ? (
-            <>
-              <Field label={method === 'totp' ? 'Code from your authenticator app' : 'Code from WhatsApp'} autoComplete="one-time-code" autoCapitalize="characters" maxLength={12}
-                inputMode={method === 'totp' ? 'text' : 'numeric'} placeholder={method === 'totp' ? '123456 or a recovery code' : '123456'} value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} />
-              <label className="imp-check"><input type="checkbox" checked={trust} onChange={(e) => setTrust(e.target.checked)} /><span>Trust this device for 30 days</span></label>
-              {method === 'totp' ? <p className="muted" style={{ fontSize: 14 }}>Lost your phone? Type one of your 8 recovery codes (like ABCD-EFGH).</p> : null}
-              <Button type="submit" block disabled={busy}>{busy ? 'Please wait' : 'Confirm and log in'}</Button>
-              {method === 'whatsapp_otp' ? <button type="button" className="link-btn" disabled={busy} onClick={sendWhatsapp}>Send a new code</button> : null}
-            </>
-          ) : null}
-          <button type="button" className="link-btn" onClick={() => { cancelSecondFactor(); setSecond(null); setError(''); setPassword(''); }}>Start again</button>
-        </form>
-      ) : (
-        <form className="stack" onSubmit={submitPassword} noValidate>
-          <Field label="Mobile number" error={phoneError}>
-            {(p) => (
-              <div className="phone-row">
-                <div className="phone-prefix" aria-hidden="true">+91</div>
-                <input {...p} className="input" type="tel" inputMode="numeric" autoComplete="tel-national" maxLength={10} placeholder="98765 43210"
-                  value={phone} onChange={(e) => setPhone(e.target.value.replace(/\D/g, ''))} />
-              </div>
-            )}
-          </Field>
-          <Field label="Password">
-            {(p) => (
-              <div className="phone-row">
-                <input {...p} className="input" type={showPassword ? 'text' : 'password'} autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
-                <button type="button" className="icon-btn" aria-label={showPassword ? 'Hide password' : 'Show password'} onClick={() => setShowPassword((v) => !v)}>
-                  <Icon name={showPassword ? 'eyeOff' : 'eye'} />
-                </button>
-              </div>
-            )}
-          </Field>
-          <Button type="submit" block disabled={busy}>
-            {busy ? 'Please wait' : 'Log in'}{busy ? null : <Icon name="arrowRight" size={20} />}
-          </Button>
-          <p style={{ textAlign: 'center', margin: 0 }}><Link to="/forgot-password" className="tap-link link-pad">Forgot password?</Link></p>
-          <GoogleButton disabled={busy} onCredential={(credential) => submitGoogle(credential)} />
-        </form>
-      )}
+              <button type="button" className="link-btn" onClick={() => { setAccounts(null); setPending(null); }}>Back</button>
+            </div>
+          ) : second ? (
+            <form className="stack" onSubmit={verifySecond} noValidate>
+              {second.methods.length > 1 ? (
+                <fieldset className="stack" style={{ border: 0, padding: 0, margin: 0 }}>
+                  <legend className="muted" style={{ marginBottom: 6 }}>How do you want to confirm?</legend>
+                  {second.methods.map((m) => (
+                    <label key={m} className="imp-check" style={{ alignItems: 'flex-start' }}>
+                      <input type="radio" name="second-method" checked={method === m} onChange={() => { setMethod(m); setSent(false); setCode(''); setError(''); }} />
+                      <span><strong>{METHOD_LABEL[m]}</strong></span>
+                    </label>
+                  ))}
+                </fieldset>
+              ) : null}
+              {method === 'whatsapp_otp' && !sent ? (
+                <>
+                  <p className="muted">We will send one 6 digit code to your WhatsApp number.</p>
+                  <Button type="button" block disabled={busy} onClick={sendWhatsapp}>{busy ? 'Please wait' : 'Send the code'}</Button>
+                </>
+              ) : null}
+              {method === 'totp' || (method === 'whatsapp_otp' && sent) ? (
+                <>
+                  <Field label={method === 'totp' ? 'Code from your authenticator app' : 'Code from WhatsApp'} autoComplete="one-time-code" autoCapitalize="characters" maxLength={12}
+                    inputMode={method === 'totp' ? 'text' : 'numeric'} placeholder={method === 'totp' ? '123456 or a recovery code' : '123456'} value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} />
+                  <label className="imp-check"><input type="checkbox" checked={trust} onChange={(e) => setTrust(e.target.checked)} /><span>Trust this device for 30 days</span></label>
+                  {method === 'totp' ? <p className="muted" style={{ fontSize: 14 }}>Lost your phone? Type one of your 8 recovery codes (like ABCD-EFGH).</p> : null}
+                  <Button type="submit" block disabled={busy}>{busy ? 'Please wait' : 'Confirm and log in'}</Button>
+                  {method === 'whatsapp_otp' ? <button type="button" className="link-btn" disabled={busy} onClick={sendWhatsapp}>Send a new code</button> : null}
+                </>
+              ) : null}
+              <button type="button" className="link-btn" onClick={() => { cancelSecondFactor(); setSecond(null); setError(''); setPassword(''); }}>Start again</button>
+            </form>
+          ) : (
+            <form className="stack" onSubmit={submitPassword} noValidate>
+              <Field label="Mobile number" error={phoneError}>
+                {(p) => (
+                  <div className="phone-row">
+                    <div className="phone-prefix" aria-hidden="true">+91</div>
+                    <input {...p} className="input" type="tel" inputMode="numeric" autoComplete="tel-national" maxLength={10} placeholder="98765 43210"
+                      value={phone} onChange={(e) => setPhone(e.target.value.replace(/\D/g, ''))} />
+                  </div>
+                )}
+              </Field>
+              <Field label="Password">
+                {(p) => (
+                  <div className="phone-row">
+                    <input {...p} className="input" type={showPassword ? 'text' : 'password'} autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+                    <button type="button" className="icon-btn" aria-label={showPassword ? 'Hide password' : 'Show password'} onClick={() => setShowPassword((v) => !v)}>
+                      <Icon name={showPassword ? 'eyeOff' : 'eye'} />
+                    </button>
+                  </div>
+                )}
+              </Field>
+              <Button type="submit" block disabled={busy}>
+                {busy ? 'Please wait' : 'Log in'}{busy ? null : <Icon name="arrowRight" size={20} />}
+              </Button>
+              <p style={{ textAlign: 'center', margin: 0 }}><Link to="/forgot-password" className="tap-link link-pad">Forgot password?</Link></p>
+              <GoogleButton disabled={busy} onCredential={(credential) => submitGoogle(credential)} />
+            </form>
+          )}
 
-      {!accounts && !second ? (
-        <p className="muted" style={{ textAlign: 'center', marginTop: 12 }}>
-          New host? <Link to="/register" className="tap-link link-pad">Create your account</Link>
-        </p>
-      ) : null}
-    </AuthLayout>
+          {!accounts && !second ? (
+            <p className="muted" style={{ textAlign: 'center', marginTop: 12 }}>
+              New host? <Link to="/register" className="tap-link link-pad">Create your account</Link>
+            </p>
+          ) : null}
+
+            {!isStandalone() ? (
+              <div className="auth-pwa-pill">
+                <span>📲 Install CrawlUP PWA for offline access</span>
+                {canInstall ? (
+                  <button type="button" className="auth-pwa-btn" onClick={promptInstall}>Install App</button>
+                ) : (
+                  <span style={{ fontWeight: 700, color: 'var(--blue-700)', whiteSpace: 'nowrap' }}>PWA Ready</span>
+                )}
+              </div>
+            ) : null}
+          </section>
+
+          <div className="auth-foot">
+            <div className="auth-support">
+              <span>Need help?</span>
+              <a href={AUTH_SUPPORT.whatsappUrl} target="_blank" rel="noopener noreferrer">WhatsApp {AUTH_SUPPORT.phoneDisplay}</a>
+            </div>
+            <div className="auth-legal">
+              <a href={AUTH_SUPPORT.privacyUrl}>Privacy Policy</a>
+              <a href={AUTH_SUPPORT.termsUrl}>Terms of Service</a>
+            </div>
+            <p style={{ marginTop: '6px' }}>By continuing you agree to the Terms and Privacy Policy</p>
+          </div>
+        </div>
+        <FloatingWhatsApp />
+      </div>
+    </div>
   );
 }
