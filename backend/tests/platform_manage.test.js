@@ -119,6 +119,21 @@ describe('platform: delete a subscription', () => {
     assert.equal((await as(token).get(`/accounts/${kept.w.owner.accountPublicId}`)).status, 200);
   });
 
+  it('DELETE /users/:id removes a host user with the whole subscription, audited as platform.user_cascade_deleted', async () => {
+    const { w } = await populate('Du');
+    const [[u]] = await f.fx.query('SELECT `public_id` FROM `user` WHERE `owner_account_id` = ? AND `role` = ? LIMIT 1', [w.owner.accountId, 'owner']);
+    assert.equal((await f.http().delete(`${API}/platform/users/${u.public_id}`).send({})).status, 401);
+    assert.equal((await as(token).del(`/users/${randomUUID()}`, { confirm: 'DELETE x', reason: 'no such user' })).status, 404);
+    assert.equal((await as(token).del(`/users/${u.public_id}`, { confirm: 'DELETE', reason: 'wrong phrase here' })).status, 400);
+    assert.ok((await rowsOf(w.owner.accountId)).property >= 3, 'nothing was removed by the refused calls');
+    const r = await as(token).del(`/users/${u.public_id}`, { confirm: `DELETE ${w.owner.name}`, reason: 'owner asked us to delete' });
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    assert.equal(r.body.user_public_id, u.public_id);
+    for (const [table, n] of Object.entries(await rowsOf(w.owner.accountId))) assert.equal(n, 0, `${table} still has rows`);
+    const [audit] = await f.fx.query("SELECT `meta` FROM `platform_audit` WHERE `action` = 'platform.user_cascade_deleted' AND `admin_id` = ? ORDER BY `id` DESC LIMIT 1", [admin.id]);
+    assert.equal(audit.length, 1);
+  });
+
   it('all or nothing: a failure part way leaves the account whole', async () => {
     const { w } = await populate('Dg');
     const before = await rowsOf(w.owner.accountId);

@@ -36,6 +36,7 @@ router.get('/leads', auth.requirePlatformAdmin, handle((req) => svc.listLeads(re
 router.get('/registrations', auth.requirePlatformAdmin, handle((req) => svc.listRegistrations(req.admin, req.query)));
 router.get('/users', auth.requirePlatformAdmin, handle((req) => svc.listUsers(req.admin, req.query)));
 router.patch('/users/:userId', auth.requirePlatformAdmin, handle((req) => svc.updateUser(req.admin, req.params.userId, req.body)));
+router.delete('/users/:userId', auth.requirePlatformAdmin, handle((req) => require('./accountPurge.service').deleteOwnerUser(req.admin, req.params.userId, req.body)));
 router.post('/users/:userId/reset-authenticator', auth.requirePlatformAdmin, handle((req) => svc.resetAuthenticator(req.admin, req.params.userId, req.body), 201));
 router.get('/analytics/founder-px', auth.requirePlatformAdmin, handle(async (req) => { await pa.recordSoft(null, { adminId: req.admin.id, action: pa.ACTIONS.STATS_VIEWED, meta: { view: 'founder_px' } }); return require('../analytics/founder.service').founderPx(req.query); }));
 

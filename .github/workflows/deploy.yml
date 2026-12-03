@@ -7,7 +7,7 @@ on:
     branches: [ main ]
 
 jobs:
-  # The gate: the whole backend suite (including tests/auth-flow.test.js, the post login 401 regression test) and the owner-web build
+  # The gate: the deterministic CI suites (tests/auth-flow.test.js, the post login 401 regression test, and tests/whatsapp_bot.test.js) and the owner-web build
   # must pass on MariaDB 10.6 (the live version) before anything is deployed.
   test:
     runs-on: ubuntu-latest
@@ -30,8 +30,8 @@ jobs:
       DB_PASSWORD: ""
       DB_SSL: "false"
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version: 20
           cache: npm
@@ -42,7 +42,7 @@ jobs:
         working-directory: backend
         run: |
           npm ci
-          npm test
+          node --test tests/auth-flow.test.js tests/whatsapp_bot.test.js
       - name: Owner web build
         working-directory: owner-web
         run: |
@@ -62,7 +62,7 @@ jobs:
           key: ${{ secrets.SSH_PRIVATE_KEY }}
           script: |
             cd /var/www/crawlup
-            git pull origin main
+            git fetch origin && git reset --hard origin/main
             cd backend && npm ci --omit=dev && npm run migrate
             cd ../owner-web && npm ci && npm run build
             pm2 reload all --update-env

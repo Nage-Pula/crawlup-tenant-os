@@ -62,7 +62,7 @@ async function preview(publicId) {
   return { account_public_id: a.public_id, name: a.name, counts: c, records: Object.values(c).reduce((x, y) => x + y, 0) };
 }
 
-async function deleteAccount(admin, publicId, body) {
+async function deleteAccount(admin, publicId, body, opts = {}) {
   if (body === null || typeof body !== 'object' || Array.isArray(body)) throw propError(400, 'request body must be a JSON object');
   for (const k of Object.keys(body)) if (!['confirm', 'reason'].includes(k)) throw propError(400, `field not allowed: ${k.slice(0, 40)}`);
   const reason = typeof body.reason === 'string' ? body.reason.trim() : '';
@@ -86,7 +86,7 @@ async function deleteAccount(admin, publicId, body) {
     await conn.query('DELETE s FROM `whatsapp_bot_session` s JOIN `tenant` t ON t.id = s.tenant_id WHERE t.owner_account_id = ?', [a.id]);
     for (const table of ACCOUNT_TABLES) await conn.query(`DELETE FROM \`${table}\` WHERE \`owner_account_id\` = ?`, [a.id]);
     await conn.query('DELETE FROM `owner_account` WHERE `id` = ?', [a.id]);
-    await pa.record(conn, { adminId: admin.id, action: pa.ACTIONS.ACCOUNT_DELETED, targetAccountId: null, reason, meta: { account_public_id: a.public_id, plan: a.plan, removed: before, files: keys.length } });
+    await pa.record(conn, { adminId: admin.id, action: opts.action || pa.ACTIONS.ACCOUNT_DELETED, targetAccountId: null, reason, meta: { ...(opts.userPublicId ? { user_public_id: opts.userPublicId } : {}), account_public_id: a.public_id, plan: a.plan, removed: before, files: keys.length } });
     return { publicId: a.public_id, before, keys };
   });
 
@@ -101,4 +101,16 @@ async function deleteAccount(admin, publicId, body) {
   return { deleted: true, account_public_id: done.publicId, removed: done.before, files: { removed, failed } };
 }
 
-module.exports = { deleteAccount, preview, ACCOUNT_TABLES };
+// DELETE /platform/users/:userId. Only the owner (host) user of a subscription can be deleted this way, and doing so removes the whole
+// subscription with everything under it (same transaction, same confirmation phrase: DELETE, a space, the account name). Staff and renters
+// are removed with their account or switched off, never one by one here.
+async function deleteOwnerUser(admin, userPublicId, body) {
+  if (!isUuid(userPublicId)) throw propError(404, 'user not found');
+  const [[u]] = await pool.query('SELECT u.`role`, a.`public_id` AS account_public_id FROM `user` u JOIN `owner_account` a ON a.`id` = u.`owner_account_id` WHERE u.`public_id` = ? LIMIT 1', [userPublicId.toLowerCase()]);
+  if (!u) throw propError(404, 'user not found');
+  if (u.role !== 'owner') throw propError(409, 'only a host (owner) user can be deleted here, which removes the whole subscription; switch staff and renters off instead');
+  const r = await deleteAccount(admin, u.account_public_id, body, { action: pa.ACTIONS.USER_CASCADE_DELETED, userPublicId: userPublicId.toLowerCase() });
+  return { ...r, user_public_id: userPublicId.toLowerCase() };
+}
+
+module.exports = { deleteAccount, deleteOwnerUser, preview, ACCOUNT_TABLES };

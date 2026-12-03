@@ -13,7 +13,7 @@ const ACTIONS = Object.freeze({
   IMPERSONATION_STARTED: 'impersonation.started', IMPERSONATION_ENDED: 'impersonation.ended', IMPERSONATION_REQUEST: 'impersonation.request',
   IMPERSONATION_DENIED: 'impersonation.denied',
   SETTINGS_VIEWED: 'settings.viewed', SETTINGS_REVEALED: 'settings.revealed', SETTINGS_UPDATED: 'settings.updated', SETTINGS_TESTED: 'settings.tested',
-  REGISTRATIONS_VIEWED: 'registrations.viewed', USERS_VIEWED: 'users.viewed', USER_UPDATED: 'user.updated', ACCOUNT_DELETED: 'account.deleted', LOGS_VIEWED: 'logs.viewed', AUTHENTICATOR_RESET: 'user.authenticator_reset',
+  REGISTRATIONS_VIEWED: 'registrations.viewed', USERS_VIEWED: 'users.viewed', USER_UPDATED: 'user.updated', ACCOUNT_DELETED: 'account.deleted', USER_CASCADE_DELETED: 'platform.user_cascade_deleted', LOGS_VIEWED: 'logs.viewed', AUTHENTICATOR_RESET: 'user.authenticator_reset',
 });
 
 async function record(db, { adminId = null, action, targetAccountId = null, targetUserId = null, reason = null, meta = null }) {

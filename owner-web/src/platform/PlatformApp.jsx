@@ -585,6 +585,7 @@ function UsersPage() {
   const [role, setRole] = useState('');
   const [status, setStatus] = useState('');
   const [target, setTarget] = useState(null);
+  const [deleting, setDeleting] = useState(null);
   const [error, setError] = useState('');
   useEffect(() => { const t = setTimeout(() => setDq(q.trim()), 300); return () => clearTimeout(t); }, [q]);
   const users = useQuery({ queryKey: ['plat-users', dq, role, status], queryFn: () => listUsers({ q: dq, role, status, limit: 100 }) });
@@ -614,11 +615,13 @@ function UsersPage() {
               <div className="plat-lead-actions">
                 <Button variant="ghost" disabled={toggle.isPending} onClick={() => toggle.mutate(u)}>{u.status === 'active' ? 'Switch off' : 'Switch on'}</Button>
                 <Button variant="ghost" onClick={() => setTarget(u)}>Reset authenticator</Button>
+                {u.role === 'owner' ? <button type="button" className="plat-mini plat-danger" onClick={() => setDeleting(u.account)}>Delete Account &amp; All Data</button> : null}
               </div>
             </li>
           ))}
         </ul>
       )}
+      {deleting ? <DeleteDialog account={deleting} onClose={() => { setDeleting(null); qc.invalidateQueries({ queryKey: ['plat-users'] }); }} /> : null}
       {target ? <ResetDialog person={target} onClose={() => { setTarget(null); qc.invalidateQueries({ queryKey: ['plat-users'] }); }} /> : null}
     </div>
   );
@@ -670,7 +673,7 @@ function RegistrationsPage() {
 function AuditPage() {
   const [action, setAction] = useState('');
   const q = useQuery({ queryKey: ['plat-audit', action], queryFn: () => listAudit({ action, limit: 100 }) });
-  const ACTIONS = [['', 'All'], ['admin.login', 'Logins'], ['account.created', 'Accounts opened'], ['account.updated', 'Changes'], ['account.deleted', 'Subscriptions deleted'], ['user.updated', 'People changes'], ['user.authenticator_reset', 'Authenticator resets'], ['impersonation.started', 'Support started'], ['impersonation.ended', 'Support ended']];
+  const ACTIONS = [['', 'All'], ['admin.login', 'Logins'], ['account.created', 'Accounts opened'], ['account.updated', 'Changes'], ['account.deleted', 'Subscriptions deleted'], ['platform.user_cascade_deleted', 'Owners deleted'], ['user.updated', 'People changes'], ['user.authenticator_reset', 'Authenticator resets'], ['impersonation.started', 'Support started'], ['impersonation.ended', 'Support ended']];
   return (
     <div className="stack plat-stack">
       <h1 style={{ fontSize: 22 }}>Audit</h1>
