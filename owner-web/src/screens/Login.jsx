@@ -58,6 +58,8 @@ export default function Login() {
       setSecond({ challenge: res.challenge, methods: res.methods });
       setMethod(res.methods.length === 1 ? res.methods[0] : '');
       setSent(false); setCode(''); setError('');
+      // One method and it is WhatsApp: send the code now, no extra tap.
+      if (res.methods.length === 1 && res.methods[0] === 'whatsapp_otp') sendWhatsapp(res.challenge);
       return;
     }
     done(res);
@@ -94,10 +96,11 @@ export default function Login() {
     else submitPassword(null, id);
   }
 
-  async function sendWhatsapp() {
+  async function sendWhatsapp(challengeId) {
+    const challenge = typeof challengeId === 'string' ? challengeId : second.challenge;
     setBusy(true); setError('');
     try {
-      const res = await secondFactorSend({ challenge: second.challenge, method: 'whatsapp_otp' });
+      const res = await secondFactorSend({ challenge, method: 'whatsapp_otp' });
       if (res.sent === false && res.fallback === 'totp') { setMethod('totp'); setError('WhatsApp cannot reach this number. Use your authenticator app.'); return; }
       setSent(true);
     } catch (err) {
@@ -199,21 +202,21 @@ export default function Login() {
               ) : null}
               {method === 'whatsapp_otp' && !sent ? (
                 <>
-                  <p className="muted">We will send one 6 digit code to your WhatsApp number.</p>
+                  <p className="muted otp-help">We will send one 6 digit code to your WhatsApp number.</p>
                   <Button type="button" block disabled={busy} onClick={sendWhatsapp}>{busy ? 'Please wait' : 'Send the code'}</Button>
                 </>
               ) : null}
               {method === 'totp' || (method === 'whatsapp_otp' && sent) ? (
                 <>
-                  <Field label={method === 'totp' ? 'Code from your authenticator app' : 'Code from WhatsApp'} autoComplete="one-time-code" autoCapitalize="characters" maxLength={12}
+                  <Field className="otp-field" label={method === 'totp' ? 'Code from your authenticator app' : 'Code from WhatsApp'} autoComplete="one-time-code" autoCapitalize="characters" maxLength={12}
                     inputMode={method === 'totp' ? 'text' : 'numeric'} placeholder={method === 'totp' ? '123456 or a recovery code' : '123456'} value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} />
                   <label className="imp-check"><input type="checkbox" checked={trust} onChange={(e) => setTrust(e.target.checked)} /><span>Trust this device for 30 days</span></label>
                   {method === 'totp' ? <p className="muted" style={{ fontSize: 14 }}>Lost your phone? Type one of your 8 recovery codes (like ABCD-EFGH).</p> : null}
-                  <Button type="submit" block disabled={busy}>{busy ? 'Please wait' : 'Confirm and log in'}</Button>
+                  <Button type="submit" block disabled={busy}>{busy ? 'Please wait' : 'Verify & Sign In'}</Button>
                   {method === 'whatsapp_otp' ? <button type="button" className="link-btn" disabled={busy} onClick={sendWhatsapp}>Send a new code</button> : null}
                 </>
               ) : null}
-              <button type="button" className="link-btn" onClick={() => { cancelSecondFactor(); setSecond(null); setError(''); setPassword(''); }}>Start again</button>
+              <button type="button" className="link-btn" onClick={() => { cancelSecondFactor(); setSecond(null); setError(''); setPassword(''); }}>Back</button>
             </form>
           ) : (
             <form className="stack" onSubmit={submitPassword} noValidate>

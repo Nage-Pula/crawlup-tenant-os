@@ -462,3 +462,14 @@
 
 .login-classic .auth-card .muted { font-size: 13px;
 }
+
+/* Second step (one time code) */
+.login-classic .auth-card .otp-help { text-align: center; font-size: 14px; margin: 0; }
+.login-classic .auth-card input[autocomplete="one-time-code"] {
+  text-align: center; font-size: 22px; font-weight: 700; letter-spacing: 0.35em; min-width: 0; width: 100%; box-sizing: border-box;
+}
+.login-classic .auth-card input[autocomplete="one-time-code"]::placeholder { letter-spacing: 0.1em; font-size: 16px; font-weight: 500; }
+.login-classic .auth-card .link-btn { align-self: center; min-height: 40px; }
+@media (max-width: 360px) {
+  .login-classic .auth-card input[autocomplete="one-time-code"] { font-size: 18px; letter-spacing: 0.2em; }
+}
