@@ -62,6 +62,7 @@ if (IS_DEV) {
 
 // Lazy, because runtimeSettings loads the DB pool and the pool requires this file.
 const rt = () => require('./runtimeSettings');
+let tenantAppUrlOverride; // only set by tests
 
 module.exports = {
   NODE_ENV,
@@ -100,6 +101,8 @@ module.exports = {
     get receiptTemplate() { return rt().get('WHATSAPP_RECEIPT_TEMPLATE_NAME'); },
     get loginLinkTemplate() { return rt().get('WHATSAPP_LOGIN_LINK_TEMPLATE_NAME'); },
     get loginPasswordTemplate() { return rt().get('WHATSAPP_LOGIN_PASSWORD_TEMPLATE_NAME'); },
+    get inviteTemplate() { return rt().get('WHATSAPP_INVITE_TEMPLATE_NAME'); },
+    get rentDueTemplate() { return rt().get('WHATSAPP_RENT_DUE_TEMPLATE_NAME'); },
     get verifyToken() { return rt().get('WHATSAPP_VERIFY_TOKEN'); },
     get appSecret() { return rt().get('WHATSAPP_APP_SECRET'); },
     // Not in the vault: rarely changed.
@@ -129,7 +132,9 @@ module.exports = {
   // The origin (and base path) of the web app, for pay links: https://app.example.com or https://example.com/owner. No trailing slash.
   get APP_BASE_URL() { return rt().get('APP_BASE_URL') || (IS_PRODUCTION ? '' : 'http://localhost:5173'); },
   // The origin of the tenant (renter) app, for the invite text the owner sends. No trailing slash. Optional.
-  TENANT_APP_URL:    String(process.env.TENANT_APP_URL || '').trim().replace(/\/+$/, ''),
+  // May also be set in Platform > Settings. A bare origin, /my or /login-tenant all work: only its origin is used (see utils/appUrls.js).
+  get TENANT_APP_URL() { return tenantAppUrlOverride !== undefined ? tenantAppUrlOverride : rt().get('TENANT_APP_URL'); },
+  set TENANT_APP_URL(v) { tenantAppUrlOverride = v; },
   get API_BASE_URL() { return rt().get('API_BASE_URL'); },
 
   // The self hosted OCR service (ocr-service/). Optional: when it is down or unset, scans answer ocr_available false and people type the values.

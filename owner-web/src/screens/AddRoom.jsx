@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { sortFloors } from '../lib/naturalSort.js';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { addRoom, getConfig, getSharingRents, listMeterGroups, listRecurring, updateRoom } from '../api/properties.js';
 import { isRateCardType } from '../lib/rateCard.js';
@@ -74,7 +75,7 @@ export default function AddRoom() {
   const { id: editId } = useParams();
   const editing = Boolean(editId);
   const editRoom = editing
-    ? (structureQuery.data?.buildings ?? []).flatMap((b) => (b.floors ?? []).flatMap((f) => (f.rooms ?? []).map((r) => ({ ...r, floorLabel: f.label, buildingName: b.name })))).find((r) => r.public_id === editId) || null
+    ? (structureQuery.data?.buildings ?? []).flatMap((b) => (b.floors ?? []).flatMap((f) => (f.rooms ?? []).map((r) => ({ ...r, floorLabel: f.label, floorPublicId: f.public_id, buildingName: b.name })))).find((r) => r.public_id === editId) || null
     : null;
   const [seeded, setSeeded] = useState(false);
 
@@ -117,7 +118,8 @@ export default function AddRoom() {
   const unitWord = kind.word;
 
   const [name, setName] = useState('');
-  const [floorId, setFloorId] = useState('');
+  const [searchParams] = useSearchParams();
+  const [floorId, setFloorId] = useState(searchParams.get('floor') || '');
   const [sharing, setSharing] = useState(SHARING[1]);
   const [rent, setRent] = useState('');
   const [meterGroupId, setMeterGroupId] = useState('');
@@ -130,15 +132,18 @@ export default function AddRoom() {
   const [desks, setDesks] = useState('4');
   const [errors, setErrors] = useState({});
 
+  // Back to the list on the floor the unit lives on, so the list does not jump to the first floor.
+  const backTo = (fid) => { const f = fid || searchParams.get('floor'); return f ? `/rooms?floor=${f}` : '/rooms'; };
+
   const mutation = useMutation({
     mutationFn: ({ floor, body }) => (editing ? updateRoom(editId, body) : addRoom(floor, body)),
-    onSuccess: async () => {
+    onSuccess: async (_res, vars) => {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['structure', propertyId] }),
         queryClient.invalidateQueries({ queryKey: ['dashboard'] }),
         queryClient.invalidateQueries({ queryKey: ['properties'] }),
       ]);
-      navigate('/rooms');
+      navigate(backTo(vars && vars.floor ? vars.floor : editRoom && editRoom.floorPublicId));
     },
   });
 
@@ -162,7 +167,7 @@ export default function AddRoom() {
     setOccupants(editRoom.capacity || 1);
   }, [editRoom, seeded]);
 
-  const header = <PageHeader eyebrow={selected ? selected.name : undefined} title={editing ? 'Edit unit' : terms.add} onBack={() => navigate('/rooms')} />;
+  const header = <PageHeader eyebrow={selected ? selected.name : undefined} title={editing ? 'Edit unit' : terms.add} onBack={() => navigate(backTo(editRoom && editRoom.floorPublicId))} />;
 
   if (propertiesQuery.isPending || (propertyId && structureQuery.isPending)) {
     return (
@@ -205,14 +210,14 @@ export default function AddRoom() {
     return (
       <AppShell nav={false}>
         {header}
-        <EmptyState title="Unit not found" text="It may have been deleted, or it belongs to another property. Open the list and try again." action={<Button onClick={() => navigate('/rooms')}>Back to the list</Button>} />
+        <EmptyState title="Unit not found" text="It may have been deleted, or it belongs to another property. Open the list and try again." action={<Button onClick={() => navigate(backTo())}>Back to the list</Button>} />
       </AppShell>
     );
   }
 
   const floorOptions = [];
   for (const b of structureQuery.data?.buildings ?? []) {
-    for (const f of [...(b.floors ?? [])].sort((x, y) => x.sort_order - y.sort_order)) {
+    for (const f of sortFloors(b.floors ?? [])) {
       floorOptions.push({ id: f.public_id, label: (structureQuery.data.buildings.length > 1 ? `${b.name}: ` : '') + f.label });
     }
   }
@@ -225,7 +230,7 @@ export default function AddRoom() {
           icon="building"
           title="Add a floor first"
           text={terms.needFloor}
-          action={<Button onClick={() => navigate('/rooms')}>{terms.nav === 'Flats' ? 'Go to Flats' : 'Go to Rooms'}</Button>}
+          action={<Button onClick={() => navigate('/rooms')}>{terms.goTo}</Button>}
         />
       </AppShell>
     );
@@ -313,7 +318,7 @@ export default function AddRoom() {
         if ((furnishing || null) !== (orig.furnishing || null)) body.furnishing = furnishing || null;
       }
       if (Object.keys(body).length === 0) {
-        navigate('/rooms');
+        navigate(backTo(editRoom && editRoom.floorPublicId));
         return;
       }
       mutation.mutate({ floor: null, body });

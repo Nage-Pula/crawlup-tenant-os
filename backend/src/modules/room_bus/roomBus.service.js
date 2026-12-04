@@ -86,8 +86,10 @@ function onlyKeys(body, allowed) {
 async function memberFromReq(req) {
   const { row } = await selectedTenancy(req);
   if (row.status !== 'active') throw propError(403, 'you are not living in a room right now');
-  const [[room]] = await pool.query('SELECT `public_id` FROM `room` WHERE `id` = ? AND `owner_account_id` = ? LIMIT 1', [row.room_id, req.tenant.accountId]);
+  const [[room]] = await pool.query('SELECT `public_id`, `unit_category` FROM `room` WHERE `id` = ? AND `owner_account_id` = ? LIMIT 1', [row.room_id, req.tenant.accountId]);
+  const UNIT_WORD = { flat: 'Flat', house: 'House', shop: 'Shop', office: 'Office', cabin: 'Cabin' };
   return {
+    unitWord: UNIT_WORD[room.unit_category] || 'Room',
     owner: req.tenant.accountId, roomId: row.room_id, roomPublicId: room.public_id, roomName: row.room_name, propertyName: row.property_name,
     tenantId: req.tenant.id, name: req.tenant.name, userId: req.context.userId || null,
   };
@@ -475,7 +477,7 @@ async function tenantHome(req) {
     feed(m.owner, m.roomId, list, { sinceJoin: me ? me.joinedAt : null, meId: m.tenantId }), criticalUsed(m.owner, m.roomId),
   ]);
   return {
-    room: { public_id: m.roomPublicId, name: m.roomName, property: m.propertyName },
+    room: { public_id: m.roomPublicId, name: m.roomName, property: m.propertyName, unit_word: m.unitWord || 'Room' },
     me: { name: first(m.name), status: me ? me.status : null, status_label: me && me.status ? STATUS_LABEL[me.status] : null },
     statuses: STATUSES.map((s) => ({ value: s, label: STATUS_LABEL[s] })),
     members: list.map((x) => memberView(x, m.tenantId)),
@@ -515,7 +517,7 @@ async function tenantSeen(req) { return markSeen(await memberFromReq(req)); }
 // ---------- the host side ----------
 
 function doorOf(room) {
-  const app = config.TENANT_APP_URL ? `${config.TENANT_APP_URL}/room` : null;
+  const app = require('../../utils/appUrls').buildTenantAppDeepLink('room');
   const wa = String(process.env.WHATSAPP_BUSINESS_NUMBER || '').replace(/\D/g, '');
   return { app_url: app, whatsapp_url: wa ? `https://wa.me/${wa}?text=${encodeURIComponent('@room')}` : null, room_name: room.name, property: room.property_name };
 }
@@ -551,6 +553,7 @@ async function broadcast(owner, body, ctx) {
     propertyPublic = p.public_id;
     [rooms] = await pool.query(
       "SELECT r.id, r.name FROM `room` r JOIN `floor` f ON f.id = r.floor_id JOIN `building` b ON b.id = f.building_id WHERE b.property_id = ? AND r.owner_account_id = ? AND r.status = 'active' ORDER BY r.id", [p.id, owner]);
+    rooms = require('../../utils/naturalSort').sortNatural(rooms, 'name');
   } else {
     const ids = input.scope === 'room' ? (typeof input.room_ids === 'string' ? [input.room_ids] : input.room_ids) : input.room_ids;
     if (!Array.isArray(ids) || ids.length === 0 || ids.length > MAX_BROADCAST_ROOMS || (input.scope === 'room' && ids.length !== 1)) throw propError(400, input.scope === 'room' ? 'room_ids must hold exactly one room id' : 'room_ids must be a list of room ids');

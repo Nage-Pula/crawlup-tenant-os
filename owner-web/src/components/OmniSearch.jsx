@@ -3,9 +3,10 @@ import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { searchAll } from '../api/notifications.js';
 import { useDismiss } from '../lib/useDismiss.js';
+import { useSelectedProperty } from '../state/useSelectedProperty.js';
 import Icon from './Icon.jsx';
 
-const GROUPS = [
+const BASE_GROUPS = [
   { key: 'rooms', label: 'Rooms and floors', icon: 'rooms' },
   { key: 'tenants', label: 'Tenants', icon: 'users' },
   { key: 'payments', label: 'Payments to verify', icon: 'wallet' },
@@ -23,6 +24,8 @@ function useDebounced(value, ms) {
 // compact: a phone shows an icon that opens the same search as a full width panel (the field would not fit next to the title at 320px).
 export default function OmniSearch({ compact = false }) {
   const navigate = useNavigate();
+  const { terms } = useSelectedProperty();
+  const GROUPS = useMemo(() => BASE_GROUPS.map((g) => (g.key === 'rooms' ? { ...g, label: `${terms.units} and floors` } : g)), [terms.units]);
   const [open, setOpen] = useState(false);
   const [text, setText] = useState('');
   const [active, setActive] = useState(0);
@@ -36,7 +39,7 @@ export default function OmniSearch({ compact = false }) {
   const flat = useMemo(() => {
     if (!query.data || query.data.q !== q) return [];
     return GROUPS.flatMap((g) => (query.data.groups[g.key] || []).map((item) => ({ ...item, group: g })));
-  }, [query.data, q]);
+  }, [query.data, q, GROUPS]);
   useEffect(() => { setActive(0); }, [q, query.data]);
 
   // Cmd+K / Ctrl+K. Both the desktop field and the phone icon exist in the page (CSS hides one), so only the one that is on screen answers.

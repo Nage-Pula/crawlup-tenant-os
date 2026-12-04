@@ -39,10 +39,10 @@ async function call(method, url, body) {
 const MAP = { APPROVED: 'APPROVED', PENDING: 'PENDING', IN_APPEAL: 'PENDING', REJECTED: 'REJECTED', PAUSED: 'REJECTED', DISABLED: 'REJECTED', FLAGGED: 'REJECTED' };
 const mapStatus = (s) => MAP[String(s || '').toUpperCase()] || 'PENDING';
 
-async function submit({ name, language, category, text, examples }) {
+async function submit({ name, language, category, text, examples = [], buttons = null }) {
   const out = await call('POST', `${base()}/${encodeURIComponent(config.WHATSAPP.wabaId)}/message_templates`, {
     name, language, category,
-    components: [{ type: 'BODY', text, ...(examples.length > 0 ? { example: { body_text: [examples] } } : {}) }],
+    components: [{ type: 'BODY', text, ...(examples.length > 0 ? { example: { body_text: [examples] } } : {}) }, ...(buttons ? [{ type: 'BUTTONS', buttons }] : [])],
   });
   return { id: out.id ? String(out.id).slice(0, 64) : null, status: mapStatus(out.status) };
 }

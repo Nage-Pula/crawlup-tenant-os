@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { enableAppAccess, sendLoginLink } from '../api/requests.js';
 import { formatIstDay, formatIstTime } from '../lib/datetime.js';
+import { whatsappUrl } from '../lib/receipt.js';
+import { TENANT_LOGIN_URL } from '../tenantos/config.js';
 import Button from './Button.jsx';
 import { Dialog } from './Dialog.jsx';
 import SharedPassword from './SharedPassword.jsx';
@@ -65,6 +67,9 @@ export default function LoginLinkButton({ tenant }) {
       </button>
       {last ? <span className="ll-note" role="status">Sent {formatIstDay(last)} {formatIstTime(last)}</span> : null}
       {phase === 'failed' && note ? <span className="ll-note err" role="alert">{note}</span> : null}
+      {phase === 'failed' && !ask ? (
+        <a className="ll-note" target="_blank" rel="noopener noreferrer" href={whatsappUrl(tenant.phone, `Hi ${String(tenant.name || '').split(' ')[0]}, join the CrawlUP Tenant App with your mobile number: ${window.location.origin}${TENANT_LOGIN_URL}?phone=${String(tenant.phone || '').replace(/\D/g, '').slice(-10)}`)}>Share from my WhatsApp</a>
+      ) : null}
       {ask ? (
         <Dialog title="Send the login link" onClose={() => { setAsk(false); setFresh(null); }} busy={phase === 'sending'}>
           <div className="stack dlg-body">

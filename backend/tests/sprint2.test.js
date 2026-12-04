@@ -282,6 +282,7 @@ describe('send the login link on WhatsApp', () => {
     await makeTenancy(w.o, t1.public_id, { bed_id: w.pg.bedA, start_date: '2026-03-01' });
     await makeTenancy(w.o, t2.public_id, { bed_id: w.pg.bedB, start_date: '2026-03-01' });
     must(await w.o.post(`/tenants/${t1.public_id}/app-access/enable`, {}), 200);
+    must(await w.o.post(`/tenants/${t2.public_id}/app-access/disable`, {}), 200); // a stay now switches the app on by itself: t2 stands for "not switched on"
     tokT1 = (await tenantLogin(t1.phone)).body.token;
     whatsappOn();
   });
@@ -304,7 +305,7 @@ describe('send the login link on WhatsApp', () => {
     assert.equal(warm.mode, 'free');
     const msg = sentTo(t1.phone)[0];
     assert.equal(msg.type, 'interactive');
-    assert.equal(msg.interactive.action.parameters.url, 'https://tenant.test.example/my');
+    assert.equal(msg.interactive.action.parameters.url, `https://tenant.test.example/login-tenant?phone=${digits(t1.phone).slice(-10)}`);
     const listed = must(await w.o.get('/tenants'), 200).body.tenants.find((t) => t.public_id === t1.public_id);
     assert.ok(listed.login_link_sent_at, 'the list shows when it was last sent');
     assert.equal(listed.app_access, 'active', 'the tenant signed in once');

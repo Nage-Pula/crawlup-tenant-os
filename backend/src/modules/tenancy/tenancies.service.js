@@ -175,7 +175,15 @@ async function insertExtra(conn, ownerAccountId, tenancyId, tenancyStart, x, tod
   return { id: res.insertId, public_id: publicId, start };
 }
 
+// Giving a tenant a flat, room or bed also switches their tenant app login on (starting password, no manual step), so host and tenant can talk at once.
 async function createTenancy(ownerAccountId, body, ctx) {
+  const out = await createTenancyCore(ownerAccountId, body, ctx);
+  const tenantId = body && typeof body === 'object' ? body.tenant_id : null;
+  if (tenantId) await require('../tenantapp/access.service').autoEnable(ownerAccountId, String(tenantId).toLowerCase(), ctx);
+  return out;
+}
+
+async function createTenancyCore(ownerAccountId, body, ctx) {
   const data = parseBody('tenancy', 'create', body);
   const todayDate = today();
   if (data.start_date < EARLIEST || data.start_date > ist.addDays(todayDate, 366)) throw propError(400, 'start_date is outside the allowed range');

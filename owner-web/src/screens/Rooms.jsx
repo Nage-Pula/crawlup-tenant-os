@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from 'react';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { addBuilding, addFloor, deleteBuilding, deleteFloor, deleteRoom, updateBed, updateBuilding, updateFloor, updateRoom } from '../api/properties.js';
 import { ActionSheet, ConfirmDialog, Dialog, NameDialog } from '../components/Dialog.jsx';
@@ -7,6 +7,7 @@ import { useSelectedProperty } from '../state/useSelectedProperty.js';
 import { formatPaise } from '../lib/money.js';
 import { flatDetailsText } from '../lib/terms.js';
 import { gstLabel } from '../lib/propertyConfig.js';
+import { sortFloors, sortNatural } from '../lib/naturalSort.js';
 import { groupsOfRooms, isWholeUnit, unitWord } from '../lib/units.js';
 import AppShell from '../components/AppShell.jsx';
 import PageHeader from '../components/PageHeader.jsx';
@@ -196,9 +197,9 @@ function AddFloorForm({ buildingId, nextSort, propertyId, onDone }) {
   const [fieldError, setFieldError] = useState('');
   const mutation = useMutation({
     mutationFn: (body) => addFloor(buildingId, body),
-    onSuccess: async () => {
+    onSuccess: async (res) => {
       await queryClient.invalidateQueries({ queryKey: ['structure', propertyId] });
-      onDone();
+      onDone(res && res.floor ? res.floor.public_id : null);
     },
   });
 
@@ -219,7 +220,7 @@ function AddFloorForm({ buildingId, nextSort, propertyId, onDone }) {
         <Field label="Floor name" error={fieldError} value={label} onChange={(e) => setLabel(e.target.value)} autoComplete="off" />
         <div className="row">
           <Button type="submit" disabled={mutation.isPending}>{mutation.isPending ? 'Adding' : 'Add floor'}</Button>
-          <Button variant="ghost" onClick={onDone}>Cancel</Button>
+          <Button variant="ghost" onClick={() => onDone(null)}>Cancel</Button>
         </div>
       </form>
     </Card>
@@ -355,22 +356,42 @@ export default function Rooms() {
   const location = useLocation();
   const { propertiesQuery, selected, propertyId, isAll, structureQuery, terms } = useSelectedProperty();
   const justCreated = Boolean(location.state && location.state.justCreated);
-  const [buildingId, setBuildingId] = useState(null);
-  const [floorId, setFloorId] = useState(null);
+  // The open building and floor live in the URL (?building=&floor=), so an edit, a save or a refetch never sends the page back to the first floor.
+  const [params, setParams] = useSearchParams();
+  const buildingId = params.get('building');
+  const floorId = params.get('floor');
+  const setSel = useCallback((patch) => {
+    setParams((prev) => {
+      const next = new URLSearchParams(prev);
+      for (const [k, v] of Object.entries(patch)) { if (v) next.set(k, v); else next.delete(k); }
+      return next;
+    }, { replace: true });
+  }, [setParams]);
+    const setFloorId = (id) => setSel({ floor: id });
   const [addingFloor, setAddingFloor] = useState(false);
 
   const structure = structureQuery.data;
   const buildings = structure?.buildings ?? [];
   const building = buildings.find((b) => b.public_id === buildingId) || buildings[0] || null;
-  const floors = useMemo(
-    () => [...(building?.floors ?? [])].sort((a, b) => a.sort_order - b.sort_order),
-    [building],
-  );
+  const floors = useMemo(() => sortFloors(building?.floors ?? []), [building]);
   const floor = floors.find((f) => f.public_id === floorId) || floors[0] || null;
 
+  // Only a missing or stale id (a deleted floor) falls back to the first floor, and the URL is corrected in place.
   useEffect(() => {
-    if (floor && floor.public_id !== floorId) setFloorId(floor.public_id);
-  }, [floor, floorId]);
+    if (floor && floor.public_id !== floorId) setSel({ floor: floor.public_id });
+  }, [floor, floorId, setSel]);
+
+  // Scroll position per property and floor: saved while the page scrolls, restored once the floor is on screen again.
+  const scrollKey = `rooms-scroll:${propertyId}:${floor ? floor.public_id : ''}`;
+  const ready = Boolean(floor);
+  useLayoutEffect(() => {
+    if (!ready) return undefined;
+    try { const y = Number(sessionStorage.getItem(scrollKey)); if (y > 0) window.scrollTo(0, y); } catch { /* storage blocked */ }
+    let t = null;
+    const save = () => { clearTimeout(t); t = setTimeout(() => { try { sessionStorage.setItem(scrollKey, String(window.scrollY)); } catch { /* storage blocked */ } }, 100); };
+    window.addEventListener('scroll', save, { passive: true });
+    return () => { clearTimeout(t); window.removeEventListener('scroll', save); try { sessionStorage.setItem(scrollKey, String(window.scrollY)); } catch { /* storage blocked */ } };
+  }, [scrollKey, ready]);
 
   const meterNames = useMemo(() => {
     const map = {};
@@ -378,10 +399,11 @@ export default function Rooms() {
     return map;
   }, [structure]);
 
-  const rooms = floor?.rooms ?? [];
+  const rooms = useMemo(() => sortNatural(floor?.rooms ?? [], 'name'), [floor]);
   const groups = groupsOfRooms(rooms);
   const hasBedGroup = groups.some((g) => g.key === 'beds' || g.key === 'desks');
 
+  const addUrl = floor ? `/rooms/add?floor=${floor.public_id}` : '/rooms/add';
   const eyebrow = selected ? `${selected.name}${building && buildings.length > 1 ? `, ${building.name}` : ''}` : undefined;
   const header = (
     <PageHeader
@@ -396,7 +418,7 @@ export default function Rooms() {
             <Link to="/properties/settings" className="icon-btn" aria-label="Property settings">
               <Icon name="settings" />
             </Link>
-            <button type="button" className="icon-btn primary mobile-only" aria-label={terms.add} onClick={() => navigate('/rooms/add')}>
+            <button type="button" className="icon-btn primary mobile-only" aria-label={terms.add} onClick={() => navigate(addUrl)}>
               <Icon name="plus" />
             </button>
           </>
@@ -463,8 +485,7 @@ export default function Rooms() {
               className="select"
               value={building ? building.public_id : ''}
               onChange={(e) => {
-                setBuildingId(e.target.value);
-                setFloorId(null);
+                setSel({ building: e.target.value, floor: null });
               }}
             >
               {buildings.map((b) => (
@@ -495,7 +516,7 @@ export default function Rooms() {
           </button>
         ) : null}
       </ChipRow>
-      <Button className="desk-only-btn" onClick={() => navigate('/rooms/add')}>
+      <Button className="desk-only-btn" onClick={() => navigate(addUrl)}>
         <Icon name="plus" size={18} />
         {terms.add}
       </Button>
@@ -507,9 +528,9 @@ export default function Rooms() {
           buildings={buildings}
           floor={floor}
           propertyId={propertyId}
-          onPickBuilding={(id) => { setBuildingId(id); setFloorId(null); }}
+          onPickBuilding={(id) => setSel({ building: id, floor: null })}
           onFloorGone={() => setFloorId(null)}
-          onBuildingGone={() => { setBuildingId(null); setFloorId(null); }}
+          onBuildingGone={() => setSel({ building: null, floor: null })}
         />
       ) : null}
 
@@ -518,7 +539,7 @@ export default function Rooms() {
           buildingId={building.public_id}
           propertyId={propertyId}
           nextSort={floors.length > 0 ? Math.max(...floors.map((f) => f.sort_order)) + 1 : 0}
-          onDone={() => setAddingFloor(false)}
+          onDone={(newId) => { setAddingFloor(false); if (newId) setFloorId(newId); }}
         />
       ) : null}
 
@@ -529,7 +550,7 @@ export default function Rooms() {
             {floors.length === 0 && building ? (
               <Button onClick={() => setAddingFloor(true)}>Add floor</Button>
             ) : (
-              <Button onClick={() => navigate('/rooms/add')}>{terms.first}</Button>
+              <Button onClick={() => navigate(addUrl)}>{terms.first}</Button>
             )}
           </div>
         </Card>
@@ -564,7 +585,7 @@ export default function Rooms() {
               icon="rooms"
               title={terms.emptyFloorTitle}
               text={terms.emptyFloor}
-              action={<Button onClick={() => navigate('/rooms/add')}>{terms.add}</Button>}
+              action={<Button onClick={() => navigate(addUrl)}>{terms.add}</Button>}
             />
           ) : (
             <div className="room-grid">

@@ -478,7 +478,53 @@ async function itemForTenant(owner, propertyId, roomId, publicId) {
   return r || null;
 }
 
+// ---- the two system templates (platform wide, not per host) ----
+// crawlup_tenant_invite_v1 and crawlup_rent_due_v1. One click registers them with Meta (UTILITY, en) and saves their names into the runtime settings so the
+// senders use them. Safe to press again: a template Meta already has is only re-read (status), never submitted twice.
+// Meta requires a URL button's {{1}} to be the LAST thing in the URL, so the button URL is ".../pay/{{1}}" and the value sent is "<token>?intent=1".
+const SYSTEM_TEMPLATES = Object.freeze([
+  {
+    name: 'crawlup_tenant_invite_v1', setting: 'WHATSAPP_INVITE_TEMPLATE_NAME',
+    text: 'Hello {{1}}, your stay at {{2}} is now active on CrawlUP Tenant App. Please join using mobile {{3}} and initial access code {{4}} to view bills, pay rent, and message your host.',
+    examples: ['Asha', 'Sree Mansion', '9876543210', 'asha3210'],
+    buttons: () => [{ type: 'URL', text: 'Join Tenant App', url: `${require('../../utils/appUrls').tenantOrigin()}/login-tenant` }],
+  },
+  {
+    name: 'crawlup_rent_due_v1', setting: 'WHATSAPP_RENT_DUE_TEMPLATE_NAME',
+    text: 'Hello {{1}}, a gentle reminder that rent/dues of Rs. {{2}} for {{3}} ({{4}}) is pending. Tap below to pay securely via UPI.',
+    examples: ['Asha', '5,000', 'Room 302', 'Sree Mansion'],
+    buttons: () => { const o = require('../../utils/appUrls').tenantOrigin(); return [{ type: 'URL', text: 'Pay Dues', url: `${o}/pay/{{1}}`, example: [`${o}/pay/abc123token?intent=1`] }]; },
+  },
+]);
+
+async function syncSystemTemplates(ctx) {
+  if (!meta.ready()) throw propError(409, 'WhatsApp is not set up on this server (access token and WABA id are missing in Platform > Settings)');
+  const runtime = require('../../config/runtimeSettings');
+  const lang = require('../../config/env').WHATSAPP.templateLang || 'en';
+  const results = [];
+  const toSave = {};
+  for (const t of SYSTEM_TEMPLATES) {
+    try {
+      let existing = await meta.status(t.name);
+      let created = false;
+      if (!existing) {
+        const made = await meta.submit({ name: t.name, language: lang, category: 'UTILITY', text: t.text, examples: t.examples, buttons: t.buttons() });
+        existing = { id: made.id, status: made.status, reason: null };
+        created = true;
+      }
+      // A rejected template is not usable: keep the sender on its fallback and say why.
+      if (existing.status !== 'REJECTED') toSave[t.setting] = t.name;
+      results.push({ name: t.name, status: existing.status, existed: !created, reason: existing.reason || null });
+    } catch (err) {
+      results.push({ name: t.name, status: 'ERROR', existed: false, error: err && err.publicMessage ? err.publicMessage : 'Could not reach Meta' });
+    }
+  }
+  if (Object.keys(toSave).length > 0) await runtime.save(toSave, null);
+  await audit.record(ctx, { action: ACTIONS.WHATSAPP_TEMPLATE, entityType: 'whatsapp_template', entityPublicId: null, summary: `Synced the CrawlUP system WhatsApp templates (${results.map((r) => `${r.name}: ${r.status}`).join(', ')})` });
+  return { results };
+}
+
 module.exports = {
-  VARIABLES, status, listTemplates, createTemplate, updateTemplate, deleteTemplate, submitToMeta, syncTemplate, syncAll,
+  syncSystemTemplates, SYSTEM_TEMPLATES, VARIABLES, status, listTemplates, createTemplate, updateTemplate, deleteTemplate, submitToMeta, syncTemplate, syncAll,
   preview, send, history, listItems, createItem, updateItem, deleteItem, itemsForTenant, itemForTenant, render, cleanBody,
 };

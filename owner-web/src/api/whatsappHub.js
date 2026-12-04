@@ -9,6 +9,8 @@ export const deleteTemplate = (id) => del(`/whatsapp/templates/${id}`);
 export const submitTemplateToMeta = (id) => post(`/whatsapp/templates/${id}/submit-meta`, {});
 export const syncTemplate = (id) => post(`/whatsapp/templates/${id}/sync`, {});
 export const syncAllTemplates = () => post('/whatsapp/templates/sync', {});
+// Submits (or re-syncs) CrawlUP's own two Meta templates, the tenant invite and the rent due notice. Safe to press again. => { results: [{ name, status, existed, error? }] }
+export const syncSystemTemplates = () => post('/whatsapp/sync-system-templates', {});
 export const previewBroadcast = (body) => post('/whatsapp/broadcast/preview', body);
 export const sendBroadcast = (body) => post('/whatsapp/broadcast', body);
 export const listBroadcasts = () => get('/whatsapp/broadcasts');

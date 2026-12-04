@@ -57,7 +57,9 @@ describe('owner switch', () => {
     assert.equal((await w.s.post(`/tenants/${t.public_id}/app-access/enable`, {})).status, 403);
     const on = await w.o.post(`/tenants/${t.public_id}/app-access/enable`, {});
     assert.equal(on.body.tenant_app.app_access, 'invited');
-    assert.match(on.body.invite.text, /renter app/);
+    assert.match(on.body.invite.text, /Tenant App/);
+    assert.ok(on.body.invite.text.includes('/login-tenant?phone='), 'the link opens the login page with the phone filled in');
+    assert.ok(!/link your Google account/i.test(on.body.invite.text), 'the old first-time sentence is gone');
     assert.ok(!JSON.stringify(on.body).includes(t.phone), 'no phone in the answer');
     assert.equal((await w.o.post(`/tenants/${t.public_id}/app-access/invite`, {})).status, 200);
     assert.equal((await w.o.post(`/tenants/${t.public_id}/app-access/disable`, {})).body.tenant_app.app_access, 'disabled');
@@ -66,7 +68,7 @@ describe('owner switch', () => {
     assert.equal(u.role, 'tenant');
     assert.equal(u.two_factor_method, null, 'a renter has no second step');
     const [[pend]] = await f.fx.query('SELECT u.signup_pending FROM `user` u JOIN `tenant` te ON te.user_id = u.id WHERE te.public_id = ?', [t.public_id]);
-    assert.equal(Number(pend.signup_pending), 1, 'a new renter login must finish registration first');
+    assert.equal(Number(pend.signup_pending), 0, 'a provisioned renter signs in with the starting password and is then asked for their own (no registration step)');
   });
 
   it('refuses a phone that already belongs to a team member, and an archived tenant', async () => {

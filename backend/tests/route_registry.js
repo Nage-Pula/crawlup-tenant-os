@@ -311,6 +311,7 @@ module.exports = [
   { method: 'GET', path: `${P}/whatsapp/status`, roles: OWNER },
   { method: 'GET', path: `${P}/whatsapp/templates`, roles: OWNER },
   { method: 'POST', path: `${P}/whatsapp/templates`, roles: OWNER, body: () => ({ name: 'Hello tenant', body: 'Hi {{tenant_name}}' }) },
+  { method: 'POST', path: `${P}/whatsapp/sync-system-templates`, roles: OWNER },
   { method: 'POST', path: `${P}/whatsapp/templates/sync`, roles: OWNER, body: () => ({}) },
   { method: 'PATCH', path: `${P}/whatsapp/templates/:templateId`, roles: OWNER, body: () => ({ name: 'Hello again' }) },
   { method: 'DELETE', path: `${P}/whatsapp/templates/:templateId`, roles: OWNER },

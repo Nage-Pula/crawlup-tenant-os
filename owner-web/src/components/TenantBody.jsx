@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { addExtra, addOccupant, archiveTenant, getTenancy, getTenant, removeOccupant, restoreTenant, retryOpeningBalance, stopExtra } from '../api/rent.js';
+import { addExtra, addOccupant, archiveTenant, getTenancy, getTenant, removeOccupant, restoreTenant, retryOpeningBalance, sendReminder, stopExtra } from '../api/rent.js';
 import { useAuth } from '../state/AuthContext.jsx';
 import { useRefreshMoney } from '../state/useMoney.js';
 import { useUpi } from '../state/useUpi.js';
@@ -265,6 +265,41 @@ function Details({ tenant, tenancy }) {
   );
 }
 
+const REMIND_ERR = {
+  not_configured: 'CrawlUP WhatsApp sending is not set up on this server yet.',
+  send_failed: 'WhatsApp could not send it. Try again, or share it from your own WhatsApp.',
+  nothing_due: 'Nothing is due for this tenant.',
+  no_phone: 'This tenant has no phone number.',
+  error: 'Could not send. Try again.',
+};
+
+// Remind sends the rent reminder from the CrawlUP WhatsApp number (server side). Only after a failure, a small secondary link offers wa.me.
+function RemindQuick({ tenancyId, shareUrl }) {
+  const refresh = useRefreshMoney();
+  const [state, setState] = useState({ phase: 'idle', reason: null });
+  async function go() {
+    setState({ phase: 'sending', reason: null });
+    try {
+      const r = await sendReminder(tenancyId);
+      setState({ phase: r.sent ? 'sent' : 'failed', reason: r.sent ? null : r.reason });
+      if (r.sent && refresh) refresh();
+    } catch { setState({ phase: 'failed', reason: 'error' }); }
+  }
+  const failed = state.phase === 'failed';
+  return (
+    <>
+      <button type="button" className="quick warm" onClick={go} disabled={state.phase === 'sending' || state.phase === 'sent'}>
+        <Icon name="send" /><span>{state.phase === 'sending' ? 'Sending' : state.phase === 'sent' ? '\u2713 Sent' : failed ? 'Try again' : 'Remind'}</span>
+      </button>
+      {failed ? (
+        <p className="field-error" role="alert" style={{ gridColumn: '1 / -1', fontSize: 13 }}>
+          {REMIND_ERR[state.reason] || REMIND_ERR.error}{shareUrl && state.reason !== 'nothing_due' && state.reason !== 'no_phone' ? <> <a href={shareUrl} target="_blank" rel="noopener noreferrer">Share from my WhatsApp</a></> : null}
+        </p>
+      ) : null}
+    </>
+  );
+}
+
 export default function TenantBody({ tenantId }) {
   const { user } = useAuth();
   const owner = Boolean(user && user.role === 'owner');
@@ -318,7 +353,7 @@ export default function TenantBody({ tenantId }) {
         <>
           <div className={`quick-grid ${owner ? 'four' : 'three'}`}>
             {open ? <Link to={`/tenancies/${ty.public_id}/pay`} className="quick"><Icon name="wallet" /><span>Record payment</span></Link> : (owes > 0 ? <Link to={`/tenancies/${ty.public_id}/pay`} className="quick"><Icon name="wallet" /><span>Record payment</span></Link> : <span className="quick is-off"><Icon name="wallet" /><span>Moved out</span></span>)}
-            {remind ? <a className="quick warm" href={remind} target="_blank" rel="noopener noreferrer"><Icon name="send" /><span>Remind</span></a> : <span className="quick is-off"><Icon name="send" /><span>No dues</span></span>}
+            {remind ? <RemindQuick tenancyId={ty.public_id} shareUrl={remind} /> : <span className="quick is-off"><Icon name="send" /><span>No dues</span></span>}
             <a className="quick" href={`tel:${tenant.phone}`}><Icon name="phone" /><span>Call</span></a>
             {owner ? <TenantLoginLink tenant={tenant} /> : null}
           </div>

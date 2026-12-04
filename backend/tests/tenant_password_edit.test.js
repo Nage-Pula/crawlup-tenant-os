@@ -27,13 +27,13 @@ before(async () => {
 after(async () => { clock(null); await f.closeAll(); });
 
 describe('shared password', () => {
-  it('is 8 readable characters, shown once, stored only as a hash, never in the activity log', async () => {
-    assert.match(pw1, /^pri\d{5}$/);
-    assert.equal(pw1.slice(3, 5), t1.phone.replace(/\D/g, '').slice(-2));
+  it('is 4 name letters + last 4 phone digits, stored only as a hash, never in the activity log', async () => {
+    assert.match(pw1, /^[a-z]{4}\d{4}$/);
+    assert.equal(pw1, `priy${t1.phone.replace(/\D/g, '').slice(-4)}`, '4 letters of the name + last 4 digits of the phone');
     const [[u]] = await f.fx.query('SELECT u.password_hash FROM `user` u JOIN `tenant` te ON te.user_id = u.id WHERE te.public_id = ?', [t1.public_id]);
     assert.ok(u.password_hash && u.password_hash !== pw1 && u.password_hash.startsWith('$2'));
     const again = must(await w.o.post(`/tenants/${t1.public_id}/app-access/enable`, {}), 200);
-    assert.equal(again.body.credentials, undefined, 'a second enable does not make or show a new password');
+    assert.equal(again.body.credentials.password, pw1, 'while the tenant is still on the starting password a second enable shows the same one');
     const [rows] = await f.fx.query('SELECT summary, changes FROM `activity_log` WHERE `owner_account_id` = ?', [w.accountId || (await f.fx.query('SELECT owner_account_id FROM `tenant` WHERE public_id = ?', [t1.public_id]))[0][0].owner_account_id]);
     assert.ok(!JSON.stringify(rows).includes(pw1));
   });
@@ -62,11 +62,12 @@ describe('shared password', () => {
     must(await w.o.post(`/tenants/${t2.public_id}/app-access/regenerate-password`, {}), 200);
   });
 
-  it('regenerate gives a new password, the old one stops, and it also clears a lockout', async () => {
+  it('regenerate puts the starting password back (it is deterministic), ends old sessions and clears a lockout', async () => {
+    await new Promise((r) => setTimeout(r, 1100)); // password_changed_at has one second resolution: the old token must be older than the change
     const r = must(await w.o.post(`/tenants/${t1.public_id}/app-access/regenerate-password`, {}), 200);
     const next = r.body.credentials.password;
-    assert.match(next, /^pri\d{5}$/);
-    assert.equal((await login(t1.phone, pw1)).status, next === pw1 ? 200 : 401, 'the old password stops');
+    assert.match(next, /^[a-z]{4}\d{4}$/);
+    assert.equal(next, pw1);
     await new Promise((r) => setTimeout(r, 1100));
     assert.equal((await login(t1.phone, next)).status, 200);
     assert.equal((await call(tok1).get('/me/home')).status, 401, 'old sessions end');

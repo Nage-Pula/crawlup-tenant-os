@@ -81,23 +81,27 @@ async function sendWhatsAppOtp(phoneE164, otpCode) {
 }
 
 // Utility templates (reminder, receipt, login link) all take their language from WHATSAPP_TEMPLATE_LANG.
-const bodyTemplate = (phoneE164, name, values, lang = WHATSAPP.templateLang) => ({
+const bodyTemplate = (phoneE164, name, values, lang = WHATSAPP.templateLang, urlSuffix = null) => ({
   messaging_product: 'whatsapp',
   to: phoneE164.replace(/^\+/, ''),
   type: 'template',
   template: {
     name,
     language: { code: lang },
-    components: [{ type: 'body', parameters: values.map((v) => ({ type: 'text', text: String(v === null || v === undefined || v === '' ? '-' : v).replace(/[\n\t]+/g, ' ').slice(0, 200) })) }],
+    components: [
+      { type: 'body', parameters: values.map((v) => ({ type: 'text', text: String(v === null || v === undefined || v === '' ? '-' : v).replace(/[\n\t]+/g, ' ').slice(0, 200) })) },
+      // A template with a dynamic URL button (".../pay/{{1}}") takes the part that replaces {{1}} here. A static button needs no component.
+      ...(urlSuffix ? [{ type: 'button', sub_type: 'url', index: '0', parameters: [{ type: 'text', text: String(urlSuffix).slice(0, 200) }] }] : []),
+    ],
   },
 });
 
 // Utility templates never throw: a Meta failure is logged to system_event_log (source 'whatsapp') and { sent: false } comes back,
 // so the host's request carries on. ctx is the Express req or { ownerAccountId }.
-async function sendUtility(code, templateName, phoneE164, values, ctx) {
+async function sendUtility(code, templateName, phoneE164, values, ctx, urlSuffix = null) {
   if (!WHATSAPP.accessToken || !WHATSAPP.phoneNumberId) return { sent: false, skipped: 'not_configured' };
   try {
-    await postPayload(bodyTemplate(phoneE164, templateName, values));
+    await postPayload(bodyTemplate(phoneE164, templateName, values, undefined, urlSuffix));
     return { sent: true };
   } catch (err) {
     logSystemEvent(ctx, { source: 'whatsapp', level: 'error', code, status: 502, message: String(err && err.message).slice(0, 300), metadata: { template: templateName } });
@@ -128,6 +132,22 @@ function sendTenantLoginWithPassword(phoneE164, d, ctx) {
   const name = String(WHATSAPP.loginPasswordTemplate || '').trim();
   if (!name) return Promise.resolve({ sent: false, skipped: 'no_template' });
   return sendUtility('whatsapp.login_link_send_failed', name, phoneE164, [d.firstName, d.appUrl, d.password], ctx);
+}
+
+// crawlup_tenant_invite_v1 (static "Join Tenant App" button): {{1}} first name, {{2}} property, {{3}} mobile, {{4}} the starting access code.
+// Returns { sent: false, skipped: 'no_template' } until the Sync button in the WhatsApp hub has registered it. The code is never logged.
+function sendTenantInviteTemplate(phoneE164, d, ctx) {
+  const name = String(WHATSAPP.inviteTemplate || '').trim();
+  if (!name) return Promise.resolve({ sent: false, skipped: 'no_template' });
+  return sendUtility('whatsapp.invite_send_failed', name, phoneE164, [d.firstName, d.propertyName, d.mobile, d.code], ctx);
+}
+
+// crawlup_rent_due_v1 (dynamic "Pay Dues" button, https://tenant.crawlup.in/pay/{{1}}?intent=1): {{1}} name, {{2}} amount, {{3}} unit, {{4}} property.
+// payToken is the pay link token that replaces the button's {{1}}.
+function sendRentDueTemplate(phoneE164, d, ctx) {
+  const name = String(WHATSAPP.rentDueTemplate || '').trim();
+  if (!name) return Promise.resolve({ sent: false, skipped: 'no_template' });
+  return sendUtility('whatsapp.rent_due_send_failed', name, phoneE164, [d.tenantName, d.amountFormatted, d.unitLabel, d.propertyName], ctx, d.payToken);
 }
 
 // A host's own template (WhatsApp hub). values go in the order the template's {{1}}, {{2}} ... expect; lang is the language it was approved in.
@@ -227,4 +247,4 @@ function whatsappConfigured() {
   return Boolean(WHATSAPP.accessToken && WHATSAPP.phoneNumberId);
 }
 
-module.exports = { sendTenantLoginWithPassword, sendCustomTemplate, sendBotText, sendBotMenu, sendBotCtaUrl, sendTenantLoginLink, whatsappConfigured, sendWhatsAppOtp, sendRentDueReminder, sendPaymentReceiptConfirmation, sendUtilityBillNotice, sendTicketAlert, sendRoomAlert, sendMonthlyStatement, buildPayload, bodyTemplate };
+module.exports = { sendTenantInviteTemplate, sendRentDueTemplate, sendTenantLoginWithPassword, sendCustomTemplate, sendBotText, sendBotMenu, sendBotCtaUrl, sendTenantLoginLink, whatsappConfigured, sendWhatsAppOtp, sendRentDueReminder, sendPaymentReceiptConfirmation, sendUtilityBillNotice, sendTicketAlert, sendRoomAlert, sendMonthlyStatement, buildPayload, bodyTemplate };

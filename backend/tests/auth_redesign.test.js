@@ -749,6 +749,9 @@ describe('renter registration', () => {
     await makeTenancy(w.o, t.public_id, { bed_id: w.pg.bedA, start_date: '2026-03-01' });
     phones.push(t.phone);
     invite = must(await w.o.post(`/tenants/${t.public_id}/app-access/enable`, {}), 200).body;
+    // Provisioned tenants skip registration (tenant_provisioning_and_sorting.test.js). This block covers the registration code itself, which still
+    // serves any login that is marked signup_pending, so the renter is put back into that state.
+    await f.fx.query("UPDATE `user` SET `signup_pending` = 1 WHERE `phone` = ? AND `role` = 'tenant'", [t.phone]);
   });
   after(() => clock(null));
 
@@ -815,6 +818,7 @@ describe('renter registration', () => {
       await makeTenancy(w.o, t2.public_id, { bed_id: w.pg.bedB, start_date: '2026-03-01' });
       phones.push(t2.phone);
       const inv = must(await w.o.post(`/tenants/${t2.public_id}/app-access/enable`, {}), 200).body;
+      await f.fx.query("UPDATE `user` SET `signup_pending` = 1 WHERE `phone` = ? AND `role` = 'tenant'", [t2.phone]);
       const start = await loginPw(t2.phone, inv.credentials.password, { audience: 'tenant' });
       const sent = await post('/signup/send-code', { setup_token: start.body.setup_token });
       assert.equal(sent.body.method, 'authenticator');

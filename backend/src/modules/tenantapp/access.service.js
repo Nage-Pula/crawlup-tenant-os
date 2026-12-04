@@ -19,21 +19,22 @@ const { notFound, pathId, iso } = require('../tenancy/common');
 const { hashValue } = require('../../utils/hash');
 const loginThrottle = require('../auth/loginThrottle.service');
 const { makeSharedPassword } = require('./sharedPassword');
-const { sendTenantLoginLink, sendTenantLoginWithPassword, sendBotCtaUrl, whatsappConfigured } = require('../auth/whatsapp.sender');
+const { sendTenantLoginLink, sendTenantInviteTemplate, sendTenantLoginWithPassword, sendBotCtaUrl, whatsappConfigured } = require('../auth/whatsapp.sender');
 const { compareValue } = require('../../utils/hash');
+const { buildTenantLoginUrl, tenantOrigin } = require('../../utils/appUrls');
+const { normalizePhone } = require('../../utils/phone');
 
 const ON = ['invited', 'active'];
 
-// password is given only on the call that just made it (it is never stored in plain text, so a later invite can not repeat it).
-function inviteText(name, password) {
+// password is given only while the tenant is still on the starting password (it is never stored in plain text). The link carries ?phone= so the
+// login page opens with the number filled in.
+function inviteText(name, password, phone) {
   const first = String(name || '').trim().split(/\s+/)[0] || 'there';
-  const url = config.TENANT_APP_URL;
+  const url = buildTenantLoginUrl(phone);
   const how = password
-    ? `Sign in with this phone number and the password ${password} . You can change the password after you sign in.`
-    : 'Sign in with this phone number and the password your host gave you.';
-  return url
-    ? `Hi ${first}, you can now see your rent, pay and send requests to your host in the CrawlUP renter app: ${url} . ${how} The first time, you will confirm your number on WhatsApp, link your Google account and choose your own password.`
-    : `Hi ${first}, you can now see your rent, pay and send requests to your host in the CrawlUP renter app. ${how}`;
+    ? `Join the CrawlUP Tenant App with your mobile number and the password ${password} . You will be asked to choose your own password after you sign in.`
+    : 'Join the CrawlUP Tenant App with your mobile number and the password your host gave you.';
+  return `Hi ${first}, welcome! See your rent, pay and message your host in the CrawlUP Tenant App: ${url} . ${how}`;
 }
 
 async function accountAllowsEdit(owner, db = pool) {
@@ -47,7 +48,7 @@ function view(row, accountOn) {
     app_access: row.app_access, app_invited_at: row.app_invited_at ? iso(row.app_invited_at) : null, login_link_sent_at: row.login_link_sent_at ? iso(row.login_link_sent_at) : null, can_sign_in: ON.includes(row.app_access) && row.status === 'active',
     password_shared: Boolean(row.app_password_shared),
     whatsapp: { configured: whatsappConfigured() },
-    app_url: config.TENANT_APP_URL || null,
+    app_url: tenantOrigin(),
     self_edit: { account_enabled: Boolean(accountOn), choice, allowed: Boolean(accountOn) && choice },
   };
 }
@@ -110,7 +111,7 @@ async function enable(owner, tenantPublicId, ctx, body) {
       if (clash) throw propError(409, 'this phone number already signs in as a member of your team, so it can not also be a tenant login');
       userPublic = newPublicId();
       const [ins] = await conn.query(
-        "INSERT INTO `user` (`public_id`, `owner_account_id`, `role`, `name`, `phone`, `status`, `signup_pending`) VALUES (?, ?, 'tenant', ?, ?, 'active', 1)",
+        "INSERT INTO `user` (`public_id`, `owner_account_id`, `role`, `name`, `phone`, `status`, `signup_pending`) VALUES (?, ?, 'tenant', ?, ?, 'active', 0)",
         [userPublic, owner, t.name, t.phone]
       );
       userId = ins.insertId;
@@ -120,6 +121,11 @@ async function enable(owner, tenantPublicId, ctx, body) {
     const [[pw]] = await conn.query('SELECT `password_hash` FROM `user` WHERE `id` = ? AND `owner_account_id` = ?', [userId, owner]);
     let plain = null;
     if (!pw.password_hash) plain = await issuePassword(conn, owner, t, userId, ctx, 'Made a shared sign in password for a tenant');
+    // The starting password is deterministic (4 name letters + last 4 phone digits), so while the tenant has not chosen their own it can be shown again.
+    else if (t.app_password_shared) {
+      const starting = makeSharedPassword(t.name, t.phone);
+      if (await compareValue(starting, pw.password_hash)) plain = starting;
+    }
     await applySelfEdit(conn, owner, t, wantEdit, ctx);
     const next = t.app_access === 'active' ? 'active' : 'invited';
     await conn.query('UPDATE `tenant` SET `app_access` = ?, `app_invited_at` = UTC_TIMESTAMP() WHERE `id` = ? AND `owner_account_id` = ?', [next, t.id, owner]);
@@ -133,9 +139,23 @@ async function enable(owner, tenantPublicId, ctx, body) {
   await loginThrottle.reset(done.phone);
   return {
     ...(await getAccess(owner, done.tenantPublic)),
-    invite: { text: inviteText(done.name, done.plain), app_url: config.TENANT_APP_URL || null },
+    invite: { text: inviteText(done.name, done.plain, done.phone), app_url: buildTenantLoginUrl(done.phone) },
     ...(done.plain ? { credentials: { password: done.plain, shown_once: true } } : {}),
   };
+}
+
+// Called after a flat, room or bed was given to a tenant (Add stay, Assign, onboarding form, import): switches the tenant app login on right away so the
+// host and the tenant can talk at once. Never throws: a tenant with no phone, an archived tenant or a phone that is a team member's login simply stays off.
+async function autoEnable(owner, tenantPublicId, ctx) {
+  try {
+    const [[t]] = await pool.query('SELECT `app_access` FROM `tenant` WHERE `public_id` = ? AND `owner_account_id` = ? LIMIT 1', [tenantPublicId, owner]);
+    if (!t || t.app_access === 'invited' || t.app_access === 'active') return { enabled: false, reason: 'already_on' };
+    if (t.app_access === 'disabled') return { enabled: false, reason: 'host_disabled' }; // the host switched it off on purpose: never turn it back on silently
+    await enable(owner, tenantPublicId, ctx, {});
+    return { enabled: true };
+  } catch (err) {
+    return { enabled: false, reason: err && err.publicMessage ? err.publicMessage : 'failed' };
+  }
 }
 
 async function disable(owner, tenantPublicId, ctx) {
@@ -169,7 +189,7 @@ async function invite(owner, tenantPublicId, ctx, body) {
   await withTransaction((conn) => applySelfEdit(conn, owner, t, wantEdit, ctx));
   await pool.query('UPDATE `tenant` SET `app_invited_at` = UTC_TIMESTAMP() WHERE `id` = ? AND `owner_account_id` = ?', [t.id, owner]);
   await audit.record(ctx, { action: ACTIONS.TENANT_APP_INVITE, entityType: 'tenant', entityPublicId: t.public_id, summary: 'Prepared the tenant app invite for a tenant' });
-  return { ...(await getAccess(owner, t.public_id)), invite: { text: inviteText(t.name), app_url: config.TENANT_APP_URL || null } };
+  return { ...(await getAccess(owner, t.public_id)), invite: { text: inviteText(t.name, null, t.phone), app_url: buildTenantLoginUrl(t.phone) } };
 }
 
 // POST /tenants/:id/app-access/regenerate-password. A new shared password, shown once. The old one stops working at once.
@@ -183,7 +203,7 @@ async function regeneratePassword(owner, tenantPublicId, ctx) {
   });
   invalidateUser(done.userPublic);
   await loginThrottle.reset(done.phone);
-  return { ...(await getAccess(owner, done.tenantPublic)), invite: { text: inviteText(done.name, done.plain), app_url: config.TENANT_APP_URL || null }, credentials: { password: done.plain, shown_once: true } };
+  return { ...(await getAccess(owner, done.tenantPublic)), invite: { text: inviteText(done.name, done.plain, done.phone), app_url: buildTenantLoginUrl(done.phone) }, credentials: { password: done.plain, shown_once: true } };
 }
 
 // PUT /tenants/:id/self-edit { allowed }. The owner's per tenant choice, any time.
@@ -197,50 +217,48 @@ async function setSelfEdit(owner, tenantPublicId, body, ctx) {
   return getAccess(owner, tenantPublicId);
 }
 
-// POST /tenants/:id/app-access/send-login-link { initial_password? }. WhatsApp off or failing is a normal answer (200, sent false, a reason), never an error.
-// Every call sends the app link. The FIRST time (the app was just switched on, the tenant has never signed in) the caller may pass the starting password it
-// just got from enable: it is checked against the stored hash (so a wrong or old value is simply not sent) and, only while the tenant is still `invited`,
-// goes in the same WhatsApp message with a prompt to change it after signing in. An existing password is never touched or revealed: later calls send the link only.
+// POST /tenants/:id/app-access/send-login-link. Sent from the official CrawlUP Tenant Services number (Cloud API), never from the host's phone.
+// WhatsApp off or failing is a normal answer (200, sent false, a reason), never an error. Every call sends the app link (with ?phone= so the login page opens
+// filled in). While the tenant is still on the starting password (tenant.app_password_shared = 1) the 4 letters + 4 digits password rides in the message; it is
+// recomputed here and checked against the stored hash, so a changed or reset password is never sent. Once the tenant chose their own, only the link goes.
+// Inside the 24 hour window: a free message with an open button. Outside it: the approved invite template, then the older login templates.
+// `initial_password` is still accepted from older clients but ignored: the server decides.
 async function sendLoginLink(owner, tenantPublicId, ctx, req, body) {
-  const [[t]] = await pool.query('SELECT * FROM `tenant` WHERE `public_id` = ? AND `owner_account_id` = ? LIMIT 1', [pathId(tenantPublicId, 'tenant'), owner]);
+  const [[t]] = await pool.query('SELECT te.*, p.name AS property_name FROM `tenant` te LEFT JOIN `tenancy` ty ON ty.tenant_id = te.id AND ty.status = \'active\' LEFT JOIN `property` p ON p.id = ty.property_id WHERE te.`public_id` = ? AND te.`owner_account_id` = ? ORDER BY ty.id DESC LIMIT 1', [pathId(tenantPublicId, 'tenant'), owner]);
   if (!t) throw notFound('tenant');
   if (!ON.includes(t.app_access) || t.status !== 'active') throw propError(409, 'switch the app on for this tenant first');
   const given = body && typeof body === 'object' && !Array.isArray(body) ? body : {};
   for (const k of Object.keys(given)) if (k !== 'initial_password') throw propError(400, `field not allowed: ${String(k).slice(0, 60)}`);
   let password = null;
-  if (given.initial_password !== undefined) {
-    if (typeof given.initial_password !== 'string' || given.initial_password.length < 4 || given.initial_password.length > 100) throw propError(400, 'initial_password is not valid');
-    if (t.app_access === 'invited' && t.user_id) {
-      const [[u]] = await pool.query("SELECT `password_hash` FROM `user` WHERE `id` = ? AND `owner_account_id` = ? AND `role` = 'tenant' LIMIT 1", [t.user_id, owner]);
-      if (u && u.password_hash && await compareValue(given.initial_password, u.password_hash)) password = given.initial_password;
-    }
+  if (t.app_password_shared && t.user_id) {
+    const [[u]] = await pool.query("SELECT `password_hash` FROM `user` WHERE `id` = ? AND `owner_account_id` = ? AND `role` = 'tenant' LIMIT 1", [t.user_id, owner]);
+    const starting = makeSharedPassword(t.name, t.phone);
+    if (u && u.password_hash && await compareValue(starting, u.password_hash)) password = starting;
   }
-  const base = { ...(await getAccess(owner, t.public_id)), app_url: config.TENANT_APP_URL || null, invite: { text: inviteText(t.name), app_url: config.TENANT_APP_URL || null } };
-  if (!config.TENANT_APP_URL) return { ...base, sent: false, reason: 'app_url_missing', message: 'The tenant app link is not set up on this server yet.' };
+  const url = buildTenantLoginUrl(t.phone);
+  const base = { ...(await getAccess(owner, t.public_id)), app_url: url, invite: { text: inviteText(t.name, password, t.phone), app_url: url } };
   if (!whatsappConfigured()) return { ...base, sent: false, reason: 'whatsapp_not_configured', message: 'Automatic WhatsApp send starts once WhatsApp is enabled. Share the link and password yourself for now.' };
   const first = String(t.name || '').trim().split(/\s+/)[0] || 'there';
   const sendCtx = req || { ownerAccountId: owner };
-  // Inside the 24 hour window the tenant's own message opened, the link goes free (a message with an open button). Outside it, as the approved login link template.
   let r; let mode = 'template'; let passwordSent = false;
   if (await require('./ticket.service').inWindow(t.phone)) {
     mode = 'free';
     const text = password
-      ? `Hi ${first}, welcome to your CrawlUP renter app. Sign in with this phone number and the password ${password} . Please change this password after you sign in (Profile, Change password).`
-      : `Hi ${first}, here is your CrawlUP renter app. Sign in with this phone number and the password your host gave you. Forgot it? Tap Forgot password on the sign in page.`;
-    r = await sendBotCtaUrl(t.phone, { body: text, buttonText: 'Open CrawlUP', url: config.TENANT_APP_URL }, sendCtx);
+      ? `Hi ${first}, welcome to the CrawlUP Tenant App. Join with your mobile number and the password ${password} . You will choose your own password after you sign in.`
+      : `Hi ${first}, here is your CrawlUP Tenant App. Join with your mobile number and your password. Forgot it? Tap Forgot password on the sign in page.`;
+    r = await sendBotCtaUrl(t.phone, { body: text, buttonText: 'Join Tenant App', url }, sendCtx);
     passwordSent = Boolean(password && r.sent);
     if (!r.sent) { mode = 'template'; r = null; }
   }
   if (!r) {
-    // Outside the window (or the free message was refused): the password rides along only in the approved password template. Without it, the plain link goes
-    // and the host shares the password from the one time screen.
     if (password) {
-      r = await sendTenantLoginWithPassword(t.phone, { firstName: first, appUrl: config.TENANT_APP_URL, password }, sendCtx);
+      r = await sendTenantInviteTemplate(t.phone, { firstName: first, propertyName: t.property_name || 'your stay', mobile: String(t.phone).replace(/\D/g, '').slice(-10), code: password }, sendCtx);
       passwordSent = Boolean(r.sent);
+      if (!r.sent) { r = await sendTenantLoginWithPassword(t.phone, { firstName: first, appUrl: url, password }, sendCtx); passwordSent = Boolean(r.sent); }
     }
-    if (!r || !r.sent) r = await sendTenantLoginLink(t.phone, { firstName: first, appUrl: config.TENANT_APP_URL }, sendCtx);
+    if (!r || !r.sent) r = await sendTenantLoginLink(t.phone, { firstName: first, appUrl: url }, sendCtx);
   }
-  if (!r.sent) return { ...base, sent: false, reason: 'whatsapp_failed', message: 'WhatsApp could not send it just now. Share the link yourself, or try again.' };
+  if (!r.sent) return { ...base, sent: false, reason: 'whatsapp_failed', message: 'WhatsApp could not send it just now. Try again, or share the link yourself.' };
   await pool.query('UPDATE `tenant` SET `app_invited_at` = UTC_TIMESTAMP(), `login_link_sent_at` = UTC_TIMESTAMP() WHERE `id` = ? AND `owner_account_id` = ?', [t.id, owner]);
   await audit.record(ctx, { action: ACTIONS.TENANT_APP_LOGIN_LINK, entityType: 'tenant', entityPublicId: t.public_id, summary: passwordSent ? 'Sent the tenant app login link and starting password on WhatsApp' : 'Sent the tenant app login link on WhatsApp' });
   return { ...base, ...(await getAccess(owner, t.public_id)), sent: true, mode, password_sent: passwordSent, message: passwordSent ? 'Sent on WhatsApp with the starting password.' : 'Sent on WhatsApp.' };
@@ -259,4 +277,4 @@ async function markTenantSignedIn(userPublicId) {
   await pool.query("UPDATE `tenant` te JOIN `user` u ON u.id = te.user_id SET te.app_access = 'active' WHERE u.public_id = ? AND te.app_access = 'invited'", [userPublicId]);
 }
 
-module.exports = { regeneratePassword, setSelfEdit, sendLoginLink, accountAllowsEdit, enable, disable, invite, getAccess, onlyEnabledTenants, markTenantSignedIn, inviteText };
+module.exports = { autoEnable, regeneratePassword, setSelfEdit, sendLoginLink, accountAllowsEdit, enable, disable, invite, getAccess, onlyEnabledTenants, markTenantSignedIn, inviteText };

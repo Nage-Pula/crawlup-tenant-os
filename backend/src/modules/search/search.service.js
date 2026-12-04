@@ -17,7 +17,7 @@ const like = (text) => `%${text.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
 const prefix = (text) => `${text.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
 
 async function rooms(owner, q) {
-  const [rows] = await pool.query(
+  let [rows] = await pool.query(
     `SELECT r.public_id, r.name, f.label AS floor_label, p.name AS property_name
        FROM \`room\` r
        JOIN \`floor\` f ON f.id = r.floor_id AND f.owner_account_id = r.owner_account_id
@@ -28,6 +28,9 @@ async function rooms(owner, q) {
       LIMIT ?`,
     [owner, like(q), like(q), like(q), q, prefix(q), PER_GROUP]
   );
+  // exact and prefix matches first (as the query ordered them), then the rest in natural order
+  const rank = (r) => (r.name === q ? 0 : String(r.name).toLowerCase().startsWith(String(q).toLowerCase()) ? 1 : 2);
+  rows = require('../../utils/naturalSort').sortNatural(rows, (r) => String(rank(r)), 'name');
   return rows.map((r) => ({ type: 'room', id: r.public_id, title: r.name, subtitle: `${r.floor_label} · ${r.property_name}`, url: `/rooms/${r.public_id}/edit` }));
 }
 

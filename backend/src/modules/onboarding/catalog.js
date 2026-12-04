@@ -51,11 +51,10 @@ const FIELDS = Object.freeze([
 
 const BY_KEY = new Map(FIELDS.map((f) => [f.key, f]));
 
-// PG and hostel share beds, an apartment is let as a whole flat or unit: the words follow the property.
+// The words follow the property type (utils/propertyTerms.js): Flat for apartments, Room / bed for PG and hostel, Unit for commercial.
 function unitWords(propertyType) {
-  return propertyType === 'residential'
-    ? { unit: 'Flat / unit', pick: 'Choose flat or unit' }
-    : { unit: 'Room / bed', pick: 'Choose room and bed' };
+  const t = require('../../utils/propertyTerms').termsForType(propertyType);
+  return { unit: t.field, pick: t.pick, units: t.units, has_beds: t.hasBeds, bed: t.bed || 'Bed', pickBed: t.hasBeds ? 'Choose a bed' : 'Choose a bed' };
 }
 
 function catalogFor(propertyType) {

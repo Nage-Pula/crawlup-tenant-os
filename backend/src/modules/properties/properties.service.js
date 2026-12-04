@@ -304,7 +304,7 @@ async function listRoomsWithMeterGroup(ownerAccountId, floorId) {
      ORDER BY r.name ASC`,
     [floorId, ownerAccountId]
   );
-  return rows;
+  return require('../../utils/naturalSort').sortNatural(rows, 'name');
 }
 
 // A meter group is usable by a room only when it belongs to the same account AND the same property as the room's floor.

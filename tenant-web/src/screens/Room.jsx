@@ -96,7 +96,7 @@ function RoomHome({ d, tenancy }) {
 
   return (
     <div className="stack">
-      <Card title={`Room ${d.room.name}`}>
+      <Card title={`${typeof d.room.unit_word === 'string' && d.room.unit_word ? d.room.unit_word : 'Room'} ${d.room.name}`}>
         <p className="muted wrap-any" style={{ marginTop: 0 }}>{d.room.property}</p>
         <p style={{ fontWeight: 600 }}>{d.inside.answer}</p>
         <div style={rowStyle}>

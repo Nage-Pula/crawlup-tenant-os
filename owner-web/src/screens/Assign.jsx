@@ -10,6 +10,7 @@ import { todayIst, addDaysYmd, formatMonth, parseYmd } from '../lib/ist.js';
 import { firstBill } from '../lib/billPreview.js';
 import { GST_RATES, bpsToPct, gstLabel, pctToBps } from '../lib/propertyConfig.js';
 import { isWholeUnit, unitWord } from '../lib/units.js';
+import { sortFloors, sortNatural } from '../lib/naturalSort.js';
 import AppShell from '../components/AppShell.jsx';
 import PageHeader from '../components/PageHeader.jsx';
 import Card from '../components/Card.jsx';
@@ -26,8 +27,8 @@ import { ScreenSkeleton } from '../components/Spinner.jsx';
 function freeUnits(structure) {
   const out = [];
   for (const b of structure.buildings) {
-    for (const fl of b.floors) {
-      for (const room of fl.rooms) {
+    for (const fl of sortFloors(b.floors)) {
+      for (const room of sortNatural(fl.rooms, 'name')) {
         if (room.status && room.status !== 'active') continue;
         const place = `${fl.label}${structure.buildings.length > 1 ? `, ${b.name}` : ''}`;
         if (isWholeUnit(room)) {
@@ -39,7 +40,7 @@ function freeUnits(structure) {
           });
         } else {
           const thing = room.rent_basis === 'per_desk' ? 'Desk' : 'Bed';
-          for (const bed of room.beds || []) {
+          for (const bed of sortNatural(room.beds || [], 'label')) {
             if (bed.status === 'occupied' || bed.tenant) continue;
             out.push({
               key: `bed:${bed.public_id}`, roomId: room.public_id, bedId: bed.public_id, room, place,

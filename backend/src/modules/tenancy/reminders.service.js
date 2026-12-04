@@ -6,7 +6,7 @@
 
 const pool = require('../../db/pool');
 const config = require('../../config/env');
-const { sendRentDueReminder } = require('../auth/whatsapp.sender');
+const { sendRentDueReminder, sendRentDueTemplate, sendBotCtaUrl } = require('../auth/whatsapp.sender');
 const { resolveUpi } = require('../payments_p1/upi');
 const ledger = require('./ledger');
 const { pathId, notFound, rupees, unitLabel, TENANCY_SELECT, today: istToday } = require('./common');
@@ -34,14 +34,31 @@ async function remindTenancy(ownerAccountId, tenancyId, { onlyDue, trigger, toda
 
   const upi = await resolveUpi(ownerAccountId, t.property_id);
   const total = open.reduce((sum, c) => sum + c.outstanding, 0);
-  const r = await sendRentDueReminder(t.tenant_phone, {
+  const sendCtx = { ownerAccountId, requestId };
+  const unit = unitLabel(t.room_name, t.bed_label);
+  let r = { sent: false };
+  // Official number, new way: a short lived pay link behind a "Pay Dues" button. Inside the 24 hour window it goes as a free message with the button; outside it
+  // as the approved crawlup_rent_due_v1 template. Anything that is not possible (no window and no approved template yet) falls back to the older reminder template.
+  const inWindow = await require('../tenantapp/ticket.service').inWindow(t.tenant_phone);
+  if (inWindow || config.WHATSAPP.rentDueTemplate) {
+    const payUrl = await require('../payments_p1/payLinks.service').createBotPayLink(ownerAccountId, t.id, total).catch(() => null);
+    if (payUrl) {
+      const first = String(t.tenant_name || '').trim().split(/\s+/)[0] || 'there';
+      const amount = (total / 100).toFixed(2);
+      if (inWindow) r = await sendBotCtaUrl(t.tenant_phone, { body: `Hi ${first}, a gentle reminder that rent/dues of Rs. ${amount} for ${unit} (${t.property_name}) is pending. Tap below to pay securely via UPI.`, buttonText: 'Pay Dues', url: payUrl }, sendCtx);
+      if (!r.sent && config.WHATSAPP.rentDueTemplate) {
+        r = await sendRentDueTemplate(t.tenant_phone, { tenantName: t.tenant_name, amountFormatted: amount, unitLabel: unit, propertyName: t.property_name, payToken: payUrl.split('/pay/')[1] }, sendCtx);
+      }
+    }
+  }
+  if (!r.sent) r = await sendRentDueReminder(t.tenant_phone, {
     tenantName: t.tenant_name,
     amountFormatted: rupees(total),
-    unitLabel: unitLabel(t.room_name, t.bed_label),
+    unitLabel: unit,
     propertyName: t.property_name,
     dueDate: dayText(open[0].due_date),
     ownerUpiId: upi ? upi.vpa : '',
-  }, { ownerAccountId, requestId });
+  }, sendCtx);
 
   const status = r.sent ? 'sent' : 'failed';
   await pool.query(

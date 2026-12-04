@@ -3,7 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   createBotItem, createTemplate, deleteBotItem, deleteTemplate, getHubStatus, listBotItems, listBroadcasts, listTemplates, previewBroadcast, sendBroadcast,
-  submitTemplateToMeta, syncAllTemplates, syncTemplate, updateBotItem, updateTemplate,
+  submitTemplateToMeta, syncAllTemplates, syncSystemTemplates, syncTemplate, updateBotItem, updateTemplate,
 } from '../api/whatsappHub.js';
 import { listTenants } from '../api/rent.js';
 import { getStructure } from '../api/properties.js';
@@ -131,6 +131,7 @@ function TemplatesTab({ status }) {
   const [form, setForm] = useState(null);
   const q = useQuery({ queryKey: ['wa-templates'], queryFn: listTemplates });
   const syncAll = useMutation({ mutationFn: syncAllTemplates, onSuccess: () => qc.invalidateQueries({ queryKey: ['wa-templates'] }) });
+  const sys = useMutation({ mutationFn: syncSystemTemplates });
   if (q.isPending) return <ScreenSkeleton />;
   if (q.isError) return <ErrorState error={q.error} onRetry={() => q.refetch()} />;
   const list = q.data.templates;
@@ -143,6 +144,28 @@ function TemplatesTab({ status }) {
           {pending ? <Button variant="ghost" disabled={syncAll.isPending || !(status && status.meta_ready)} onClick={() => syncAll.mutate()}>{syncAll.isPending ? 'Checking' : 'Check pending with Meta'}</Button> : null}
         </div>
       )}
+      {!form ? (
+        <Card title="CrawlUP system templates">
+          <div className="stack">
+            <p className="muted" style={{ margin: 0 }}>The tenant invite and the rent due notice sent from the CrawlUP Tenant Services number. One press sends them to Meta for approval, or checks their status. Safe to press again.</p>
+            <div className="of-actions">
+              <Button variant="ghost" disabled={sys.isPending || !(status && status.meta_ready)} onClick={() => sys.mutate()}><Icon name="send" size={16} />{sys.isPending ? 'Syncing' : 'Sync Meta templates'}</Button>
+            </div>
+            {sys.isError ? <p className="inline-error" role="alert">{sys.error.message}</p> : null}
+            {sys.data ? (
+              <ul className="of-subs" role="status">
+                {(sys.data.results || []).map((r) => (
+                  <li key={r.name}>
+                    <span className="wrap-any">{r.name}</span>
+                    <span className="muted">{r.error ? r.error : r.existed ? 'Already at Meta' : 'Submitted'}</span>
+                    <span className={`occ-chip ${r.status === 'APPROVED' ? 'occupied' : 'vacant'}`}>{r.error ? 'Failed' : (META_BADGE[r.status] ? META_BADGE[r.status][0] : r.status || 'Unknown')}</span>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+          </div>
+        </Card>
+      ) : null}
       {list.length === 0 && !form ? <EmptyState icon="message" title="No template yet" text="Save a message you send often, like a rent reminder or a water notice." /> : null}
       {list.map((t) => <TemplateCard key={t.public_id} t={t} status={status} onEdit={() => setForm(t)} />)}
     </div>

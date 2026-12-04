@@ -31,6 +31,8 @@ const DEFS = [
   { key: 'WHATSAPP_RECEIPT_TEMPLATE_NAME', category: 'whatsapp', type: 'name', def: 'rent_receipt_confirmed', description: 'Approved utility template for payment receipts.' },
   { key: 'WHATSAPP_LOGIN_LINK_TEMPLATE_NAME', category: 'whatsapp', type: 'name', def: 'tenant_app_login_link', description: 'Approved utility template for the tenant app login link ({{1}} first name, {{2}} app link).' },
   { key: 'WHATSAPP_LOGIN_PASSWORD_TEMPLATE_NAME', category: 'whatsapp', type: 'name', description: 'Optional approved utility template for the FIRST login message that also carries the starting password ({{1}} first name, {{2}} app link, {{3}} password). Empty: the password goes only inside the 24 hour window (free message); outside it the plain login link template is sent and the host shares the password.' },
+  { key: 'WHATSAPP_INVITE_TEMPLATE_NAME', category: 'whatsapp', type: 'name', description: 'Approved utility template for the tenant app invite (crawlup_tenant_invite_v1). Filled in by the WhatsApp hub Sync button. {{1}} name, {{2}} property, {{3}} mobile, {{4}} access code.' },
+  { key: 'WHATSAPP_RENT_DUE_TEMPLATE_NAME', category: 'whatsapp', type: 'name', description: 'Approved utility template for rent reminders with a Pay Dues button (crawlup_rent_due_v1). Filled in by the WhatsApp hub Sync button. {{1}} name, {{2}} amount, {{3}} unit, {{4}} property; button suffix is the pay token.' },
   { key: 'WHATSAPP_VERIFY_TOKEN', category: 'whatsapp', secret: true, type: 'text', max: 200, envAlias: 'WHATSAPP_WEBHOOK_VERIFY_TOKEN', description: 'Webhook verify token: any random string you choose. Enter the same value as "Verify token" in the Meta dashboard (WhatsApp, Configuration, Webhook).' },
   { key: 'WHATSAPP_APP_SECRET', category: 'whatsapp', secret: true, type: 'text', max: 200, description: 'Meta app secret (App settings, Basic, App secret). Used to verify the signature of webhook calls. Empty: signatures are not checked.' },
 
@@ -54,6 +56,7 @@ const DEFS = [
   { key: 'LEAD_ALERT_TO', category: 'email', type: 'text', max: 300, description: 'Who gets an email when a lead arrives from the company site. Empty: the From address above.' },
 
   { key: 'APP_BASE_URL', category: 'platform', type: 'url', description: 'Address tenants open (pay links are built on it). No trailing slash.' },
+  { key: 'TENANT_APP_URL', category: 'platform', type: 'url', description: 'Address of the tenant app for login links, for example https://tenant.crawlup.in/login-tenant. Only its origin is used. Never the marketing site.' },
   { key: 'API_BASE_URL', category: 'platform', type: 'url', description: 'Public address of this API.' },
   { key: 'OTP_EXPIRY_MINUTES', category: 'platform', type: 'int', min: 1, max: 30, def: '5', envAlias: 'OTP_EXP_MINUTES', description: 'How long a sign in code stays valid.' },
   { key: 'TRUSTED_DEVICE_DAYS', category: 'platform', type: 'int', min: 1, max: 90, def: '30', description: 'How long "trust this device" skips the authenticator code. Applies to devices trusted from now on.' },
@@ -120,6 +123,7 @@ function validate(def, input) {
     case 'url': {
       const u = parseUrl(v);
       if (!u || (u.protocol !== 'https:' && u.protocol !== 'http:') || u.search || u.hash || u.username) bad('must be a full http(s) URL without a query or fragment');
+      if (['APP_BASE_URL', 'TENANT_APP_URL'].includes(def.key) && require('../utils/appUrls').isMarketingUrl(v)) bad('is the marketing site (crawlup.in). Use the app address, for example https://tenant.crawlup.in');
       if (u.protocol === 'http:' && process.env.NODE_ENV === 'production' && !LOOPBACK.has(u.hostname)) bad('must be https in production');
       return v.replace(/\/+$/, '');
     }
@@ -178,7 +182,11 @@ async function load() {
     const next = new Map(); const nextMeta = new Map();
     for (const r of rows) {
       if (!BY_KEY.has(r.setting_key)) continue;
-      try { next.set(r.setting_key, decrypt(r.value_encrypted, r.setting_key)); nextMeta.set(r.setting_key, { updated_at: r.updated_at }); } catch (_e) {
+      try {
+        const plain = decrypt(r.value_encrypted, r.setting_key);
+        // A stale marketing address saved earlier must never override the real app address: ignore it (the .env value or default applies).
+        if ((r.setting_key === 'APP_BASE_URL' || r.setting_key === 'TENANT_APP_URL') && require('../utils/appUrls').isMarketingUrl(plain)) continue;
+        next.set(r.setting_key, plain); nextMeta.set(r.setting_key, { updated_at: r.updated_at }); } catch (_e) {
         console.error(`runtime setting ${r.setting_key} could not be decrypted (wrong APP_ENCRYPTION_KEY?), using the fallback`);
       }
     }

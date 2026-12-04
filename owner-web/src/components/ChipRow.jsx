@@ -29,6 +29,16 @@ export default function ChipRow({ className = '', children, ...rest }) {
     };
   }, []);
 
+  // The selected chip stays in view after a re-render (a floor picked from the URL may sit off screen). Horizontal only.
+  useEffect(() => {
+    const el = ref.current;
+    const on = el && el.querySelector('[aria-selected="true"], .chip.active');
+    if (!on) return;
+    const left = on.offsetLeft - el.offsetLeft;
+    if (left < el.scrollLeft) el.scrollLeft = left - 8;
+    else if (left + on.offsetWidth > el.scrollLeft + el.clientWidth) el.scrollLeft = left + on.offsetWidth - el.clientWidth + 8;
+  });
+
   return (
     <div ref={ref} className={`chips ${className}`.trim()} data-scroll-x="" {...rest}>
       {children}

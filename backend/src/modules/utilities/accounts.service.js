@@ -133,7 +133,7 @@ async function loadProperty(owner, propertyPublicId, db = pool) {
 async function getUtilities(owner, propertyPublicId) {
   const property = await loadProperty(owner, propertyPublicId);
   const [rows] = await pool.query(`${SELECT} WHERE u.owner_account_id = ? AND u.property_id = ? AND u.active = 1 ORDER BY u.utility_type, u.room_id IS NOT NULL, r.name, u.id`, [owner, property.id]);
-  return { property: { public_id: property.public_id, name: property.name, type: property.type }, utility_accounts: rows.map((r) => serialize(r)) };
+  return { property: { public_id: property.public_id, name: property.name, type: property.type }, utility_accounts: require('../../utils/naturalSort').sortNatural(rows.map((r) => serialize(r)), 'utility_type', (u) => (u.room ? '1' : '0'), (u) => (u.room ? u.room.name : '')) };
 }
 
 function apiShape(row) {

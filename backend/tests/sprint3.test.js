@@ -68,7 +68,7 @@ describe('onboarding form builder', () => {
     const keys = pg.fields.map((x) => x.key);
     for (const k of ['full_name', 'mobile', 'email', 'emergency_name', 'emergency_phone', 'gender', 'dob', 'id_proof_type', 'id_number', 'occupation', 'company_or_college', 'work_shift', 'vehicle_number', 'home_address', 'property', 'unit', 'move_in_date', 'agreed_rent', 'deposit_paid', 'deposit_utr', 'notes']) assert.ok(keys.includes(k), k);
     assert.equal(pg.fields.find((x) => x.key === 'unit').label, 'Room / bed');
-    assert.equal(must(await w.o.get('/onboarding-forms/catalog?property_type=residential'), 200).body.fields.find((x) => x.key === 'unit').label, 'Flat / unit');
+    assert.equal(must(await w.o.get('/onboarding-forms/catalog?property_type=residential'), 200).body.fields.find((x) => x.key === 'unit').label, 'Flat');
     assert.equal((await w.s.get('/onboarding-forms/catalog')).status, 403, 'owner only');
   });
 
@@ -116,7 +116,7 @@ describe('onboarding form builder', () => {
     assert.ok(!JSON.stringify(page).includes('"id":1'), 'no internal ids');
     const apt = must(await join(aptForm.slug), 200).body;
     assert.deepEqual(apt.units.map((u) => [u.name, u.mode]).sort(), [['301', 'unit'], ['302', 'unit']]);
-    assert.equal(apt.unit_words.unit, 'Flat / unit');
+    assert.equal(apt.unit_words.unit, 'Flat');
     assert.equal(apt.fields.find((x) => x.key === 'agreed_rent').value_rupees, 18000);
     assert.equal((await join('x'.repeat(12))).status, 404);
     assert.equal((await join(`${slug}x`)).status, 404);
@@ -283,44 +283,54 @@ describe('first time login link carries the starting password', () => {
     assert.equal(r.sent, true);
     assert.equal(r.password_sent, true);
     const m = sentTo(t.phone)[0];
-    assert.equal(m.interactive.action.parameters.url, 'https://tenant.test.example/my');
+    assert.equal(m.interactive.action.parameters.url, `https://tenant.test.example/login-tenant?phone=${t.phone.replace(/\D/g, '').slice(-10)}`);
     assert.ok(m.interactive.body.text.includes(pw), 'the password is in the message');
-    assert.match(m.interactive.body.text, /change this password after you sign in/i);
+    assert.match(m.interactive.body.text, /choose your own password/i);
     assert.equal((await tenantLogin(t.phone, pw)).status, 200, 'the sent password signs in');
   });
 
-  it('never reveals or resets an existing password: later sends carry the link only, a wrong password is not sent', async () => {
+  it('keeps sending the starting password only while it is still the starting password; a chosen password is never sent', async () => {
     wire = [];
     const hashBefore = (await f.fx.query("SELECT `password_hash` FROM `user` WHERE `phone` = ? AND `role` = 'tenant'", [t.phone]))[0][0].password_hash;
     const again = must(await w.o.post(`/tenants/${t.public_id}/app-access/send-login-link`, {}), 200).body;
-    assert.equal(again.password_sent, false);
-    assert.ok(!JSON.stringify(sentTo(t.phone)).includes(firstPw), 'no password in a link only message');
+    assert.equal(again.password_sent, true, 'still the starting password, so it rides along');
+    assert.ok(JSON.stringify(sentTo(t.phone)).includes(firstPw));
     wire = [];
     const bad = must(await w.o.post(`/tenants/${t.public_id}/app-access/send-login-link`, { initial_password: 'guess-guess-1' }), 200).body;
-    assert.equal(bad.password_sent, false, 'a password that does not match is not sent');
-    assert.ok(!JSON.stringify(wire).includes('guess-guess-1'));
+    assert.ok(!JSON.stringify(wire).includes('guess-guess-1'), 'a value from the client is never sent');
+    assert.equal(bad.password_sent, true, 'the server decides, not the client');
     assert.equal((await f.fx.query("SELECT `password_hash` FROM `user` WHERE `phone` = ? AND `role` = 'tenant'", [t.phone]))[0][0].password_hash, hashBefore, 'the stored password never changed');
     assert.equal((await w.o.post(`/tenants/${t.public_id}/app-access/send-login-link`, { shoe: 1 })).status, 400);
+    // the tenant chooses their own password: from now on only the link goes
+    await f.fx.query("UPDATE `user` SET `password_hash` = ? WHERE `phone` = ? AND `role` = 'tenant'", [require('bcryptjs').hashSync('My-Own-Pass-77', 4), t.phone]);
+    await f.fx.query("UPDATE `tenant` SET `app_password_shared` = 0 WHERE `public_id` = ?", [t.public_id]);
+    wire = [];
+    const later = must(await w.o.post(`/tenants/${t.public_id}/app-access/send-login-link`, {}), 200).body;
+    assert.equal(later.password_sent, false);
+    assert.ok(!JSON.stringify(sentTo(t.phone)).includes(firstPw) && !JSON.stringify(sentTo(t.phone)).includes('My-Own-Pass-77'));
   });
 
-  it('outside the window the password goes only in the approved password template; without one only the plain link is sent', async () => {
+  it('outside the window the password goes in the invite template; without any password template only the plain link is sent', async () => {
     await closeWindow(t2.phone);
     const made = must(await w.o.post(`/tenants/${t2.public_id}/app-access/enable`, {}), 200).body;
     const pw = made.credentials.password;
     wire = [];
-    const plain = must(await w.o.post(`/tenants/${t2.public_id}/app-access/send-login-link`, { initial_password: pw }), 200).body;
+    const plain = must(await w.o.post(`/tenants/${t2.public_id}/app-access/send-login-link`, {}), 200).body;
     assert.equal(plain.sent, true);
     assert.equal(plain.password_sent, false);
     assert.ok(!JSON.stringify(wire).includes(pw), 'the plain template never carries the password');
     wire = [];
-    process.env.WHATSAPP_LOGIN_PASSWORD_TEMPLATE_NAME = 'tenant_first_login';
+    process.env.WHATSAPP_INVITE_TEMPLATE_NAME = 'crawlup_tenant_invite_v1';
     try {
-      const rich = must(await w.o.post(`/tenants/${t2.public_id}/app-access/send-login-link`, { initial_password: pw }), 200).body;
+      const rich = must(await w.o.post(`/tenants/${t2.public_id}/app-access/send-login-link`, {}), 200).body;
       assert.equal(rich.password_sent, true);
       const tpl = sentTo(t2.phone)[0];
-      assert.equal(tpl.template.name, 'tenant_first_login');
-      assert.deepEqual(tpl.template.components[0].parameters.map((p) => p.text), ['Nikhil', 'https://tenant.test.example/my', pw]);
-    } finally { delete process.env.WHATSAPP_LOGIN_PASSWORD_TEMPLATE_NAME; }
+      assert.equal(tpl.template.name, 'crawlup_tenant_invite_v1');
+      const vals = tpl.template.components[0].parameters.map((p) => p.text);
+      assert.equal(vals[0], 'Nikhil');
+      assert.equal(vals[2], t2.phone.replace(/\D/g, '').slice(-10));
+      assert.equal(vals[3], pw);
+    } finally { delete process.env.WHATSAPP_INVITE_TEMPLATE_NAME; }
   });
 });
 

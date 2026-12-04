@@ -27,6 +27,7 @@ function UnitPicker({ page, value, onChange, label, id, describedBy }) {
   const [roomId, setRoomId] = useState('');
   const room = page.units.find((u) => u.room_id === roomId) || null;
   const chosenIsBed = room && room.mode === 'bed';
+  const bedWord = (page.unit_words && page.unit_words.bed) || 'Bed';
   useEffect(() => { if (room && room.mode === 'unit') onChange(room.room_id); else if (!room) onChange(''); }, [roomId]); // eslint-disable-line react-hooks/exhaustive-deps
   if (page.units.length === 0) return <p className="muted join-note">No free {page.unit_words.unit.toLowerCase()} right now. Your host will assign one.</p>;
   const byFloor = page.units.reduce((m, u) => { (m[u.floor] = m[u.floor] || []).push(u); return m; }, {});
@@ -41,8 +42,8 @@ function UnitPicker({ page, value, onChange, label, id, describedBy }) {
         ))}
       </select>
       {chosenIsBed ? (
-        <select className="input" value={value} onChange={(e) => onChange(e.target.value)} aria-label="Bed">
-          <option value="">Choose a bed</option>
+        <select className="input" value={value} onChange={(e) => onChange(e.target.value)} aria-label={bedWord}>
+          <option value="">{page.unit_words.pickBed || `Choose a ${bedWord.toLowerCase()}`}</option>
           {room.beds.map((b) => <option key={b.id} value={b.id}>{b.label}</option>)}
         </select>
       ) : null}

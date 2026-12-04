@@ -25,10 +25,36 @@ const VOCAB = {
 };
 VOCAB.hostel = VOCAB.pg;
 
+// The noun for one unit and the sub-unit, per type. Flats never have beds. A PG or hostel has rooms with beds. Everything else is "unit".
+const NOUNS = {
+  pg: { unit: 'Room', units: 'Rooms', bed: 'Bed', beds: 'Beds' },
+  residential: { unit: 'Flat', units: 'Flats' },
+  independent_house: { unit: 'House', units: 'Houses' },
+  commercial: { unit: 'Unit', units: 'Units' },
+  coworking: { unit: 'Unit', units: 'Units', bed: 'Desk', beds: 'Desks' },
+  mixed_use: { unit: 'Unit', units: 'Units' },
+  all: { unit: 'Unit', units: 'Units' },
+};
+NOUNS.hostel = NOUNS.pg;
+
 const cap = (text) => (text ? `${text.charAt(0).toUpperCase()}${text.slice(1)}` : text);
 
-function build(v) {
+function build(v, nouns) {
+  const lo = (t) => t.toLowerCase();
   return {
+    unit: nouns.unit,
+    units: nouns.units,
+    unitLower: lo(nouns.unit),
+    unitsLower: lo(nouns.units),
+    bed: nouns.bed || null,
+    beds: nouns.beds || null,
+    hasBeds: Boolean(nouns.bed),
+    assign: `Assign ${lo(nouns.unit)}`,
+    unitNo: `${nouns.unit} no.`,
+    chooseUnit: `Choose ${/^[aeiou]/i.test(nouns.unit) ? 'an' : 'a'} ${lo(nouns.unit)}`,
+    vacantUnits: `Vacant ${lo(nouns.units)}`,
+    manageUnits: `Manage ${lo(nouns.units)}`,
+    goTo: `Go to ${nouns.units}`,
     nav: v.nav,
     navShort: v.navShort,
     tile: v.tile,
@@ -46,9 +72,11 @@ function build(v) {
 
 // property: a property from the list (type, unit_label, unit_label_plural), or null for the All properties view.
 export function termsForProperty(property) {
-  const base = VOCAB[property ? property.type : 'all'] || VOCAB.mixed_use;
+  const type = property ? property.type : 'all';
+  const base = VOCAB[type] || VOCAB.mixed_use;
+  const nouns = NOUNS[type] || NOUNS.mixed_use;
   const label = property && property.unit_label ? property.unit_label : null;
-  if (!label) return build(base);
+  if (!label) return build(base, nouns);
   const plural = property.unit_label_plural || `${label}s`;
   return build({
     nav: cap(plural),
@@ -56,7 +84,7 @@ export function termsForProperty(property) {
     tile: cap(plural),
     addNoun: label.toLowerCase(),
     many: plural.toLowerCase(),
-  });
+  }, { ...nouns, unit: cap(label), units: cap(plural) });
 }
 
 export const FURNISHING_LABEL = {

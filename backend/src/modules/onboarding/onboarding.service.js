@@ -30,14 +30,8 @@ const parse = (v) => {
   try { return JSON.parse(v); } catch (_e) { return null; }
 };
 
-// The /join page is served by the same web app as /pay, so the link is built on APP_BASE_URL (what pay links use). TENANT_APP_URL is only a fallback:
-// on live it points at the marketing site, where /join is a 404.
-function shareBase() {
-  for (const v of [config.APP_BASE_URL, config.TENANT_APP_URL]) {
-    try { if (v) return new URL(v).origin; } catch (_e) { /* try the next */ }
-  }
-  return 'https://tenant.crawlup.in';
-}
+// The /join page is served by the same web app as /pay, so the link is built on APP_BASE_URL (see utils/appUrls.js; never the marketing site).
+const shareBase = () => require('../../utils/appUrls').webOrigin();
 const linkOf = (slug) => `${shareBase()}/join/${slug}`;
 
 function formView(r, extra = {}) {
@@ -184,7 +178,7 @@ async function activeFormBySlug(slug, db = pool) {
 
 // Vacant beds and rooms of the property, shaped for a picker. Beds for a shared unit, the whole unit otherwise.
 async function freeUnits(form, db = pool) {
-  const [rooms] = await db.query(
+  let [rooms] = await db.query(
     `SELECT r.id, r.public_id, r.name, r.rent_basis, r.unit_category, fl.label AS floor_label
        FROM \`room\` r JOIN \`floor\` fl ON fl.id = r.floor_id AND fl.owner_account_id = r.owner_account_id
        JOIN \`building\` bd ON bd.id = fl.building_id AND bd.owner_account_id = fl.owner_account_id
@@ -192,6 +186,9 @@ async function freeUnits(form, db = pool) {
     [form.property_id, form.account_id]
   );
   if (rooms.length === 0) return [];
+  // floors in their stored order, rooms inside a floor in natural order (101, 102 ... 110), never 1, 10, 2
+  const floorOrder = new Map(); for (const r of rooms) if (!floorOrder.has(r.floor_label)) floorOrder.set(r.floor_label, floorOrder.size);
+  rooms = require('../../utils/naturalSort').sortNatural(rooms, (r) => String(floorOrder.get(r.floor_label)).padStart(4, '0'), 'name');
   const ids = rooms.map((r) => r.id);
   const [beds] = await db.query(
     "SELECT b.public_id, b.label, b.room_id FROM `bed` b WHERE b.owner_account_id = ? AND b.room_id IN (?) AND b.status = 'vacant' AND NOT EXISTS (SELECT 1 FROM `tenancy` ty WHERE ty.bed_id = b.id AND ty.status = 'active') ORDER BY b.id",
@@ -202,7 +199,7 @@ async function freeUnits(form, db = pool) {
   const out = [];
   for (const r of rooms) {
     if (isBedBasis(r.rent_basis)) {
-      const mine = beds.filter((b) => b.room_id === r.id).map((b) => ({ id: b.public_id, label: b.label }));
+      const mine = require('../../utils/naturalSort').sortNatural(beds.filter((b) => b.room_id === r.id).map((b) => ({ id: b.public_id, label: b.label })), 'label');
       if (mine.length > 0) out.push({ room_id: r.public_id, name: r.name, floor: r.floor_label, mode: 'bed', beds: mine });
     } else if (!taken.has(r.id)) {
       out.push({ room_id: r.public_id, name: r.name, floor: r.floor_label, mode: 'unit', beds: [] });

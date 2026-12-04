@@ -17,6 +17,10 @@ import AuthenticatorQr from '../components/AuthenticatorQr.jsx';
 
 
 const tenDigits = (v) => v.replace(/\D/g, '').slice(0, 10);
+// /login-tenant?phone=9876543210 (the link in the invite) opens with the number already filled in.
+function phoneFromUrl() {
+  try { return tenDigits(new URLSearchParams(window.location.search).get('phone') || ''); } catch { return ''; }
+}
 
 function PhoneField({ value, onChange }) {
   return (
@@ -37,7 +41,7 @@ export default function Login() {
   const { token, signIn } = useAuth();
   const { canInstall, promptInstall } = useInstall();
   const [mode, setMode] = useState('login'); // login | register | forgot
-  const [phone, setPhone] = useState('');
+  const [phone, setPhone] = useState(phoneFromUrl);
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [busy, setBusy] = useState(false);

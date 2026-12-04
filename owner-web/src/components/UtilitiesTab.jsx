@@ -5,6 +5,7 @@ import { generateFixed, getPayLink, getUtilities, patchUtilities } from '../api/
 import { formatPaise, paiseToInput, parseRupees } from '../lib/money.js';
 import { ARRIVALS, BASES, METHODS, SCOPES, TYPES, TYPE_ICON, splitsFor } from '../lib/utilities.js';
 import { useSelectedProperty } from '../state/useSelectedProperty.js';
+import { termsForProperty } from '../lib/terms.js';
 import Card from './Card.jsx';
 import Button from './Button.jsx';
 import Field from './Field.jsx';
@@ -57,6 +58,7 @@ function bodyFrom(form, type) {
 }
 
 function UtilityCard({ meta, root, meters, canEdit, property, rooms, onSaved, saved, setSaved }) {
+  const terms = termsForProperty(property);
   const [form, setForm] = useState(() => blankForm(root));
   const [errors, setErrors] = useState({});
   const [error, setError] = useState('');
@@ -87,7 +89,7 @@ function UtilityCard({ meta, root, meters, canEdit, property, rooms, onSaved, sa
   async function addMeter() {
     setError('');
     if (!root) { setError('Save the setting above first, then add a meter.'); return; }
-    if (!room) { setError('Pick the room of the meter.'); return; }
+    if (!room) { setError(`Pick the ${terms.unitLower} of the meter.`); return; }
     const { body, errors: found } = bodyFrom(form, meta.type);
     if (Object.keys(found).length > 0) { setErrors(found); setError('Fix the setting above first.'); return; }
     save.mutate({ accounts: [{ ...body, room_id: room, label: undefined }] }, { onSuccess: () => setRoom('') });
@@ -205,7 +207,7 @@ function UtilityCard({ meta, root, meters, canEdit, property, rooms, onSaved, sa
       {sharedMeters && root ? (
         <div className="stack util-meters">
           <span className="group-label">Meters</span>
-          {meters.length === 0 ? <p className="muted">No meter yet. Add the room of each meter.</p> : (
+          {meters.length === 0 ? <p className="muted">No meter yet. Add the {terms.unitLower} of each meter.</p> : (
             <ul className="util-meter-list">
               {meters.map((m) => (
                 <li key={m.public_id} className="util-meter">
@@ -223,10 +225,10 @@ function UtilityCard({ meta, root, meters, canEdit, property, rooms, onSaved, sa
           )}
           {canEdit ? (
             <div className="util-add-meter">
-              <Field label="Add a meter for a room">
+              <Field label={`Add a meter for ${/^[aeiou]/i.test(terms.unit) ? 'an' : 'a'} ${terms.unitLower}`}>
                 {(p) => (
                   <select {...p} className="select" value={room} onChange={(e) => setRoom(e.target.value)}>
-                    <option value="">Pick a room</option>
+                    <option value="">Pick {/^[aeiou]/i.test(terms.unit) ? 'an' : 'a'} {terms.unitLower}</option>
                     {roomsFree.map((r) => <option key={r.public_id} value={r.public_id}>{r.name}</option>)}
                   </select>
                 )}

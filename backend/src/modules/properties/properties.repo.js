@@ -192,7 +192,7 @@ async function getPropertyStructure(ownerAccountId, propertyPublicId) {
       `SELECT * FROM \`floor\` WHERE \`building_id\` IN (${placeholders}) AND \`owner_account_id\` = ? ORDER BY \`sort_order\` ASC, \`id\` ASC`,
       [...buildingIds, ownerAccountId]
     );
-    floors = floorRows;
+    floors = require('../../utils/naturalSort').sortFloors(floorRows);
 
     if (floors.length > 0) {
       const floorIds = floors.map(f => f.id);
@@ -204,7 +204,7 @@ async function getPropertyStructure(ownerAccountId, propertyPublicId) {
          ORDER BY r.name ASC`,
         [...floorIds, ownerAccountId]
       );
-      rooms = roomRows;
+      rooms = require('../../utils/naturalSort').sortNatural(roomRows, 'name');
 
       if (rooms.length > 0) {
         const roomIds = rooms.map(r => r.id);
@@ -214,7 +214,7 @@ async function getPropertyStructure(ownerAccountId, propertyPublicId) {
           `SELECT * FROM \`bed\` WHERE \`room_id\` IN (${roomPlaceholders}) AND \`owner_account_id\` = ? ORDER BY \`label\` ASC`,
           [...roomIds, ownerAccountId]
         );
-        beds = bedRows;
+        beds = require('../../utils/naturalSort').sortNatural(bedRows, 'label');
       }
     }
   }

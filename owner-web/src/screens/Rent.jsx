@@ -35,7 +35,8 @@ const COLORS = { paid: '#1f5fd0', pending: '#f2b53c', overdue: '#c62828' };
 const REMIND_MESSAGES = {
   nothing_due: 'Nothing is due for this tenant.',
   no_phone: 'This tenant has no phone number.',
-  send_failed: 'WhatsApp could not send it. You can send it yourself.',
+  not_configured: 'CrawlUP WhatsApp sending is not set up on this server yet.',
+  send_failed: 'WhatsApp could not send it. Try again, or share it from your own WhatsApp.',
   error: 'Could not send. Try again.',
 };
 
@@ -48,12 +49,6 @@ function RowActions({ d, upi }) {
   const [state, setState] = useState({ phase: 'idle', reason: null, stamp: null, notified: 0 });
   const text = reminderText({ name: t.tenant.name, unit: t.unit.label, amountPaise: d.total_due_paise, dueDate: d.oldest_due_date, upi });
   const stamp = state.stamp || d.last_reminded_at;
-  const link = (label) => (
-    <a className="remind-btn wa-remind" href={whatsappUrl(t.tenant.phone, text)} onClick={() => trackFeature('whatsapp_reminder_sent')} target="_blank" rel="noopener noreferrer" aria-label={`Remind ${t.tenant.name} on WhatsApp`}>
-      <WhatsAppIcon size={14} />
-      <span className="remind-label">{label}</span>
-    </a>
-  );
 
   // One press reminds everyone in this room who owes rent (the server decides who), from the CrawlUP WhatsApp number.
   async function remind() {
@@ -68,26 +63,24 @@ function RowActions({ d, upi }) {
     }
   }
 
-  // The server has no WhatsApp set up: the old wa.me link (opens the host's own WhatsApp) stays as a visible fallback.
-  const fallback = state.phase === 'failed' && (state.reason === 'not_configured' || state.reason === 'send_failed');
+  // Always sent from the CrawlUP number by the server. Only after a failure, a small secondary link offers the host's own WhatsApp (wa.me).
+  const fallback = state.phase === 'failed' && (state.reason === 'not_configured' || state.reason === 'send_failed' || state.reason === 'error');
   const notified = state.phase === 'sent' || Boolean(stamp);
   const group = d.room_unpaid_count > 1 ? ` and the other ${d.room_unpaid_count - 1} unpaid in this room` : '';
   return (
     <span className="due-actions">
       <Link to={`/tenancies/${t.public_id}/pay`} className="btn small">Record payment</Link>
       <span className="remind-wrap">
-        {fallback ? link('Remind on WhatsApp') : (
-          <button type="button" className={`remind-btn wa-remind${notified ? ' done' : ''}`} onClick={remind} disabled={state.phase === 'sending' || state.phase === 'sent'}
-            title={`Sends the WhatsApp rent reminder to ${t.tenant.name}${group}`} aria-label={notified ? `Notified ${t.tenant.name}${group}. Remind again` : `Remind ${t.tenant.name}${group} on WhatsApp`}>
-            <WhatsAppIcon size={14} />
-            <span className="remind-label">{state.phase === 'sending' ? 'Sending' : notified ? '\u2713 Notified' : 'Remind'}</span>
-          </button>
-        )}
+        <button type="button" className={`remind-btn wa-remind${notified ? ' done' : ''}`} onClick={remind} disabled={state.phase === 'sending' || state.phase === 'sent'}
+          title={`Sends the WhatsApp rent reminder to ${t.tenant.name}${group}`} aria-label={notified ? `Notified ${t.tenant.name}${group}. Remind again` : `Remind ${t.tenant.name}${group} on WhatsApp`}>
+          <WhatsAppIcon size={14} />
+          <span className="remind-label">{state.phase === 'sending' ? 'Sending' : notified ? '\u2713 Notified' : state.phase === 'failed' ? 'Try again' : 'Remind'}</span>
+        </button>
         {stamp ? <span className="remind-stamp" role="status">{stampText(stamp)}</span> : null}
       </span>
       {state.phase === 'sent' && state.notified > 1 ? <span className="muted" role="status" style={{ fontSize: 12 }}>Sent to {state.notified} people in this room.</span> : null}
-      {state.phase === 'failed' && state.reason === 'not_configured' ? <span className="muted" role="status" style={{ fontSize: 12 }}>WhatsApp sending is not set up, so this opens your own WhatsApp.</span> : null}
-      {state.phase === 'failed' && state.reason !== 'not_configured' ? <span className="muted" role="status" style={{ fontSize: 12 }}>{REMIND_MESSAGES[state.reason] || REMIND_MESSAGES.error}</span> : null}
+      {state.phase === 'failed' ? <span className="field-error" role="alert" style={{ fontSize: 12 }}>{REMIND_MESSAGES[state.reason] || REMIND_MESSAGES.error}</span> : null}
+      {fallback ? <a className="muted" style={{ fontSize: 12 }} href={whatsappUrl(t.tenant.phone, text)} onClick={() => trackFeature('whatsapp_reminder_sent')} target="_blank" rel="noopener noreferrer">Share from my WhatsApp</a> : null}
     </span>
   );
 }

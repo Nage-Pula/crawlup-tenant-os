@@ -651,9 +651,10 @@ async function templateFile(owner, query) {
   if (!['csv', 'xlsx'].includes(format)) throw propError(400, 'format must be csv or xlsx');
   const stamp = `crawlup-import-${mode}-${property.type}`;
   if (format === 'csv') return { filename: `${stamp}.csv`, type: 'text/csv; charset=utf-8', body: Buffer.from(files.toCsv(files.templateRows(mode, property.type))) };
-  const [units] = await pool.query(
+  let [units] = await pool.query(
     `SELECT f.label AS floor, r.id AS rid, r.name AS unit FROM \`room\` r JOIN \`floor\` f ON f.id = r.floor_id AND f.owner_account_id = r.owner_account_id
        JOIN \`building\` b ON b.id = f.building_id AND b.owner_account_id = f.owner_account_id WHERE b.property_id = ? AND r.owner_account_id = ? ORDER BY f.sort_order, f.id, r.name LIMIT 500`, [property.id, owner]);
+  { const order = new Map(); for (const u of units) if (!order.has(u.floor)) order.set(u.floor, order.size); units = require('../../utils/naturalSort').sortNatural(units, (u) => String(order.get(u.floor)).padStart(4, '0'), 'unit'); }
   const [beds] = await pool.query(
     `SELECT bd.room_id, bd.label, (SELECT COUNT(*) FROM \`tenancy\` t WHERE t.bed_id = bd.id AND t.status = 'active') AS busy FROM \`bed\` bd WHERE bd.owner_account_id = ? AND bd.room_id IN (?)`, [owner, units.length ? units.map((u) => u.rid) : [0]]);
   const structure = units.map((u) => ({ floor: u.floor, unit: u.unit, beds: beds.filter((b) => b.room_id === u.rid).map((b) => (n(b.busy) ? `${b.label} (taken)` : `${b.label} (free)`)).join(', ') }));
