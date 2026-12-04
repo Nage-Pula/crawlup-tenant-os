@@ -1,0 +1,12 @@
+/* Host sign up: the extras the Login layout (login-classic.css) does not have. Scoped under .register-page. */
+.register-page .register-google { display: grid; gap: 12px; }
+.register-page .register-or { display: flex; align-items: center; gap: 12px; color: var(--muted); font-size: 12px; font-weight: 700; letter-spacing: 0.12em; }
+.register-page .register-or::before,
+.register-page .register-or::after { content: ''; flex: 1; height: 1px; background: #cbd5e1; }
+/* Google's own button (official G logo) drawn as a full width white button: border, hover lift. */
+.register-page .google-btn { width: 100%; }
+.register-page .google-btn > div { max-width: 100%; transition: box-shadow 0.2s ease, transform 0.2s ease; border-radius: 999px; }
+.register-page .google-btn > div:hover { box-shadow: 0 6px 16px rgba(15, 42, 107, 0.16); transform: translateY(-1px); }
+.register-page .register-google-linked { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; padding: 10px 12px; border-radius: 12px; background: #eef4ff; font-size: 14px; overflow-wrap: anywhere; }
+.register-page .auth-card .phone-row .icon-btn { flex: none; }
+@media (prefers-reduced-motion: reduce) { .register-page .google-btn > div { transition: none; } .register-page .google-btn > div:hover { transform: none; } }

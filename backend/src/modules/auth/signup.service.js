@@ -2,9 +2,9 @@
 
 // Sign up of an owner (a new account on a 30 day trial) and the registration of a renter the owner switched the app on for.
 //
-// Owner:   1. Google sign in (google.verify gives a google_ticket)  2. the form (name, business, phone, city, password, the ticket)  3. the phone is
+// Owner:   1. (optional) Google sign in (google.verify gives a google_ticket)  2. the form (name, business, phone, city, password, the ticket)  3. the phone is
 //          proved ONCE: a WhatsApp code, or, when the number is not on WhatsApp, the authenticator app  4. signed in. The app then asks whether to
-//          turn on Google Authenticator now; "no" leaves it under Integrations.
+//          turn on Google Authenticator now; "no" leaves it under Integrations. Google is optional (mobile + password + WhatsApp code is enough).
 // Renter:  the owner's invitation made the login (signup_pending). Signing in with the invitation password answers registration_required, then the
 //          same steps 3 and 4 run, plus a Google account and a password of the renter's own.
 // WhatsApp is billed per message: exactly one code is sent here (the verify), and none at any later login.
@@ -25,7 +25,7 @@ const security = require('./security.service');
 const authenticator = require('./authenticator.service');
 const { signSetupToken, readSetupToken, SETUP_MINUTES } = require('./setupToken');
 
-const PUBLIC_FIELDS = ['name', 'business_name', 'phone', 'city', 'expected_properties', 'accept_terms', 'password', 'google_ticket'];
+const PUBLIC_FIELDS = ['name', 'business_name', 'phone', 'email', 'city', 'expected_properties', 'accept_terms', 'password', 'google_ticket'];
 const ADMIN_FIELDS = ['name', 'business_name', 'phone', 'email', 'city', 'expected_properties', 'accept_terms', 'password'];
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
@@ -37,23 +37,28 @@ function text(value, field, min, max) {
   return v;
 }
 
-function clean(body, allowed, { passwordRequired, needEmail }) {
+// lenient (the public form): property name, city, email and number of properties are optional, so a host can sign up with a name, a mobile
+// number and a password. Missing ones get quiet defaults (the admin form still asks for all of them).
+function clean(body, allowed, { passwordRequired, needEmail, lenient = false }) {
   if (body === null || typeof body !== 'object' || Array.isArray(body)) throw authError(400, 'request body must be a JSON object');
   for (const k of Object.keys(body)) if (!allowed.includes(k)) throw authError(400, `field not allowed: ${k.slice(0, 40)}`);
   const phone = normalizePhone(body.phone);
   if (!phone) throw authError(400, 'invalid phone');
-  const props = Number(body.expected_properties);
+  const props = lenient && (body.expected_properties === undefined || body.expected_properties === null || body.expected_properties === '') ? 1 : Number(body.expected_properties);
   if (!Number.isInteger(props) || props < 1 || props > 10000) throw authError(400, 'number of properties must be a whole number from 1 to 10000');
   if (body.accept_terms !== true) throw authError(400, 'please accept the terms to continue');
   if (passwordRequired || body.password !== undefined) authService.checkNewPassword(body.password);
   let email = null;
-  if (needEmail) {
+  if (needEmail || (lenient && typeof body.email === 'string' && body.email.trim() !== '')) {
     email = text(body.email, 'email', 3, 190).toLowerCase();
     if (!EMAIL.test(email)) throw authError(400, 'invalid email');
   }
+  const name = text(body.name, 'name', 2, 100);
+  const given = (v) => typeof v === 'string' && v.trim() !== '';
   return {
-    phone, email, props, password: body.password === undefined ? null : body.password,
-    name: text(body.name, 'name', 2, 100), business: text(body.business_name, 'business name', 2, 150), city: text(body.city, 'city', 2, 100),
+    phone, email, props, password: body.password === undefined ? null : body.password, name,
+    business: lenient && !given(body.business_name) ? `${name.slice(0, 80)}'s property` : text(body.business_name, 'business name', 2, 150),
+    city: lenient && !given(body.city) ? '' : text(body.city, 'city', 2, 100),
   };
 }
 
@@ -105,13 +110,20 @@ async function createOwner(d, { pending, googleProfile }) {
   });
 }
 
-// POST /auth/register (public). Needs a google_ticket: the Google account is mandatory, and its verified email is the account email.
+// POST /auth/register (public). Mobile + password is enough (the WhatsApp code that follows proves the number). A google_ticket is optional: when
+// given, the Google account is linked and its verified email is the account email (a typed email is then refused); without it the typed email,
+// if any, is kept.
 async function registerOwner(body) {
-  const ticket = google.readTicket(body && body.google_ticket);
-  const d = clean(body, PUBLIC_FIELDS, { passwordRequired: true, needEmail: false });
-  d.email = ticket.email;
-  const [taken] = await pool.query("SELECT 1 AS x FROM `user` WHERE `google_sub` = ? AND `role` = 'owner' AND `signup_pending` = 0 LIMIT 1", [ticket.sub]);
-  if (taken.length > 0) throw authError(409, 'this Google account already has a CrawlUP account, please sign in with Google');
+  const withGoogle = Boolean(body && body.google_ticket);
+  const ticket = withGoogle ? google.readTicket(body.google_ticket) : null;
+  if (withGoogle && body.email !== undefined && body.email !== '') throw authError(400, 'field not allowed: email');
+  const d = clean(body, PUBLIC_FIELDS, { passwordRequired: true, needEmail: false, lenient: true });
+  if (ticket) {
+    d.email = ticket.email;
+    const [taken] = await pool.query("SELECT 1 AS x FROM `user` WHERE `google_sub` = ? AND `role` = 'owner' AND `signup_pending` = 0 LIMIT 1", [ticket.sub]);
+    if (taken.length > 0) throw authError(409, 'this Google account already has a CrawlUP account, please sign in with Google');
+  }
+  if (d.email === null) d.email = '';
   const made = await createOwner(d, { pending: true, googleProfile: ticket });
   return {
     setup_token: signSetupToken(made.userPublicId, SETUP_MINUTES), account_name: d.business, phone: d.phone,
@@ -176,11 +188,8 @@ async function confirm(body, ctx) {
   if (u.role === 'tenant' || input.password !== undefined) { authService.checkNewPassword(input.password); newHash = await hashValue(input.password); }
   if (!newHash && !u.password_hash) throw authError(400, 'please choose a password');
   let gProfile = null;
-  // Google is mandatory for owners and staff. A renter may skip it (and link it later): many renters have no Google set up, and the phone code is the proof.
-  if (!u.google_sub) {
-    if (input.google_ticket) gProfile = google.readTicket(input.google_ticket);
-    else if (u.role !== 'tenant') throw authError(400, 'please link your Google account to finish', 'google_required');
-  }
+  // Google is optional for everyone: the phone code is the proof, and Google can be linked later under Integrations.
+  if (!u.google_sub && input.google_ticket) gProfile = google.readTicket(input.google_ticket);
 
   let step = null;
   if (method === 'authenticator') {

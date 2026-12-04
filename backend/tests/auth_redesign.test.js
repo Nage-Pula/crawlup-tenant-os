@@ -276,13 +276,51 @@ describe('owner signup', () => {
     return { body, res: await post('/register', { ...body, google_ticket: ticket }) };
   }
 
-  it('needs a Google account: no ticket and a ticket of another kind are refused, and nothing is created', async () => {
+  it('Google is optional: a ticket of another kind is refused and creates nothing, a missing ticket is fine', async () => {
     const body = form();
-    assert.equal((await post('/register', body)).status, 401);
     const wrongKind = jwt.sign({ su: crypto.randomUUID(), scp: 'totp_setup' }, process.env.JWT_SECRET);
     assert.equal((await post('/register', { ...body, google_ticket: wrongKind })).status, 401);
     const [rows] = await f.fx.query('SELECT 1 FROM `user` WHERE `phone` = ?', [`+91${body.phone}`]);
     assert.equal(rows.length, 0);
+  });
+
+  it('mobile + WhatsApp code + password signs a host up with no Google at all, and logs them in', async () => {
+    const wa = kit.stubWhatsApp('ok');
+    try {
+      const phone = f.randomPhone();
+      phones.push(`+91${phone}`); registered.push(`+91${phone}`);
+      // only the basics: no property name, city, number of properties or email
+      const res = await post('/register', { name: 'Asha Rao', phone, accept_terms: true, password: PW });
+      assert.equal(res.status, 201, JSON.stringify(res.body));
+      assert.equal(res.body.next, 'verify_phone');
+      const [[u]] = await f.fx.query('SELECT * FROM `user` WHERE `phone` = ?', [`+91${phone}`]);
+      assert.equal(u.google_sub, null);
+      assert.equal(Number(u.signup_pending), 1);
+      const [[acc]] = await f.fx.query('SELECT `name` FROM `owner_account` WHERE `id` = ?', [u.owner_account_id]);
+      assert.equal(acc.name, "Asha Rao's property");
+      assert.equal(wa.calls.length, 0, 'registering sends nothing yet');
+      assert.equal((await loginPw(`+91${phone}`)).status, 401, 'an unverified phone cannot sign in');
+
+      const sent = await post('/signup/send-code', { setup_token: res.body.setup_token });
+      assert.equal(sent.body.method, 'whatsapp_otp');
+      assert.equal(wa.calls.length, 1);
+      const done = await post('/signup/confirm', { setup_token: res.body.setup_token, method: 'whatsapp', code: wa.last().code });
+      assert.equal(done.status, 200, JSON.stringify(done.body));
+      assert.ok(done.body.token, 'signed straight in');
+      assert.equal(Number((await userRow(u.id)).signup_pending), 0);
+      assert.equal((await loginPw(`+91${phone}`)).status, 200, 'then a plain password login');
+    } finally { wa.restore(); }
+  });
+
+  it('a typed email and property name are kept without Google; a bad email is refused; a typed email next to a Google ticket is not allowed', async () => {
+    const ok = await post('/register', { ...form({ email: 'Owner@Example.com', business_name: 'Lake View PG' }) });
+    assert.equal(ok.status, 201, JSON.stringify(ok.body));
+    const [[reg]] = await f.fx.query('SELECT r.email, r.business_name FROM `owner_registration` r JOIN `user` u ON u.id = r.user_id WHERE u.public_id = (SELECT `public_id` FROM `user` ORDER BY `id` DESC LIMIT 1)');
+    assert.equal(reg.email, 'owner@example.com');
+    assert.equal(reg.business_name, 'Lake View PG');
+    assert.equal((await post('/register', form({ email: 'not-an-email' }))).status, 400);
+    const ticket = (await post('/google/verify', { credential: gToken() })).body.google_ticket;
+    assert.equal((await post('/register', { ...form({ email: 'typed@example.com' }), google_ticket: ticket })).status, 400);
   });
 
   it('rejects bad input and fields that are not allowed (the email is Googles, not typed)', async () => {

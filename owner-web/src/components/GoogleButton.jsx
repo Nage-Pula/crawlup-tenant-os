@@ -24,7 +24,7 @@ export function useAuthConfig() {
   return useQuery({ queryKey: ['auth-config'], queryFn: fetchAuthConfig, staleTime: 5 * 60 * 1000, retry: false });
 }
 
-export default function GoogleButton({ onCredential, text = 'signin_with', disabled = false }) {
+export default function GoogleButton({ onCredential, text = 'signin_with', disabled = false, onFailed = null }) {
   const cfg = useAuthConfig();
   const box = useRef(null);
   const handler = useRef(onCredential);
@@ -42,7 +42,7 @@ export default function GoogleButton({ onCredential, text = 'signin_with', disab
       // Google's button is 200 to 400 px wide: it never overflows a 320 px screen.
       const width = Math.max(200, Math.min(360, box.current.clientWidth || 280));
       window.google.accounts.id.renderButton(box.current, { type: 'standard', theme: 'outline', size: 'large', text, shape: 'pill', width, logo_alignment: 'left' });
-    }).catch(() => { if (live) setFailed(true); });
+    }).catch(() => { if (live) { setFailed(true); if (onFailed) onFailed(); } });
     return () => { live = false; };
   }, [client, text]);
 

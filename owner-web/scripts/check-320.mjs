@@ -482,7 +482,7 @@ function buildStates(withFlows = false) {
   });
   add('register-google', { auth: false, forms: true }, async (c) => {
     c.mock('GET', /auth\/config/, 200, { google: { enabled: false, oauthClient: null }, whatsapp: { configured: true } });
-    await c.open('/register', { auth: false }); await c.until(`document.body.innerText.includes('Sign in with Google')`);
+    await c.open('/register', { auth: false }); await c.until(`document.body.innerText.includes('Create Account') && !document.body.innerText.includes('Sign up needs Google')`);
   });
   add('platform-login', { auth: false, forms: true }, async (c) => { await c.open('/platform', { auth: false }); await must(c, `document.body.innerText.includes('CrawlUP Platform')`, 'the platform sign in did not show'); });
   add('platform-login-error', { auth: false, forms: true }, async (c) => {
