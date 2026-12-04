@@ -152,7 +152,7 @@ describe('public form: submit once, tenant appears in /tenants, host edits sync 
     assert.equal((await submit(form.slug, { ...a, property: 'x' })).status, 400, 'the property is locked');
     assert.equal((await submit(form.slug, { ...a, mobile: '12345' })).status, 400);
     assert.equal((await submit(form.slug, { ...a, gender: 'robot' })).status, 400);
-    assert.equal((await submit(form.slug, { ...a, move_in_date: '2020-01-01' })).status, 400);
+    assert.equal((await submit(form.slug, { ...a, move_in_date: '1999-01-01' })).status, 400);
     assert.equal((await submit(form.slug, { ...a, unit: w.apt.flatId })).status, 400, 'a flat of another property');
     assert.equal((await submit(form.slug, { ...a, unit: randomUUID() })).status, 400);
     assert.equal((await f.http().post(`${API}/public/join/${form.slug}`).send({ answers: a, owner_account_id: 1 })).status, 400);
@@ -619,5 +619,38 @@ describe('Payment link button: bill details from the Tenant Services number, UPI
     wire = [];
     await processPayload({ object: 'whatsapp_business_account', entry: [{ id: '1', changes: [{ field: 'messages', value: { messages: [{ from: '919000012345', id: `wamid.x-${randomUUID()}`, timestamp: '1760000000', type: 'button', button: { text: 'Please Pay', payload } }] } }] }] });
     assert.equal(wire.length, 0);
+  });
+});
+
+describe('public form: host earliest move-in date, and a shared flat stays open for every flatmate', () => {
+  let w; let form;
+  before(async () => {
+    clock('2026-12-05');
+    w = await buildWorld('S3shared');
+    form = must(await w.o.post('/onboarding-forms', { property_id: w.apt.propertyId, fields: [{ key: 'unit', included: true, required: true }, { key: 'move_in_date', included: true, required: true }] })).body.form;
+  });
+  const one = (phone, name, extra = {}) => ({ full_name: name, mobile: phone, unit: w.apt.flatId, move_in_date: '2026-05-20', ...extra });
+
+  it('takes an old move in date by default and keeps to the earliest date the host sets', async () => {
+    assert.equal(must(await join(form.slug), 200).body.earliest_move_in, '2000-01-01');
+    must(await w.o.patch(`/onboarding-forms/${form.public_id}`, { earliest_move_in: '2026-04-01' }), 200);
+    assert.equal(must(await join(form.slug), 200).body.earliest_move_in, '2026-04-01');
+    const low = await submit(form.slug, one(f.randomPhone(), 'Too Early', { move_in_date: '2026-03-31' }));
+    assert.equal(low.status, 400);
+    assert.match(JSON.stringify(low.body), /before 2026-04-01/);
+    assert.equal((await w.o.patch(`/onboarding-forms/${form.public_id}`, { earliest_move_in: 'soon' })).status, 400);
+  });
+
+  it('the first person gets the stay; the flat is still listed and the next people join it as occupants', async () => {
+    const first = must(await submit(form.slug, one(f.randomPhone(), 'First Person')), 201);
+    assert.equal(first.body.status, 'received');
+    const page = must(await join(form.slug), 200).body;
+    const flat = page.units.find((u) => u.room_id === w.apt.flatId);
+    assert.ok(flat, 'the taken flat is still on the form');
+    assert.equal(flat.shared, true);
+    for (const n of ['Second', 'Third']) must(await submit(form.slug, one(f.randomPhone(), `${n} Person`)), 201);
+    assert.equal(await f.count("SELECT COUNT(*) FROM `tenancy` WHERE `owner_account_id` = ? AND `room_id` = (SELECT `id` FROM `room` WHERE `public_id` = ?) AND `status` = 'active'", [w.owner.accountId, w.apt.flatId]), 1, 'one tenancy, never three');
+    assert.equal(await f.count('SELECT COUNT(*) FROM `tenancy_occupant` WHERE `owner_account_id` = ?', [w.owner.accountId]), 2);
+    assert.equal(await f.count('SELECT COUNT(*) FROM `tenant` WHERE `owner_account_id` = ?', [w.owner.accountId]), 3, 'all three are people in Tenants');
   });
 });

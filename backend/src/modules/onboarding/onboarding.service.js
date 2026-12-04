@@ -23,6 +23,8 @@ const catalog = require('./catalog');
 
 const SLUG = /^[A-Za-z0-9_-]{10,40}$/;
 const MAX_FORMS_PER_ACCOUNT = 30;
+const EARLIEST = '2000-01-01';
+const MAX_PEOPLE_IN_UNIT = 30; // people added through the public form to one whole unit
 
 const parse = (v) => {
   if (v === null || v === undefined) return null;
@@ -39,7 +41,7 @@ function formView(r, extra = {}) {
     public_id: r.public_id, slug: r.slug, link: linkOf(r.slug), title: r.title, description: r.description || null,
     property: { public_id: r.property_public_id, name: r.property_name, type: r.property_type },
     fields: catalog.cleanConfig(parse(r.fields_config_json) || catalog.defaultConfig(), r.property_type),
-    auto_create_mode: r.auto_create_mode, is_active: Boolean(r.is_active),
+    auto_create_mode: r.auto_create_mode, is_active: Boolean(r.is_active), earliest_move_in: r.earliest_move_in ? String(r.earliest_move_in).slice(0, 10) : null,
     submissions: Number(r.submission_count || 0), created_at: iso(r.created_at), updated_at: iso(r.updated_at), ...extra,
   };
 }
@@ -109,12 +111,16 @@ async function create(owner, body, ctx) {
 }
 
 async function update(owner, publicId, body, ctx) {
-  const b = objectBody(body, ['title', 'description', 'fields', 'is_active']);
+  const b = objectBody(body, ['title', 'description', 'fields', 'is_active', 'earliest_move_in']);
   const row = await findForm(owner, publicId);
   const sets = []; const params = [];
   if (b.title !== undefined) { sets.push('`title` = ?'); params.push(cleanTitle(b.title)); }
   if (b.description !== undefined) { sets.push('`description` = ?'); params.push(cleanDescription(b.description)); }
   if (b.fields !== undefined) { sets.push('`fields_config_json` = ?'); params.push(JSON.stringify(catalog.cleanConfig(b.fields, row.property_type))); }
+  if (b.earliest_move_in !== undefined) {
+    if (b.earliest_move_in !== null && (typeof b.earliest_move_in !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(b.earliest_move_in) || b.earliest_move_in < EARLIEST || b.earliest_move_in > ist.addDays(today(), 366))) throw propError(400, 'earliest_move_in must be a date like 2026-04-01, or empty for any past date');
+    sets.push('`earliest_move_in` = ?'); params.push(b.earliest_move_in);
+  }
   if (b.is_active !== undefined) {
     if (typeof b.is_active !== 'boolean') throw propError(400, 'is_active must be true or false');
     sets.push('`is_active` = ?'); params.push(b.is_active ? 1 : 0);
@@ -196,6 +202,9 @@ async function freeUnits(form, db = pool) {
   );
   const [busy] = await db.query("SELECT DISTINCT `room_id` FROM `tenancy` WHERE `owner_account_id` = ? AND `status` = 'active' AND `bed_id` IS NULL AND `room_id` IN (?)", [form.account_id, ids]);
   const taken = new Set(busy.map((b) => b.room_id));
+  // A whole unit (flat, house) stays in the list after the first person joins: 5 or 6 people share it, and each of them fills the form.
+  const [people] = await db.query("SELECT t.`room_id`, COUNT(o.`id`) AS occ FROM `tenancy` t LEFT JOIN `tenancy_occupant` o ON o.`tenancy_id` = t.`id` WHERE t.`owner_account_id` = ? AND t.`status` = 'active' AND t.`bed_id` IS NULL AND t.`room_id` IN (?) GROUP BY t.`id`, t.`room_id`", [form.account_id, ids]);
+  const headcount = new Map(people.map((p) => [p.room_id, 1 + Number(p.occ)]));
   const out = [];
   for (const r of rooms) {
     if (isBedBasis(r.rent_basis)) {
@@ -203,10 +212,14 @@ async function freeUnits(form, db = pool) {
       if (mine.length > 0) out.push({ room_id: r.public_id, name: r.name, floor: r.floor_label, mode: 'bed', beds: mine });
     } else if (!taken.has(r.id)) {
       out.push({ room_id: r.public_id, name: r.name, floor: r.floor_label, mode: 'unit', beds: [] });
+    } else if ((headcount.get(r.id) || 1) < MAX_PEOPLE_IN_UNIT) {
+      out.push({ room_id: r.public_id, name: r.name, floor: r.floor_label, mode: 'unit', beds: [], shared: true, people: headcount.get(r.id) || 1 });
     }
   }
   return out;
 }
+
+const formEarliest = (form) => (form.earliest_move_in && String(form.earliest_move_in).slice(0, 10) > EARLIEST ? String(form.earliest_move_in).slice(0, 10) : EARLIEST);
 
 // GET /public/join/:slug
 async function publicForm(slug) {
@@ -225,7 +238,7 @@ async function publicForm(slug) {
   }
   return {
     title: form.title, description: form.description || null, property: { name: form.property_name, type: form.property_type }, groups: catalog.GROUPS,
-    unit_words: words, fields, units: fields.some((f) => f.key === 'unit') ? await freeUnits(form) : [],
+    unit_words: words, earliest_move_in: formEarliest(form), latest_move_in: ist.addDays(today(), 366), fields, units: fields.some((f) => f.key === 'unit') ? await freeUnits(form) : [],
   };
 }
 
@@ -261,8 +274,13 @@ async function resolveUnit(conn, form, picked) {
     [id, form.account_id, form.property_id]
   );
   if (!room || isBedBasis(room.rent_basis)) return null;
-  const [[open]] = await conn.query("SELECT COUNT(*) AS c FROM `tenancy` WHERE `room_id` = ? AND `bed_id` IS NULL AND `status` = 'active'", [room.id]);
-  if (Number(open.c) > 0) return null;
+  const [[open]] = await conn.query("SELECT `id` FROM `tenancy` WHERE `room_id` = ? AND `bed_id` IS NULL AND `status` = 'active' ORDER BY `id` LIMIT 1 FOR UPDATE", [room.id]);
+  if (open) {
+    // Someone already holds this whole unit: the new person joins it as one more occupant (no second tenancy, no rent of their own).
+    const [[cnt]] = await conn.query('SELECT COUNT(*) AS c FROM `tenancy_occupant` WHERE `tenancy_id` = ?', [open.id]);
+    if (1 + Number(cnt.c) >= MAX_PEOPLE_IN_UNIT) return null;
+    return { roomPublic: room.public_id, bedPublic: null, label: room.name, bedBased: false, joinTenancyId: open.id };
+  }
   return { roomPublic: room.public_id, bedPublic: null, label: room.name, bedBased: false };
 }
 
@@ -302,7 +320,7 @@ async function submit(slug, body, meta) {
     if (v === '' && c.required) throw propError(400, `${key === 'unit' ? catalog.unitWords(form.property_type).unit : def.label} is required`);
     if (v !== '') clean[key] = v;
   }
-  if (clean.move_in_date && (clean.move_in_date < ist.addDays(today(), -60) || clean.move_in_date > ist.addDays(today(), 366))) throw propError(400, 'Move-in date is outside the allowed range');
+  if (clean.move_in_date && (clean.move_in_date < formEarliest(form) || clean.move_in_date > ist.addDays(today(), 366))) throw propError(400, clean.move_in_date < formEarliest(form) ? `Move-in date can not be before ${formEarliest(form)}. Ask your host if your date is earlier.` : 'Move-in date can be at most one year from today');
   const ownerId = form.account_id;
   const ipHash = meta && meta.ip ? crypto.createHash('sha256').update(`join:${meta.ip}`).digest('hex') : null;
 
@@ -355,7 +373,16 @@ async function submit(slug, body, meta) {
       stay.unit_label = unit.label;
       stay.unit_id = unit.bedPublic || unit.roomPublic;
       const [[open]] = await conn.query("SELECT COUNT(*) AS c FROM `tenancy` WHERE `tenant_id` = ? AND `status` = 'active'", [tenant.id]);
-      if (created && clean.move_in_date && Number(open.c) === 0) {
+      if (unit.joinTenancyId) {
+        if (Number(open.c) === 0) {
+          const [[dup]] = await conn.query('SELECT 1 AS x FROM `tenancy_occupant` WHERE `tenancy_id` = ? AND `phone` = ? LIMIT 1', [unit.joinTenancyId, clean.mobile]);
+          if (!dup) await conn.query(
+            'INSERT INTO `tenancy_occupant` (`public_id`, `owner_account_id`, `tenancy_id`, `name`, `relation`, `id_last4`, `phone`) VALUES (?, ?, ?, ?, ?, ?, ?)',
+            [newPublicId(), ownerId, unit.joinTenancyId, String(tenant.name).slice(0, 120), 'Flatmate', clean.id_number || null, clean.mobile]
+          );
+          stay.shared_unit = true;
+        }
+      } else if (created && clean.move_in_date && Number(open.c) === 0) {
         tenancyInternal = { unit, start: clean.move_in_date };
       }
     }
@@ -405,7 +432,7 @@ async function submit(slug, body, meta) {
   }).catch(() => {});
   await notifications.notify(ownerId, {
     category: 'onboarding', title: `${done.tenant.name} joined via your form`,
-    body: `${form.property_name}${done.stay && done.stay.unit_label ? ` · ${done.stay.unit_label}` : ''}${outcome === 'stay_created' ? ' · stay created' : outcome === 'pending_stay' ? ' · choose the stay' : ''}`,
+    body: `${form.property_name}${done.stay && done.stay.unit_label ? ` · ${done.stay.unit_label}` : ''}${done.stay && done.stay.shared_unit ? ' · added to the shared unit' : outcome === 'stay_created' ? ' · stay created' : outcome === 'pending_stay' ? ' · choose the stay' : ''}`,
     targetUrl: `/tenants/${done.tenant.public_id}`,
   });
   return { reference, property_name: form.property_name, status: 'received', locked: true };

@@ -57,11 +57,12 @@ function Editor({ form, onClose }) {
   const [title, setTitle] = useState(form.title);
   const [description, setDescription] = useState(form.description || '');
   const [rows, setRows] = useState(() => Object.fromEntries(form.fields.map((f) => [f.key, { included: f.included, required: f.required, value: f.value ?? '' }])));
+  const [earliest, setEarliest] = useState(form.earliest_move_in || '');
   const [error, setError] = useState('');
   const [preview, setPreview] = useState(null);
   const save = useMutation({
     mutationFn: () => updateForm(form.public_id, {
-      title, description: description.trim() ? description.trim() : null,
+      title, description: description.trim() ? description.trim() : null, earliest_move_in: earliest || null,
       fields: Object.entries(rows).map(([key, r]) => ({ key, included: r.included, required: r.required, ...(key === 'agreed_rent' && r.included ? { value: Number(r.value) } : {}) })),
     }),
     onSuccess: async () => { setError(''); await qc.invalidateQueries({ queryKey: ['onboarding-forms'] }); },
@@ -79,6 +80,7 @@ function Editor({ form, onClose }) {
         <Field label="Short message at the top (optional)" hint="For example: house rules, or what to keep ready.">
           {(p) => <textarea {...p} className="input" rows={2} maxLength={400} value={description} onChange={(e) => setDescription(e.target.value)} />}
         </Field>
+        <Field label="Earliest move-in date allowed" hint="People who already live here can pick any date from this day on. Leave empty to allow any past date." type="date" value={earliest} onChange={(e) => setEarliest(e.target.value)} />
         {catalog.data.groups.map((g) => (
           <fieldset className="of-group" key={g.key}>
             <legend>{g.label}</legend>

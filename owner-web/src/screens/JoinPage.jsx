@@ -37,7 +37,7 @@ function UnitPicker({ page, value, onChange, label, id, describedBy }) {
         <option value="">{page.unit_words.pick}</option>
         {Object.entries(byFloor).map(([floor, list]) => (
           <optgroup key={floor} label={floor}>
-            {list.map((u) => <option key={u.room_id} value={u.room_id}>{u.mode === 'bed' ? `${u.name} (${u.beds.length} free)` : u.name}</option>)}
+            {list.map((u) => <option key={u.room_id} value={u.room_id}>{u.mode === 'bed' ? `${u.name} (${u.beds.length} free)` : u.shared ? `${u.name} (${u.people} already in, you join them)` : u.name}</option>)}
           </optgroup>
         ))}
       </select>
@@ -66,7 +66,7 @@ function Row({ page, f, answers, set }) {
       </select>
     );
   } else if (f.type === 'textarea') control = <textarea {...common} className="input" rows={3} maxLength={300} value={answers[f.key] || ''} onChange={(e) => set(f.key, e.target.value)} />;
-  else if (f.type === 'date') control = <input {...common} className="input" type="date" value={answers[f.key] || ''} onChange={(e) => set(f.key, e.target.value)} />;
+  else if (f.type === 'date') control = <input {...common} className="input" type="date" value={answers[f.key] || ''} {...(f.key === 'move_in_date' ? { min: page.earliest_move_in, max: page.latest_move_in } : {})} onChange={(e) => set(f.key, e.target.value)} />;
   else if (f.type === 'phone') control = <div className="prefixed"><span className="pre" aria-hidden="true">+91</span><input {...common} className="input" type="tel" inputMode="numeric" autoComplete={f.key === 'mobile' ? 'tel-national' : 'off'} maxLength={14} value={answers[f.key] || ''} onChange={(e) => set(f.key, e.target.value)} /></div>;
   else if (f.type === 'rupees') control = <div className="prefixed"><span className="pre" aria-hidden="true">₹</span><input {...common} className="input" inputMode="numeric" value={answers[f.key] || ''} onChange={(e) => set(f.key, e.target.value.replace(/[^\d]/g, ''))} /></div>;
   else control = <input {...common} className="input" type={f.type === 'email' ? 'email' : 'text'} autoComplete="off" maxLength={f.key === 'id_number' ? 30 : 150} value={answers[f.key] || ''} onChange={(e) => set(f.key, e.target.value)} />;
