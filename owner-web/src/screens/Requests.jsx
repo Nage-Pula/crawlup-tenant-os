@@ -129,7 +129,7 @@ function Detail({ id, now }) {
   const refresh = () => { qc.invalidateQueries({ queryKey: ['request', id] }); qc.invalidateQueries({ queryKey: ['requests'] }); qc.invalidateQueries({ queryKey: ['requests-count'] }); };
   const reply = useMutation({ mutationFn: () => replyRequest(id, text.trim()), onSuccess: () => { setText(''); setError(''); refresh(); }, onError: (e) => setError(e.message) });
   const status = useMutation({ mutationFn: (s) => setRequestStatus(id, s, note.trim()), onSuccess: () => { setNote(''); setError(''); refresh(); }, onError: (e) => setError(e.message) });
-  const count = query.data ? query.data.messages.length : 0;
+  const count = query.data && Array.isArray(query.data.messages) ? query.data.messages.length : 0;
   useEffect(() => { if (chatEnd.current && chatEnd.current.scrollIntoView) chatEnd.current.scrollIntoView({ block: 'nearest' }); }, [count]);
   if (query.isPending) return <ScreenSkeleton />;
   if (query.isError) return <ErrorState error={query.error} onRetry={() => query.refetch()} />;

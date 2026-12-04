@@ -2,10 +2,10 @@ import { reportApiFailure } from '../lib/apiReport.js';
 
 const TOKEN_KEY = 'crawlup_tenant_token';
 
-// The API the app talks to. In development the Vite proxy forwards /api, in a build VITE_API_BASE_URL decides (default https://api.crawlup.in).
+// The API the app talks to. In development the Vite proxy forwards /api, in a build VITE_API_BASE_URL decides (default: the same origin, https://tenant.crawlup.in).
 export const API_BASE = import.meta.env.DEV
   ? ''
-  : (import.meta.env.VITE_API_BASE_URL || 'https://api.crawlup.in').replace(/\/+$/, '');
+  : (import.meta.env.VITE_API_BASE_URL || 'https://tenant.crawlup.in').replace(/\/+$/, '');
 
 let unauthorizedHandler = null;
 export function setUnauthorizedHandler(fn) { unauthorizedHandler = fn; }

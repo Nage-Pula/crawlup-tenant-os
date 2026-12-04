@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { getPublicPay, sendPublicPay } from '../api/payments.js';
 import { formatPaise, paiseToInput, parseRupees } from '../lib/money.js';
 import { formatDay } from '../lib/ist.js';
-import { friendlySendError, vpaOf } from '../lib/payLink.js';
+import { friendlySendError, isMobileDevice, upiAppLink, vpaOf } from '../lib/payLink.js';
 import Button from '../components/Button.jsx';
 import Icon from '../components/Icon.jsx';
 import { Spinner } from '../components/Spinner.jsx';
@@ -154,6 +154,23 @@ export default function PayPage() {
   const [copied, setCopied] = useState('');
   const [more, setMore] = useState(false);
 
+  // The WhatsApp "Pay Dues" button opens this page with ?intent=1. On a phone, hand over to the UPI app straight away (once). The app buttons and the QR
+  // below stay as the fallback for browsers that block an automatic jump, and the page keeps working when the person comes back from the UPI app.
+  const wantsIntent = useMemo(() => new URLSearchParams(window.location.search).get('intent') === '1', []);
+  const jumped = useRef(false);
+  const [opening, setOpening] = useState(false);
+  const data = query.data;
+  useEffect(() => {
+    if (!wantsIntent || jumped.current || !data || !data.upi_uri || !isMobileDevice()) return undefined;
+    const amount = data.amount_paise ?? data.outstanding_paise;
+    if (!(amount > 0)) return undefined;
+    jumped.current = true;
+    setOpening(true);
+    const t = setTimeout(() => { window.location.href = data.upi_uri; }, 400);
+    const done = setTimeout(() => setOpening(false), 4000);
+    return () => { clearTimeout(t); clearTimeout(done); };
+  }, [wantsIntent, data]);
+
   let body;
   if (query.isPending) {
     body = <Spinner label="Opening your payment page" />;
@@ -207,6 +224,13 @@ export default function PayPage() {
         {page.upi_uri ? (
           <section className="pay-card stack pay-pay" aria-label="Pay with UPI">
             <h2>Pay with your UPI app</h2>
+            {opening ? <p className="inline-info" role="status">Opening your UPI app. If nothing opens, tap your app below.</p> : null}
+            <div className="pay-apps" role="group" aria-label="Open a UPI app">
+              <a className="btn pay-app" href={upiAppLink('gpay', page.upi_uri)}>Google Pay</a>
+              <a className="btn pay-app" href={upiAppLink('phonepe', page.upi_uri)}>PhonePe</a>
+              <a className="btn pay-app" href={upiAppLink('paytm', page.upi_uri)}>Paytm</a>
+              <a className="btn pay-app ghost" href={upiAppLink('any', page.upi_uri)}>Other UPI app</a>
+            </div>
             <span className="muted">Pay this UPI id{page.payee_name ? ` (${page.payee_name})` : ''}</span>
             <strong className="wrap-any pay-vpa" style={{ fontSize: 20 }}>{vpa}</strong>
             <Button block onClick={() => copyText(vpa, 'UPI ID copied.')}><Icon name="check" size={18} />Copy UPI ID</Button>

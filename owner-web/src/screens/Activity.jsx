@@ -58,7 +58,7 @@ function BotFeed() {
   const query = useQuery({ queryKey: ['whatsapp-bot'], queryFn: getWhatsAppBot, refetchInterval: 30000, retry: false });
   if (query.isPending) return <ScreenSkeleton />;
   if (query.isError) return <ErrorState error={query.error} onRetry={() => query.refetch()} />;
-  const rows = query.data.activity;
+  const rows = Array.isArray(query.data && query.data.activity) ? query.data.activity : [];
   if (rows.length === 0) return <EmptyState icon="message" title="No bot activity yet" text={query.data.enabled ? 'When a tenant uses the WhatsApp bot, it shows here.' : 'The WhatsApp tenant bot is off. Turn it on in Integrations.'} />;
   return (
     <div className="list-card">
@@ -104,7 +104,7 @@ export default function Activity() {
     enabled: Boolean(scope) && owner && !bot,
   });
 
-  const items = query.data ? query.data.pages.flatMap((p) => p.items) : [];
+  const items = query.data ? query.data.pages.flatMap((p) => (p && Array.isArray(p.items) ? p.items : [])) : [];
   const groups = useMemo(() => {
     const byDay = new Map();
     for (const a of items) {
@@ -119,12 +119,25 @@ export default function Activity() {
   if (!owner) return <AppShell>{header}<EmptyState icon="lock" title="Owner only" text="The activity log is only shown to the owner of the account." /></AppShell>;
   if (propertiesQuery.isPending) return <AppShell>{header}<ScreenSkeleton /></AppShell>;
 
+  // Quick stats are counted from the events that are loaded now (the label says so while more can be loaded).
+  const todayKey = todayIst();
+  const stats = {
+    total: items.length,
+    today: items.filter((a) => istDayKey(a.created_at) === todayKey).length,
+    payments: items.filter((a) => a.entity_type === 'payment').length,
+    tenancy: items.filter((a) => a.entity_type === 'tenant' || a.entity_type === 'tenancy').length,
+    people: new Set(items.map((a) => (a.actor && a.actor.name) || 'System')).size,
+  };
+  const activeLabel = (CATEGORIES.find((c) => c.key === category) || CATEGORIES[0]).label;
+  const rangeLabel = (RANGES.find((r) => r.key === range) || RANGES[0]).label;
+
   return (
     <AppShell>
       {header}
       <div className="act-layout">
-        <div className="act-main">
-          <div className="act-filters">
+        <aside className="act-side" aria-label="Filters and summary">
+          <div className="card act-filters">
+            <h2 className="act-side-title">Filter</h2>
             {bot ? null : <div className="search-row">
               <Icon name="search" size={18} />
               <input className="input" type="search" aria-label="Search the activity" placeholder="Search what happened or who did it" maxLength={60} value={search} onChange={(e) => setSearch(e.target.value)} autoComplete="off" />
@@ -143,6 +156,23 @@ export default function Activity() {
             ) : null}
           </div>
 
+          {bot ? null : (
+            <div className="card act-stats">
+              <h2 className="act-side-title">Summary</h2>
+              <p className="muted act-stats-sub">{activeLabel}{range !== 'all' ? `, ${rangeLabel.toLowerCase()}` : ''}{query.hasNextPage ? ', from the events loaded so far' : ''}</p>
+              <dl className="act-stat-grid">
+                <div><dt>Events</dt><dd className="num">{stats.total}{query.hasNextPage ? '+' : ''}</dd></div>
+                <div><dt>Today</dt><dd className="num">{stats.today}</dd></div>
+                <div><dt>Payments</dt><dd className="num">{stats.payments}</dd></div>
+                <div><dt>Tenants</dt><dd className="num">{stats.tenancy}</dd></div>
+                <div><dt>People</dt><dd className="num">{stats.people}</dd></div>
+              </dl>
+              <Link to="/rent" className="tap-link">Go to Rent</Link>
+            </div>
+          )}
+        </aside>
+
+        <div className="act-main">
           {bot ? (
             <BotFeed />
           ) : query.isPending ? (
@@ -175,7 +205,6 @@ export default function Activity() {
           {!bot && query.hasNextPage ? (
             <Button variant="ghost" block disabled={query.isFetchingNextPage} onClick={() => query.fetchNextPage()}>{query.isFetchingNextPage ? 'Loading' : 'Show older'}</Button>
           ) : null}
-          <Link to="/rent" className="tap-link">Go to Rent</Link>
         </div>
       </div>
     </AppShell>

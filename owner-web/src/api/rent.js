@@ -44,4 +44,3 @@ export const sendReminder = (tenancyId) => post(`/tenancies/${tenancyId}/send-re
 export const listActivity = (params) => get(`/activity${qs(params)}`);
 
 // In app system and error log (owner only).
-export const listSystemLogs = (params) => get(`/system-logs${qs(params)}`);

@@ -14,11 +14,16 @@ const UNDELIVERABLE_CODES = new Set([131026, 131030, 131021]);
 
 const graphUrl = () => `https://graph.facebook.com/${WHATSAPP.apiVersion}/${encodeURIComponent(WHATSAPP.phoneNumberId)}/messages`;
 
-function buildPayload(phoneE164, code) {
+// A code is good for 10 minutes. message_validity_period (seconds) tells WhatsApp to drop the message instead of delivering it late, to a phone that
+// was off, long after the code stopped working. Meta can refuse the field on an older API version or number; sendWhatsAppOtp then sends without it.
+const OTP_VALIDITY_SECONDS = 600;
+
+function buildPayload(phoneE164, code, { withValidity = true } = {}) {
   return {
     messaging_product: 'whatsapp',
     to: phoneE164.replace(/^\+/, ''),
     type: 'template',
+    ...(withValidity ? { message_validity_period: OTP_VALIDITY_SECONDS } : {}),
     template: {
       name: WHATSAPP.otpTemplate,
       language: { code: WHATSAPP.otpLang },
@@ -49,6 +54,7 @@ async function postPayload(payload) {
     const failure = new Error(`whatsapp send failed status=${res.status}${meta}`.replace(/\d{6}/g, '******'));
     // Meta says the number cannot get the message (not on WhatsApp, or not allowed yet): the caller offers the authenticator app instead.
     if (metaCode !== null && UNDELIVERABLE_CODES.has(metaCode)) failure.undeliverable = true;
+    failure.httpStatus = res.status;
     throw failure;
   }
 }
@@ -63,7 +69,14 @@ async function sendWhatsAppOtp(phoneE164, otpCode) {
       : '[DEV WHATSAPP OTP] not configured, nothing sent.');
     return { sent: false, dev: true };
   }
-  await postPayload(buildPayload(phoneE164, otpCode));
+  try {
+    await postPayload(buildPayload(phoneE164, otpCode));
+  } catch (err) {
+    // The only thing we added is the validity period: when Meta answers a plain 400 (not "cannot deliver to this number"), try once more without it,
+    // so a refused optional field never stops someone signing in.
+    if (!(err && err.httpStatus === 400 && !err.undeliverable)) throw err;
+    await postPayload(buildPayload(phoneE164, otpCode, { withValidity: false }));
+  }
   return { sent: true };
 }
 
@@ -175,8 +188,23 @@ function sendBotMenu(phoneE164, d, ctx) {
   }, ctx);
 }
 
+// A message with one call-to-action URL button (type cta_url): one tap opens the link. display_text is at most 20 characters. Free form, so it only works
+// inside the 24 hour window the tenant's own message opened, like every bot reply. Returns { sent } like the other session senders.
+function sendBotCtaUrl(phoneE164, d, ctx) {
+  return sendSession('whatsapp.bot.send_failed', {
+    messaging_product: 'whatsapp',
+    to: toDigits(phoneE164),
+    type: 'interactive',
+    interactive: {
+      type: 'cta_url',
+      body: { text: String(d.body).slice(0, 1024) },
+      action: { name: 'cta_url', parameters: { display_text: String(d.buttonText).slice(0, 20), url: d.url } },
+    },
+  }, ctx);
+}
+
 function whatsappConfigured() {
   return Boolean(WHATSAPP.accessToken && WHATSAPP.phoneNumberId);
 }
 
-module.exports = { sendBotText, sendBotMenu, sendTenantLoginLink, whatsappConfigured, sendWhatsAppOtp, sendRentDueReminder, sendPaymentReceiptConfirmation, sendUtilityBillNotice, sendTicketAlert, sendRoomAlert, sendMonthlyStatement, buildPayload, bodyTemplate };
+module.exports = { sendBotText, sendBotMenu, sendBotCtaUrl, sendTenantLoginLink, whatsappConfigured, sendWhatsAppOtp, sendRentDueReminder, sendPaymentReceiptConfirmation, sendUtilityBillNotice, sendTicketAlert, sendRoomAlert, sendMonthlyStatement, buildPayload, bodyTemplate };

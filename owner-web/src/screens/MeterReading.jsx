@@ -137,7 +137,7 @@ function ReadingForm({ account, onDone }) {
               {amount === 0 ? <p className="muted">No units used, so there is no bill.</p> : previewQuery.isPending ? <p className="muted">Working out who pays.</p> : previewQuery.isError ? <p className="muted">{previewQuery.error.message}</p> : (
                 <>
                   {previewQuery.data.note ? <p className="inline-note" role="note">{previewQuery.data.note}</p> : null}
-                  {previewQuery.data.shares.length === 0 ? <p className="muted">Nobody is living there, so the owner pays this one.</p> : (
+                  {!Array.isArray(previewQuery.data.shares) || previewQuery.data.shares.length === 0 ? <p className="muted">Nobody is living there, so the owner pays this one.</p> : (
                     <ul className="bill-share-list" aria-label="Share of each tenant">
                       {previewQuery.data.shares.map((s) => (
                         <li key={s.tenancy_id} className="bill-share">

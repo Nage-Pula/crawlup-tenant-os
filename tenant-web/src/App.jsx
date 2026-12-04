@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { BrowserRouter, Navigate, Outlet, Route, Routes } from 'react-router-dom';
+import { BrowserRouter, Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AuthProvider, useAuth } from './state/AuthContext.jsx';
 import { TenancyProvider } from './state/useTenancy.jsx';
@@ -9,6 +9,7 @@ import ErrorState from './components/ErrorState.jsx';
 import { Spinner } from './components/Spinner.jsx';
 import { getRuntimeConfig } from './lib/runtimeConfig.js';
 import PageTracker from './components/PageTracker.jsx';
+import ScreenBoundary from './components/ScreenBoundary.jsx';
 import Login from './screens/Login.jsx';
 import Home from './screens/Home.jsx';
 import Dues from './screens/Dues.jsx';
@@ -25,11 +26,12 @@ const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: 30
 
 function Protected() {
   const { token, status, retry } = useAuth();
+  const location = useLocation();
   if (!token) return <Navigate to="/" replace />;
   if (status === 'loading') return <div className="app-column"><Spinner label="Checking your session" /></div>;
   if (status === 'error') return <div className="app-column"><ErrorState title="Could not load your account" error={{ message: 'The server did not respond. Try again.' }} onRetry={retry} /></div>;
   if (status !== 'authenticated') return <Navigate to="/" replace />;
-  return <TenancyProvider><PageTracker /><Outlet /></TenancyProvider>;
+  return <TenancyProvider><PageTracker /><ScreenBoundary label="This screen" resetKey={location.pathname}><Outlet /></ScreenBoundary></TenancyProvider>;
 }
 
 function Entry() {

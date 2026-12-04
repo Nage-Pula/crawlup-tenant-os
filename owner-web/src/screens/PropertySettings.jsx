@@ -12,7 +12,7 @@ import Button from '../components/Button.jsx';
 import ErrorState from '../components/ErrorState.jsx';
 import PropertyChooser from '../components/PropertyChooser.jsx';
 import PropertyConfigFields from '../components/PropertyConfigFields.jsx';
-import { InactiveProperties, PropertyDetails, PropertyVisibility } from '../components/PropertyManage.jsx';
+import { InactiveProperties, PropertyDetails, PropertyVisibility, RenameProperty } from '../components/PropertyManage.jsx';
 import RateCard from '../components/RateCard.jsx';
 import UtilitiesTab from '../components/UtilitiesTab.jsx';
 import { ScreenSkeleton } from '../components/Spinner.jsx';
@@ -124,6 +124,7 @@ export default function PropertySettings() {
           selected === null && !isAll ? null : <PropertyChooser text="Settings belong to one property. Pick the property to open its settings." />
         ) : (
           <>
+            <RenameProperty key={selected.public_id + selected.name} property={selected} />
             <div className="seg-tabs" role="tablist" aria-label="Property settings">
               {[['settings', 'Settings'], ['rate-card', 'Rate card'], ['utilities', 'Utilities']].map(([key, text]) => (
                 <button key={key} type="button" role="tab" id={`tab-${key}`} aria-selected={tab === key} aria-controls={`panel-${key}`} className={`seg-tab${tab === key ? ' active' : ''}`}

@@ -21,7 +21,7 @@ which redirects to `/my/`. (`VITE_TENANT_APP_URL` is only for local development,
 
 ## 3. Renter app (tenant-web)
 1. `cd tenant-web && npm ci`
-2. `VITE_API_BASE_URL=https://api.crawlup.in VITE_BASE_PATH=/my/ VITE_OWNER_APP_URL=https://tenant.crawlup.in VITE_SENTRY_DSN=<its own Sentry project, optional> npm run build`
+2. `VITE_API_BASE_URL=https://tenant.crawlup.in VITE_BASE_PATH=/my/ VITE_OWNER_APP_URL=https://tenant.crawlup.in VITE_SENTRY_DSN=<its own Sentry project, optional> npm run build`
 3. `rsync -az --delete dist/ <server>:/var/www/crawlup/my/`
 4. nginx: deploy/aws/nginx-crawlup.conf already holds the `/login-tenant` redirect and the `/my/` locations in the tenant.crawlup.in server block. Copy it, then `nginx -t && systemctl reload nginx`.
    (On cPanel hosting, serve the `dist/` folder under `/my/` of the same site; the build writes an `.htaccess`.)

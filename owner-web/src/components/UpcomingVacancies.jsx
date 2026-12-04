@@ -20,8 +20,8 @@ export default function UpcomingVacancies() {
   const [error, setError] = useState('');
 
   if (query.isPending || query.isError) return null;
-  const all = query.data.vacancies;
-  const summary = query.data.summary;
+  const all = Array.isArray(query.data && query.data.vacancies) ? query.data.vacancies : [];
+  const summary = (query.data && query.data.summary) || {};
   const shown = all.filter((v) => v.days_remaining <= windowDays);
   const atRisk = shown.reduce((s, v) => s + v.monthly_rent_at_risk_paise, 0);
   const sharable = shown.filter((v) => v.status !== 'relisted');

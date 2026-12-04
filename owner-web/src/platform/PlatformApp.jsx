@@ -2,7 +2,7 @@ import { lazy, Suspense, useEffect, useState } from 'react';
 
 // recharts lives in its own chunk, so the rest of the platform area does not download it.
 const ProductHealth = lazy(() => import('./ProductHealth.jsx'));
-import { Link, NavLink, Navigate, Route, Routes, useNavigate, useParams } from 'react-router-dom';
+import { Link, NavLink, Navigate, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { clearPlatformToken, createAccount, getAccount, getPlatformToken, getStats, listAccounts, listAudit, listLeads, listRegistrations, listUsers, platformLogin, platformForgotPassword, deleteAccount, listLogs, previewDelete, resetAuthenticator, setPlatformToken, startSupport, updateAccount, updateUser } from './api.js';
 import QRCode from 'qrcode';
@@ -17,30 +17,69 @@ import Field from '../components/Field.jsx';
 import EmptyState from '../components/EmptyState.jsx';
 import ErrorState from '../components/ErrorState.jsx';
 import { Dialog } from '../components/Dialog.jsx';
+import Icon from '../components/Icon.jsx';
+import ScreenBoundary from '../components/ScreenBoundary.jsx';
 import { ScreenSkeleton } from '../components/Spinner.jsx';
 import SettingsPage from './RuntimeSettings.jsx';
 import './platform.css';
 
 const when = (iso) => (iso ? new Date(iso).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : '');
 
+// The same shell pattern as the host app: a left sidebar (a fixed rail from 900px, a slide in drawer on a phone) and a content column with a top bar.
+// Logout is in the sidebar footer and in the top bar, so it is one tap on every screen size.
+const PLAT_NAV = [
+  { to: '/platform', label: 'Accounts', icon: 'building', end: true },
+  { to: '/platform/registrations', label: 'Registrations', icon: 'users' },
+  { to: '/platform/users', label: 'People', icon: 'user' },
+  { to: '/platform/leads', label: 'Leads', icon: 'message' },
+  { to: '/platform/product', label: 'Product', icon: 'activity' },
+  { to: '/platform/settings', label: 'Settings', icon: 'settings' },
+  { to: '/platform/logs', label: 'Logs', icon: 'alert' },
+  { to: '/platform/audit', label: 'Audit', icon: 'report' },
+];
+
 function Shell({ children, onSignOut }) {
+  const [open, setOpen] = useState(false);
+  const { pathname } = useLocation();
+  useEffect(() => { setOpen(false); }, [pathname]);
+  useEffect(() => {
+    if (!open) return undefined;
+    const onKey = (e) => { if (e.key === 'Escape') setOpen(false); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [open]);
+  const current = PLAT_NAV.find((n) => (n.end ? pathname === n.to : pathname.startsWith(n.to))) || (pathname.startsWith('/platform/accounts') ? PLAT_NAV[0] : null);
   return (
-    <div className="plat">
-      <header className="plat-bar">
-        <strong className="plat-brand"><span className="plat-logo" aria-hidden="true">C</span>CrawlUP Platform<span className="plat-pill-live">Super Admin</span></strong>
-        <nav className="plat-nav" aria-label="Platform">
-          <NavLink to="/platform" end>Accounts</NavLink>
-          <NavLink to="/platform/registrations">Registrations</NavLink>
-          <NavLink to="/platform/users">People</NavLink>
-          <NavLink to="/platform/leads">Leads</NavLink>
-          <NavLink to="/platform/product">Product</NavLink>
-          <NavLink to="/platform/settings">Settings</NavLink>
-          <NavLink to="/platform/logs">Logs</NavLink>
-          <NavLink to="/platform/audit">Audit</NavLink>
+    <div className="plat plat-shell">
+      <a className="skip-link" href="#plat-main">Skip to content</a>
+      <aside className={`plat-side${open ? ' open' : ''}`} id="plat-side" aria-label="Platform">
+        <div className="plat-side-brand">
+          <span className="plat-logo" aria-hidden="true">C</span>
+          <span className="plat-side-brand-text"><strong>CrawlUP</strong><span>Super Admin</span></span>
+          <button type="button" className="plat-side-close" aria-label="Close menu" onClick={() => setOpen(false)}><Icon name="x" size={20} /></button>
+        </div>
+        <nav className="plat-side-nav" aria-label="Platform sections">
+          {PLAT_NAV.map((n) => (
+            <NavLink key={n.to} to={n.to} end={n.end} className="plat-side-link">
+              <Icon name={n.icon} size={20} />
+              <span>{n.label}</span>
+            </NavLink>
+          ))}
         </nav>
-        <button type="button" className="btn ghost" onClick={onSignOut}>Sign out</button>
-      </header>
-      <main className="plat-main">{children}</main>
+        <div className="plat-side-foot">
+          <button type="button" className="plat-logout" onClick={onSignOut}><Icon name="logout" size={20} /><span>Logout</span></button>
+        </div>
+      </aside>
+      {open ? <button type="button" className="plat-scrim" aria-label="Close menu" onClick={() => setOpen(false)} /> : null}
+      <div className="plat-content">
+        <header className="plat-bar">
+          <button type="button" className="plat-menu-btn" aria-label="Open menu" aria-expanded={open} aria-controls="plat-side" onClick={() => setOpen(true)}><Icon name="more" size={22} /></button>
+          <strong className="plat-bar-title ellipsis">{current ? current.label : 'Platform'}</strong>
+          <span className="plat-pill-live">Super Admin</span>
+          <button type="button" className="plat-bar-logout" onClick={onSignOut}><Icon name="logout" size={18} /><span>Logout</span></button>
+        </header>
+        <main id="plat-main" className="plat-main"><ScreenBoundary label="This page" resetKey={pathname}>{children}</ScreenBoundary></main>
+      </div>
     </div>
   );
 }

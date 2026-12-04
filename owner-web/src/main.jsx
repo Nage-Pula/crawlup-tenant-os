@@ -5,6 +5,7 @@ import AppErrorBoundary from './components/AppErrorBoundary.jsx';
 import { initSentry } from './lib/sentry.js';
 import { loadRuntimeConfig } from './lib/runtimeConfig.js';
 import './lib/install.js';
+import { installRecovery } from './lib/recovery.js';
 import { loadPx } from './lib/px.js';
 import { initDebug } from './lib/debug.js';
 import './styles/tokens.css';
@@ -13,6 +14,7 @@ import './styles/vacancy-meter-statement.css';
 import './styles/tickets.css';
 import './styles/room-bus.css';
 
+installRecovery();
 loadPx();
 initDebug();
 

@@ -4540,6 +4540,19 @@ a.pay-row {
   min-height: 52px;
 }
 
+.pay-apps {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  width: 100%;
+}
+
+.pay-pay .pay-apps .btn {
+  min-height: 48px;
+  padding-inline: 8px;
+  text-align: center;
+}
+
 .pay-qr {
   width: 224px;
   height: 224px;
@@ -5559,4 +5572,44 @@ a.pay-row {
 .bot-activity-time {
   flex: none;
   font-size: 13px;
+}
+
+/* Rename Property bar (Property settings). Stacks on a phone, one row from 480px. */
+.rename-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 14px;
+  padding: 12px 14px;
+}
+
+.rename-text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  flex: 1 1 200px;
+}
+
+.rename-name {
+  font-size: 17px;
+}
+
+/* Activity: full width workspace. The stream is the wide column; the filter and summary rail sits on the right from 900px and is first (on top) on a phone. */
+.act-layout { width: 100%; max-width: 1400px; margin: 0 auto; }
+.act-side .act-filters { margin: 0; }
+.act-side-title { margin: 0; font-size: 15px; font-weight: 700; color: var(--label, inherit); }
+.act-stats { display: flex; flex-direction: column; gap: 10px; }
+.act-stats-sub { margin: 0; font-size: 13px; }
+.act-stat-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 0; }
+.act-stat-grid > div { padding: 10px 12px; border-radius: 12px; background: var(--blue-50, #EEF4FF); min-width: 0; }
+.act-stat-grid dt { font-size: 12px; color: var(--muted); }
+.act-stat-grid dd { margin: 2px 0 0; font-size: 22px; font-weight: 800; }
+@media (min-width: 900px) {
+  .act-layout { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 20px; align-items: start; }
+  .act-main { grid-column: 1; grid-row: 1; }
+  .act-side { grid-column: 2; grid-row: 1; position: sticky; top: 16px; }
+}
+@media (min-width: 1400px) {
+  .act-layout { grid-template-columns: minmax(0, 1fr) 380px; }
 }

@@ -38,13 +38,13 @@ import MeterReading from './screens/MeterReading.jsx';
 import ScanMeter from './screens/ScanMeter.jsx';
 import MonthlyStatement from './screens/MonthlyStatement.jsx';
 import Integrations from './screens/Integrations.jsx';
-import SystemLogs from './screens/SystemLogs.jsx';
 import Account from './screens/Account.jsx';
 import EmptyState from './components/EmptyState.jsx';
 import { useSelectedProperty } from './state/useSelectedProperty.js';
 import { useMediaQuery } from './lib/useMediaQuery.js';
 import { isStandalone } from './lib/pwa.js';
 import PxPageTracker from './components/PxPageTracker.jsx';
+import ScreenBoundary from './components/ScreenBoundary.jsx';
 
 // The Tenant OS showcase (signed out landing). Its own chunk, so owner screens do not download the showcase code.
 const Landing = lazy(() => import('./tenantos/Landing.jsx'));
@@ -87,7 +87,7 @@ function Protected() {
     );
   }
 
-  return <><PxPageTracker /><Outlet /></>;
+  return <><PxPageTracker /><ScreenBoundary label="This screen" resetKey={location.pathname}><Outlet /></ScreenBoundary></>;
 }
 
 // Every working screen needs a property. An owner with none lands on the Add property wizard (first login, no Skip),
@@ -226,7 +226,8 @@ export default function AppRoutes() {
           <Route path="/bills/:id" element={<Bills />} />
           <Route path="/meters" element={<MeterReading />} />
           <Route path="/meters/scan" element={<ScanMeter />} />
-          <Route path="/system-logs" element={<OwnerOnly><SystemLogs /></OwnerOnly>} />
+          {/* System logs live only in the platform Super Admin (/platform/logs). An old bookmark goes home. */}
+          <Route path="/system-logs" element={<Navigate to="/home" replace />} />
           <Route path="/integrations" element={<OwnerOnly><Integrations /></OwnerOnly>} />
         </Route>
       </Route>

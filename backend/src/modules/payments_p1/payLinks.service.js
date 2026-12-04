@@ -56,9 +56,9 @@ async function createPayLink(ownerAccountId, tenancyPublicId, ctx, body) {
     if (!t) throw notFound('tenancy');
     if (t.status !== 'active') throw propError(409, 'this tenancy has ended, a payment link can no longer be made');
 
-    const [old] = await conn.query('SELECT `public_id` FROM `pay_link` WHERE `tenancy_id` = ? AND `owner_account_id` = ? AND `revoked_at` IS NULL', [t.id, ownerAccountId]);
+    const [old] = await conn.query('SELECT `public_id` FROM `pay_link` WHERE `tenancy_id` = ? AND `owner_account_id` = ? AND `revoked_at` IS NULL AND `source` = \'owner\'', [t.id, ownerAccountId]);
     if (old.length > 0) {
-      await conn.query('UPDATE `pay_link` SET `revoked_at` = UTC_TIMESTAMP() WHERE `tenancy_id` = ? AND `owner_account_id` = ? AND `revoked_at` IS NULL', [t.id, ownerAccountId]);
+      await conn.query('UPDATE `pay_link` SET `revoked_at` = UTC_TIMESTAMP() WHERE `tenancy_id` = ? AND `owner_account_id` = ? AND `revoked_at` IS NULL AND `source` = \'owner\'', [t.id, ownerAccountId]);
       await audit.record(ctx, {
         action: ACTIONS.PAY_LINK_REVOKE, entityType: 'pay_link', entityPublicId: old[0].public_id, propertyPublicId: t.property_public_id,
         summary: 'Replaced the payment link of a tenancy (the old link no longer works)',
@@ -81,7 +81,7 @@ async function createPayLink(ownerAccountId, tenancyPublicId, ctx, body) {
 }
 
 async function activeLink(db, ownerAccountId, tenancyId) {
-  const [[row]] = await db.query('SELECT * FROM `pay_link` WHERE `tenancy_id` = ? AND `owner_account_id` = ? AND `revoked_at` IS NULL LIMIT 1', [tenancyId, ownerAccountId]);
+  const [[row]] = await db.query('SELECT * FROM `pay_link` WHERE `tenancy_id` = ? AND `owner_account_id` = ? AND `revoked_at` IS NULL AND `source` = \'owner\' LIMIT 1', [tenancyId, ownerAccountId]);
   return row || null;
 }
 
@@ -111,6 +111,25 @@ async function revokePayLink(ownerAccountId, tenancyPublicId, ctx) {
   });
 }
 
+// The "Pay Dues" button of the WhatsApp bot. Makes a short lived link of its own (source 'bot') and replaces only the previous bot link, so the link the
+// owner shared keeps working. Only the SHA-256 is stored; the raw token goes straight into the button URL. Returns the full url or null when payment links
+// are not set up (no APP_BASE_URL). Never throws for a missing setup, the bot then sends its plain text answer.
+const BOT_LINK_DAYS = 7;
+async function createBotPayLink(ownerAccountId, tenancyId, amountPaise) {
+  const base = config.APP_BASE_URL;
+  if (!base) return null;
+  const token = randomBytes(32).toString('base64url');
+  const amount = Number.isSafeInteger(amountPaise) && amountPaise > 0 && amountPaise <= MAX_LINK_PAISE ? amountPaise : null;
+  await withTransaction(async (conn) => {
+    await conn.query("UPDATE `pay_link` SET `revoked_at` = UTC_TIMESTAMP() WHERE `tenancy_id` = ? AND `owner_account_id` = ? AND `revoked_at` IS NULL AND `source` = 'bot'", [tenancyId, ownerAccountId]);
+    await conn.query(
+      "INSERT INTO `pay_link` (`public_id`, `owner_account_id`, `tenancy_id`, `token_hash`, `expires_at`, `created_by_user_id`, `amount_paise`, `source`) VALUES (?, ?, ?, ?, DATE_ADD(UTC_TIMESTAMP(), INTERVAL ? DAY), NULL, ?, 'bot')",
+      [newPublicId(), ownerAccountId, tenancyId, hashToken(token), BOT_LINK_DAYS, amount]
+    );
+  });
+  return `${base}/pay/${token}?intent=1`;
+}
+
 // GET /tenancies/:id/upi-link?amount_paise=
 async function getUpiLink(ownerAccountId, tenancyPublicId, query) {
   const publicId = pathId(tenancyPublicId, 'tenancy');
@@ -133,4 +152,4 @@ async function getUpiLink(ownerAccountId, tenancyPublicId, query) {
   };
 }
 
-module.exports = { createPayLink, getPayLink, revokePayLink, getUpiLink, hashToken, TOKEN_PATTERN, LINK_DAYS };
+module.exports = { createBotPayLink, createPayLink, getPayLink, revokePayLink, getUpiLink, hashToken, TOKEN_PATTERN, LINK_DAYS };

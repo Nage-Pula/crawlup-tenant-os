@@ -16,6 +16,7 @@ import { usePendingCount } from '../state/usePendingCount.js';
 import AppShell from '../components/AppShell.jsx';
 import PageHeader from '../components/PageHeader.jsx';
 import Card from '../components/Card.jsx';
+import ScreenBoundary from '../components/ScreenBoundary.jsx';
 import Button from '../components/Button.jsx';
 import Icon from '../components/Icon.jsx';
 import ErrorState from '../components/ErrorState.jsx';
@@ -27,6 +28,11 @@ import { ScreenSkeleton, SkeletonBlock } from '../components/Spinner.jsx';
 import Donut from '../charts/Donut.jsx';
 import Sparkline from '../charts/Sparkline.jsx';
 import BarChart from '../charts/BarChart.jsx';
+
+// One broken widget shows a small "Reload Screen" card and leaves the rest of the dashboard working.
+function Widget({ label, children }) {
+  return <ScreenBoundary label={label} compact>{children}</ScreenBoundary>;
+}
 
 function greeting() {
   const hour = Number(new Intl.DateTimeFormat('en-GB', { hour: 'numeric', hour12: false, timeZone: 'Asia/Kolkata' }).format(new Date()));
@@ -225,7 +231,7 @@ export default function Dashboard() {
   const occupancy = dashboardQuery.data?.occupancy ?? {};
   const keys = GROUP_ORDER.filter((k) => occupancy[k]);
   const unitTotal = isAll ? properties.reduce((n, p) => n + (p.counts ? p.counts.units : 0), 0) : (selected.counts ? selected.counts.units : 0);
-  const byProperty = dashboardQuery.data?.by_property ?? [];
+  const byProperty = Array.isArray(dashboardQuery.data?.by_property) ? dashboardQuery.data.by_property : [];
   const pending = dashboardQuery.isPending;
   const failed = dashboardQuery.isError;
   const openProperty = (id) => select(id);
@@ -234,12 +240,12 @@ export default function Dashboard() {
   const owedTotal = money ? money.collected_paise + money.pending_paise + money.overdue_paise : 0;
   const duesPaise = money ? money.pending_paise + money.overdue_paise : 0;
   const overdueCount = money ? money.overdue_count : 0;
-  const trend = money ? money.trend_6m : [];
+  const trend = money && Array.isArray(money.trend_6m) ? money.trend_6m : [];
   const verifyCount = money && typeof money.pending_verifications === 'number' ? money.pending_verifications : waiting;
   const billCount = money && typeof money.pending_utility_bills === 'number' ? money.pending_utility_bills : 0;
 
   const hero = (
-    <section className="hero" aria-label="Collected this month">
+    <Widget label="The collection summary"><section className="hero" aria-label="Collected this month">
       <div className="row between">
         <span className="eyebrow">Collected in {formatMonthLong(todayIst())}</span>
       </div>
@@ -254,11 +260,11 @@ export default function Dashboard() {
           {money && money.advance_credit_paise > 0 ? <span>Advance held {formatPaise(money.advance_credit_paise)}</span> : null}
         </div>
       </div>
-    </section>
+    </section></Widget>
   );
 
   const barCard = (
-    <Card
+    <Widget label="The rent chart"><Card
       title="Rent collected, last 6 months"
       action={<span className="aside">in lakh ₹</span>}
     >
@@ -270,12 +276,12 @@ export default function Dashboard() {
         formatValue={formatPaise}
         formatTop={(v) => (v / 10000000).toFixed(1)}
       />
-    </Card>
+    </Card></Widget>
   );
 
-  const recent = activityQuery.data ? activityQuery.data.items.slice(0, wide ? 5 : 3) : [];
+  const recent = activityQuery.data && Array.isArray(activityQuery.data.items) ? activityQuery.data.items.slice(0, wide ? 5 : 3) : [];
   const recentCard = owner ? (
-    <Card title="Recent activity" action={<Link to="/activity" className="tap-link">See all</Link>}>
+    <Widget label="Recent activity"><Card title="Recent activity" action={<Link to="/activity" className="tap-link">See all</Link>}>
       {activityQuery.isPending ? (
         <SkeletonBlock height={90} />
       ) : activityQuery.isError ? (
@@ -293,7 +299,7 @@ export default function Dashboard() {
           </div>
         </div>
       ))}
-    </Card>
+    </Card></Widget>
   ) : null;
 
   const duesTile = (extra = {}) => (
@@ -316,10 +322,10 @@ export default function Dashboard() {
   ) : null;
 
   const propertyList = isAll && !pending && !failed && byProperty.length > 0
-    ? <PropertyList rows={byProperty} properties={properties} onOpen={openProperty} />
+    ? <Widget label="The property list"><PropertyList rows={byProperty} properties={properties} onOpen={openProperty} /></Widget>
     : null;
 
-  const graphs = !pending && !failed && keys.length > 0 && scope ? <Suspense fallback={null}><OwnerGraphs scope={scope} /></Suspense> : null;
+  const graphs = !pending && !failed && keys.length > 0 && scope ? <Widget label="The graphs"><Suspense fallback={null}><OwnerGraphs scope={scope} /></Suspense></Widget> : null;
 
   if (wide) {
     const kpis = [];
@@ -365,7 +371,7 @@ export default function Dashboard() {
         {pending || failed ? null : <VerifyTile count={verifyCount} />}
         {pending || failed ? null : <VerifyTile count={billCount} to="/bills" label="Bills to review" icon="bill" say="to review" />}
 
-        {pending || failed ? null : <UpcomingVacancies />}
+        {pending || failed ? null : <Widget label="Upcoming vacancies"><UpcomingVacancies /></Widget>}
 
         {nothingYet}
         {propertyList}
@@ -429,7 +435,7 @@ export default function Dashboard() {
           )}
           <VerifyTile count={verifyCount} />
           <VerifyTile count={billCount} to="/bills" label="Bills to review" icon="bill" say="to review" />
-          <UpcomingVacancies />
+          <Widget label="Upcoming vacancies"><UpcomingVacancies /></Widget>
           {nothingYet}
         </>
       )}

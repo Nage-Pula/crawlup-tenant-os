@@ -20,6 +20,21 @@ export function vpaOf(upiUri) {
   }
 }
 
+// One tap links into a specific UPI app, built from the same upi://pay link (same pa, pn, am, cu, tn). Android and iPhone both know these schemes;
+// "any" is the plain upi:// link that lets the phone offer every UPI app it has.
+const APP_SCHEMES = { any: 'upi://pay?', gpay: 'gpay://upi/pay?', phonepe: 'phonepe://pay?', paytm: 'paytmmp://pay?' };
+export function upiAppLink(app, upiUri) {
+  const query = String(upiUri || '').replace(/^upi:\/\/pay\?/, '');
+  if (!query || query === String(upiUri || '')) return '';
+  return `${APP_SCHEMES[app] || APP_SCHEMES.any}${query}`;
+}
+
+// A phone or tablet (a UPI app can only open there). Desktop browsers keep the QR and the copy buttons.
+export function isMobileDevice() {
+  if (typeof navigator === 'undefined') return false;
+  return /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '');
+}
+
 // What the API says when a tenant sends a payment claim, in words a tenant understands.
 export function friendlySendError(err) {
   if (err.status === 409) return 'This payment number was already sent. Check the 12 digit number, or ask your owner.';

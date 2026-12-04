@@ -19,6 +19,7 @@ const tickets = require('../tenantapp/ticket.service');
 const roomBus = require('../room_bus/roomBus.service');
 const pub = require('../payments_p1/public.service');
 const { resolveUpi } = require('../payments_p1/upi');
+const { createBotPayLink } = require('../payments_p1/payLinks.service');
 const { logSystemEvent } = require('../syslog/systemLog.service');
 const audit = require('../audit/audit.service');
 const { ACTIONS } = require('../audit/actions');
@@ -173,6 +174,9 @@ async function sendMenu(t) {
   record(t, 'menu', 'opened the menu');
 }
 
+// "₹12,500" for a button label (20 characters at most, whole rupees, Indian grouping).
+const rupeesShort = (paise) => `\u20B9${Math.ceil(Number(paise) / 100).toLocaleString('en-IN')}`;
+
 async function showDues(t) {
   const due = (await dueTotals(t.owner_account_id, [t.tenancy_id], today())).get(t.tenancy_id) || emptyDue();
   const owed = due.overdue_paise + due.pending_paise;
@@ -187,7 +191,19 @@ async function showDues(t) {
   else lines.push('Your host has not shared a UPI id yet. Please ask them how to pay.');
   if (owed > 0 && upi) lines.push('After paying, send the payment screenshot here and we will tell your host.');
   lines.push('Send HI for the menu.');
-  await reply(t, lines.join('\n'));
+  // Owing money and a UPI id on file: one tap "Pay Dues" button that opens the pay page, which hands over to GPay, PhonePe or Paytm on a phone.
+  // Without the button (no link base, WhatsApp refuses it) the same lines go as plain text, so nothing is lost.
+  let buttonSent = false;
+  if (owed > 0 && upi) {
+    try {
+      const url = await createBotPayLink(t.owner_account_id, t.tenancy_id, owed);
+      if (url) {
+        const r = await sender.sendBotCtaUrl(`+${t.fromDigits}`, { body: lines.join('\n'), buttonText: `Pay Dues ${rupeesShort(owed)}`, url }, { ownerAccountId: t.owner_account_id });
+        buttonSent = Boolean(r && r.sent);
+      }
+    } catch (_e) { buttonSent = false; }
+  }
+  if (!buttonSent) await reply(t, lines.join('\n'));
   record(t, 'pay_info', owed > 0 ? `asked for dues, ${rupees(owed)} owed` : 'asked for dues, nothing owed', { metadata: { owed_paise: owed } });
 }
 

@@ -5,19 +5,45 @@ import { deleteProperty, updateProperty } from '../api/properties.js';
 import Card from './Card.jsx';
 import Button from './Button.jsx';
 import Field from './Field.jsx';
-import { ConfirmDialog } from './Dialog.jsx';
+import { ConfirmDialog, NameDialog } from './Dialog.jsx';
+import Icon from './Icon.jsx';
 
 function useRefreshProperties() {
   const queryClient = useQueryClient();
-  return () => Promise.all([
-    queryClient.invalidateQueries({ queryKey: ['properties'] }),
-    queryClient.invalidateQueries({ queryKey: ['structure'] }),
-    queryClient.invalidateQueries({ queryKey: ['dashboard'] }),
-  ]);
+  // A property name shows in the switcher, the dashboard, rent, reports, bills and the activity log, so every cached screen is refreshed (the active ones
+  // refetch at once, the rest the next time they open). The new name is there everywhere without a reload.
+  return () => queryClient.invalidateQueries();
+}
+
+// The "Rename Property" action: the current name with one button that opens a one field dialog. Owner and staff can both rename (the server checks the
+// name: 1 to 191 characters, not blank).
+export function RenameProperty({ property }) {
+  const refresh = useRefreshProperties();
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="card rename-bar">
+      <div className="rename-text">
+        <span className="label muted">Property name</span>
+        <strong className="wrap-any rename-name">{property.name}</strong>
+      </div>
+      <Button variant="ghost" className="small" onClick={() => setOpen(true)} aria-label={`Rename ${property.name}`}><Icon name="edit" size={16} />Rename Property</Button>
+      {open ? (
+        <NameDialog
+          title="Rename property"
+          label="Property name"
+          initial={property.name}
+          maxLength={191}
+          confirmLabel="Rename"
+          onSubmit={async (name) => { if (name !== property.name) { await updateProperty(property.public_id, { name }); await refresh(); } }}
+          onCancel={() => setOpen(false)}
+        />
+      ) : null}
+    </div>
+  );
 }
 
 const DETAIL_FIELDS = [
-  { key: 'name', label: 'Property name', max: 100 },
+  { key: 'name', label: 'Property name', max: 191 },
   { key: 'address_line', label: 'Address', max: 255 },
   { key: 'area', label: 'Area or locality', max: 100 },
   { key: 'city', label: 'City', max: 100 },

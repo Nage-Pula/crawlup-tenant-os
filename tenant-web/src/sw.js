@@ -4,12 +4,16 @@
 //   1. Precaches the app shell and the built files, so the app opens without a network.
 //   2. Sends API requests straight to the network. No API response is ever stored: no tenant, rent or account data offline.
 //   3. Answers page navigations with the cached app shell, and with offline.html if the shell is missing.
-//   4. A new version waits until the person taps Reload in the app. It never takes over in the middle of a form.
+//   4. A new version takes over at once and the page reloads one time (see lib/recovery.js), so an old page never asks for files that are gone.
 //
 // It does not use push, background sync or any storage of its own beyond the precache.
 import { precacheAndRoute, cleanupOutdatedCaches, createHandlerBoundToURL, matchPrecache } from 'workbox-precaching';
 import { registerRoute, NavigationRoute, setCatchHandler } from 'workbox-routing';
 import { NetworkOnly } from 'workbox-strategies';
+
+// A new version takes over at once (skipWaiting here, clients.claim() in the activate handler below). The page then clears its caches and reloads once (src/lib/recovery.js), so nobody is left
+// on an old page that asks for script files this release no longer has.
+self.skipWaiting();
 
 precacheAndRoute(self.__WB_MANIFEST);
 cleanupOutdatedCaches();

@@ -54,7 +54,8 @@ jobs:
             tests/submeter_split.test.js \
             tests/monthly_statement.test.js \
             tests/ticket_sla.test.js \
-            tests/room_bus.test.js
+            tests/room_bus.test.js \
+            tests/sprint1.test.js
       - name: Owner web build
         working-directory: owner-web
         run: |
@@ -62,6 +63,10 @@ jobs:
           npm run build
       - name: Tenant web build
         working-directory: tenant-web
+        env:
+          # Same origin as the host app, never https://api.crawlup.in (the deploy step below uses the same values).
+          VITE_API_BASE_URL: https://tenant.crawlup.in
+          VITE_OWNER_APP_URL: https://tenant.crawlup.in
         run: |
           npm ci
           npm run build
@@ -84,7 +89,7 @@ jobs:
             cd backend && npm ci --omit=dev && npm run migrate
             cd ../owner-web && npm ci && npm run build
             # The renter app is built for /my/ and copied to where nginx serves it (docs/DEPLOY_TENANT_WEB.md).
-            cd ../tenant-web && npm ci && VITE_API_BASE_URL=https://api.crawlup.in VITE_BASE_PATH=/my/ VITE_OWNER_APP_URL=https://tenant.crawlup.in npm run build
+            cd ../tenant-web && npm ci && VITE_API_BASE_URL=https://tenant.crawlup.in VITE_BASE_PATH=/my/ VITE_OWNER_APP_URL=https://tenant.crawlup.in npm run build
             mkdir -p ../my && rsync -a --delete dist/ ../my/
             cd ..
             # OCR first (it is only in PM2 when ocr-service/.venv exists), then the API. Both pick up new environment values.

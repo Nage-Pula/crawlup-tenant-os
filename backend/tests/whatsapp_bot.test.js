@@ -17,7 +17,7 @@ const PNG = Buffer.from('89504e470d0a1a0a0000000d4948445200000001000000010806000
 
 let w; let other; let tenant; let tenancy; let from; let strangerFrom; let otherFrom;
 const sent = [];
-const real = { text: sender.sendBotText, menu: sender.sendBotMenu, scan: ocrClient.scan, download: media.download };
+const real = { text: sender.sendBotText, menu: sender.sendBotMenu, cta: sender.sendBotCtaUrl, scan: ocrClient.scan, download: media.download };
 let scanResult;
 const eventIds = [];
 
@@ -52,13 +52,14 @@ before(async () => {
 
   sender.sendBotText = async (to, text) => { sent.push({ to, text, kind: 'text' }); return { sent: true }; };
   sender.sendBotMenu = async (to, d) => { sent.push({ to, text: d.body, rows: d.rows.map((r) => r.id), kind: 'menu' }); return { sent: true }; };
+  sender.sendBotCtaUrl = async (to, d) => { sent.push({ to, text: d.body, buttonText: d.buttonText, url: d.url, kind: 'cta' }); return { sent: true }; };
   media.download = async () => PNG;
   ocrClient.scan = async () => scanResult;
 });
 
 after(async () => {
   clock(null);
-  Object.assign(sender, { sendBotText: real.text, sendBotMenu: real.menu });
+  Object.assign(sender, { sendBotText: real.text, sendBotMenu: real.menu, sendBotCtaUrl: real.cta });
   ocrClient.scan = real.scan;
   media.download = real.download;
   if (eventIds.length) await f.fx.query(`DELETE FROM \`webhook_event\` WHERE \`provider\` = 'whatsapp' AND \`external_id\` IN (${eventIds.map(() => '?').join(',')})`, eventIds);
@@ -118,6 +119,44 @@ describe('menu', () => {
     assert.match(last().text, /You owe Rs \d+\.\d\d/);
     assert.match(last().text, /rent\.owner@okicici \(Sri Lakshmi PG\)/);
     assert.match(last().text, /send the payment screenshot/);
+  });
+
+  it('Pay Dues goes with a one tap URL button that opens the pay page in UPI mode, and the link works', async () => {
+    const owners = must(await w.o.post(`/tenancies/${tenancy.public_id}/pay-links`, {}), 201).body.pay_link.url;
+    sent.length = 0;
+    await pick('bot_pay');
+    const cta = last();
+    assert.equal(cta.kind, 'cta');
+    assert.match(cta.buttonText, /^Pay Dues \u20B9[\d,]+$/);
+    assert.ok(cta.buttonText.length <= 20);
+    assert.match(cta.text, /rent\.owner@okicici/);
+    const m = /^https:\/\/app\.test\.example\/owner\/pay\/([A-Za-z0-9_-]{43})\?intent=1$/.exec(cta.url);
+    assert.ok(m, cta.url);
+    const page = await f.http().get(`/api/v1/public/pay/${m[1]}`);
+    assert.equal(page.status, 200);
+    assert.match(page.body.upi_uri, /^upi:\/\/pay\?pa=rent\.owner@okicici/);
+    assert.ok(page.body.outstanding_paise > 0);
+    // The link the owner shared is a different link and still works.
+    const ownerToken = owners.split('/pay/')[1];
+    assert.equal((await f.http().get(`/api/v1/public/pay/${ownerToken}`)).status, 200);
+    // Asking again replaces only the bot link.
+    await pick('bot_pay');
+    const again = /\/pay\/([A-Za-z0-9_-]{43})\?intent=1$/.exec(last().url)[1];
+    assert.notEqual(again, m[1]);
+    assert.equal((await f.http().get(`/api/v1/public/pay/${m[1]}`)).status, 404);
+    assert.equal((await f.http().get(`/api/v1/public/pay/${again}`)).status, 200);
+    assert.equal((await f.http().get(`/api/v1/public/pay/${ownerToken}`)).status, 200);
+  });
+
+  it('Pay Dues falls back to plain text when the button cannot be sent', async () => {
+    const saved = sender.sendBotCtaUrl;
+    sender.sendBotCtaUrl = async () => ({ sent: false, error: true });
+    try {
+      sent.length = 0;
+      await pick('bot_pay');
+      assert.equal(last().kind, 'text');
+      assert.match(last().text, /You owe Rs/);
+    } finally { sender.sendBotCtaUrl = saved; }
   });
 
   it('Upload Receipt asks for the screenshot, and a typed 2 does the same', async () => {

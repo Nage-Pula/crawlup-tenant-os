@@ -140,7 +140,7 @@ function AddBillDialog({ onCancel, onAdded }) {
   const { properties, propertyId, isAll } = useSelectedProperty();
   const [pid, setPid] = useState(isAll ? '' : propertyId || '');
   const accountsQuery = useQuery({ queryKey: ['utilities', pid], queryFn: () => getUtilities(pid), enabled: Boolean(pid) });
-  const govt = (accountsQuery.data ? accountsQuery.data.utility_accounts : []).filter((a) => a.charge_method === 'govt');
+  const govt = ((accountsQuery.data && accountsQuery.data.utility_accounts) || []).filter((a) => a.charge_method === 'govt');
   const [account, setAccount] = useState('');
   const [month, setMonth] = useState(currentMonth(todayIst()));
   const [amount, setAmount] = useState('');
