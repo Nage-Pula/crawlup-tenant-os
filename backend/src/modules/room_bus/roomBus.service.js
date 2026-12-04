@@ -338,6 +338,7 @@ async function sendCritical(m, { message, notifyOwner = false } = {}) {
     const row = await insertPost(conn, { owner: m.owner, roomId: m.roomId, kind: 'critical', authorRole: 'tenant', authorTenantId: m.tenantId, authorName: m.name, body: line });
     return { row, used: n(c.c) + 1 };
   });
+  require('../notifications/notifications.service').roomAlert(m.owner, m.roomName, first(m.name), clip(line, 200));
   tickets.background(fanOutCritical(m, line, notifyOwner));
   return { post_id: made.row.public_id, quota: quota(made.used) };
 }

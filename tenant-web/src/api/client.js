@@ -8,6 +8,11 @@ export const API_BASE = import.meta.env.DEV
   : (import.meta.env.VITE_API_BASE_URL || 'https://tenant.crawlup.in').replace(/\/+$/, '');
 
 let unauthorizedHandler = null;
+
+// The stay the renter picked in the header switcher. Every call carries it as X-Tenancy-Id, so Home, Room, Payments, Bills and Requests answer for that stay
+// (a screen can still pass ?tenancy_id, which wins). The server checks it is one of THEIR stays: any other id is the same 404.
+let activeTenancy = null;
+export function setActiveTenancy(id) { activeTenancy = id || null; }
 export function setUnauthorizedHandler(fn) { unauthorizedHandler = fn; }
 
 // localStorage keeps the sign in over a reload. If the browser refuses storage (private mode, an in-app browser) the token is also held in
@@ -40,6 +45,7 @@ export async function request(method, path, { body, auth = true, cookies = false
   if (body !== undefined && !isForm) headers['Content-Type'] = 'application/json';
   const token = auth ? getToken() : null;
   if (token) headers.Authorization = `Bearer ${token}`;
+  if (token && activeTenancy && path.startsWith('/me/')) headers['X-Tenancy-Id'] = activeTenancy;
   let res;
   try {
     res = await fetch(`${API_BASE}/api/v1${path}`, {

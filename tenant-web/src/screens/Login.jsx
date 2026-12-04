@@ -5,13 +5,16 @@ import { useAuth } from '../state/AuthContext.jsx';
 import { trackFeature } from '../lib/tracker.js';
 import Button from '../components/Button.jsx';
 import Field from '../components/Field.jsx';
-import AuthLayout from '../components/AuthLayout.jsx';
+import RoleLoginShell from '../components/RoleLoginShell.jsx';
+import FloatingWhatsApp from '../components/FloatingWhatsApp.jsx';
+import { AUTH_SUPPORT } from '../lib/authSupport.js';
+import { isStandalone } from '../lib/pwa.js';
+import { useInstall } from '../lib/install.js';
+import { OWNER_APP_URL } from '../lib/ownerApp.js';
 import Icon from '../components/Icon.jsx';
 import GoogleButton from '../components/GoogleButton.jsx';
 import AuthenticatorQr from '../components/AuthenticatorQr.jsx';
 
-// Where the host app lives, for the Host Login tab. Set VITE_OWNER_APP_URL in production; in dev it is the local owner app.
-const OWNER_APP_URL = (import.meta.env.VITE_OWNER_APP_URL || (import.meta.env.DEV ? 'http://localhost:5173' : '')).replace(/\/$/, '');
 
 const tenDigits = (v) => v.replace(/\D/g, '').slice(0, 10);
 
@@ -32,6 +35,7 @@ function PhoneField({ value, onChange }) {
 // switched the app on registers once (a WhatsApp code, Google, their own password). Forgot password sends one code on WhatsApp, or uses the app.
 export default function Login() {
   const { token, signIn } = useAuth();
+  const { canInstall, promptInstall } = useInstall();
   const [mode, setMode] = useState('login'); // login | register | forgot
   const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
@@ -74,15 +78,32 @@ export default function Login() {
   const sub = mode === 'register' ? 'Three quick things, only once' : mode === 'forgot' ? 'We confirm it is you, then you choose a new password'
     : accounts ? 'This number is a renter with more than one host. Pick one to open.' : 'Sign in with your mobile number and password';
 
+  const PILLS = [
+    { tone: 'green', title: 'Instant UPI & Receipt', text: 'Auto-verified payments' },
+    { tone: 'blue', title: 'Live Room Sync', text: 'Key status, bills & roommates' },
+    { tone: 'gold', title: 'Fast Support', text: 'Track maintenance tickets live' },
+  ];
+  const footer = (
+    <footer className="rl-foot">
+      <div>Need help? <a href={AUTH_SUPPORT.whatsappUrl} target="_blank" rel="noopener noreferrer">WhatsApp {AUTH_SUPPORT.phoneDisplay}</a></div>
+      <div className="rl-legal"><a href={AUTH_SUPPORT.privacyUrl}>Privacy Policy</a><a href={AUTH_SUPPORT.termsUrl}>Terms of Service</a></div>
+      <p>By continuing you agree to the Terms and Privacy Policy</p>
+    </footer>
+  );
+
   return (
-    <AuthLayout back={OWNER_APP_URL ? { href: OWNER_APP_URL, label: 'Back to Tenant OS' } : null} label={title}>
+    <RoleLoginShell
+      theme="tenant" back={OWNER_APP_URL ? { href: OWNER_APP_URL, label: 'Back to Tenant OS' } : null}
+      title="Your room, rent & receipts in one place" subtitle="Pay rent, see your bills and talk to your host, all from your phone." pills={PILLS}
+      label={title} footer={footer} after={<FloatingWhatsApp />}
+    >
       {OWNER_APP_URL ? (
-        <div className="auth-mode-tabs" role="tablist" aria-label="Login portal type">
-          <a role="tab" aria-selected="false" className="auth-mode-tab" href={`${OWNER_APP_URL}/login-host`}>Host Login</a>
-          <span role="tab" aria-selected="true" className="auth-mode-tab on tenant">Tenant Login</span>
+        <div className="rl-tabs" role="tablist" aria-label="Login portal type">
+          <a role="tab" aria-selected="false" className="rl-tab" href={`${OWNER_APP_URL}/login-host`}>Host Login</a>
+          <span role="tab" aria-selected="true" className="rl-tab on">Tenant Login</span>
         </div>
       ) : null}
-      <div className="card-title auth-animate-in" key={title}><h1>{title}</h1><p>{sub}</p></div>
+      <div className="card-title" key={title}><h1>{title}</h1><p>{sub}</p></div>
       {notice ? <div className="inline-info" role="status">{notice}</div> : null}
       {error ? <div className="inline-error" role="alert">{error}</div> : null}
 
@@ -110,13 +131,19 @@ export default function Login() {
           <Button type="submit" block disabled={busy}>{busy ? 'Please wait' : 'Log in'}{busy ? null : <Icon name="arrowRight" size={20} />}</Button>
           <button type="button" className="link-btn tap-link" onClick={() => { setMode('forgot'); setError(''); setNotice(''); }}>Forgot password?</button>
           <GoogleButton disabled={busy} onCredential={(credential) => submitGoogle(credential)} />
-          <p className="muted" style={{ fontSize: 14, textAlign: 'center' }}>Only renters whose host has switched on the app can sign in. The first time, use the password your host gave you: you will then confirm your number and choose your own.</p>
+          <p className="rl-note">Sign in with the login link or password shared by your host.</p>
+          {!isStandalone() ? (
+            <div className="rl-pwa">
+              <span>{'\ud83d\udcf2'} Install CrawlUP PWA</span>
+              {canInstall ? <button type="button" className="rl-pwa-btn" onClick={promptInstall}>Install App</button> : <span className="rl-pwa-ready">PWA Ready</span>}
+            </div>
+          ) : null}
         </form>
       ) : null}
 
       {mode === 'register' ? <Register reg={reg} phone={phone} onDone={done} onBack={() => { setMode('login'); setReg(null); setError(''); }} setError={setError} /> : null}
       {mode === 'forgot' ? <Forgot initialPhone={phone} onDone={(msg) => { setMode('login'); setNotice(msg); setError(''); setPassword(''); }} onBack={() => { setMode('login'); setError(''); }} setError={setError} /> : null}
-    </AuthLayout>
+    </RoleLoginShell>
   );
 }
 

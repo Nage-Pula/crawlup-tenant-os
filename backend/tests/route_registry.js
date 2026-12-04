@@ -290,6 +290,12 @@ module.exports = [
   { method: 'POST', path: `${P}/room-bus/broadcast`, roles: OWNER, bodyIds: ['property_id'], body: (ids) => ({ scope: 'all', property_id: ids.propertyId, body: 'Water off at 10 am' }) },
   { method: 'PATCH', path: `${P}/room-bus/posts/:postId`, roles: OWNER, body: () => ({ pinned: false }) },
   { method: 'DELETE', path: `${P}/room-bus/posts/:postId`, roles: OWNER },
+
+  // Sprint 2: the host omnisearch and the notification bell (owner and staff share one bell per account). Tested in tests/sprint2.test.js.
+  { method: 'GET', path: `${P}/search`, roles: OS },
+  { method: 'GET', path: `${P}/notifications`, roles: OS },
+  { method: 'POST', path: `${P}/notifications/mark-all-read`, roles: OS, body: () => ({}) },
+  { method: 'PATCH', path: `${P}/notifications/:notificationId`, roles: OS, body: () => ({ is_read: true }) },
   { method: 'GET', path: `${P}/me/room`, roles: TENANT },
   { method: 'PUT', path: `${P}/me/room/status`, roles: TENANT, body: () => ({ status: 'at_room' }) },
   { method: 'POST', path: `${P}/me/room/assets/:assetId/handoff`, roles: TENANT, body: () => ({ preset: 'took_key' }) },

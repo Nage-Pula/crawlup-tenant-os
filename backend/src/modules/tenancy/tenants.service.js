@@ -130,6 +130,8 @@ async function listTenants(ownerAccountId, query) {
       const tenancies = open.get(r.id) || [];
       return {
         ...serializeTenant(r),
+        app_access: r.app_access || 'not_enabled',
+        login_link_sent_at: r.login_link_sent_at ? new Date(r.login_link_sent_at).toISOString() : null,
         current_tenancy: tenancies[0] || null,
         overdue_paise:   tenancies.reduce((s, x) => s + x.overdue_paise, 0),
         pending_paise:   tenancies.reduce((s, x) => s + x.pending_paise, 0),

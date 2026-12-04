@@ -49,17 +49,39 @@ async function remindTenancy(ownerAccountId, tenancyId, { onlyDue, trigger, toda
      ON DUPLICATE KEY UPDATE \`status\` = VALUES(\`status\`), \`trigger_kind\` = VALUES(\`trigger_kind\`)`,
     [ownerAccountId, t.id, today, status, trigger]
   );
+  // The Rent screen shows "Last notified" from this column, so it survives a refresh.
+  if (r.sent) await pool.query('UPDATE `tenancy` SET `last_reminded_at` = UTC_TIMESTAMP() WHERE `id` = ? AND `owner_account_id` = ?', [t.id, ownerAccountId]);
   return r.sent ? { sent: true } : { sent: false, reason: 'send_failed' };
 }
 
-// POST /tenancies/:id/send-reminder. 200 { sent, reason? } for every outcome that is not a missing tenancy.
+// POST /tenancies/:id/send-reminder. The Remind button of the Rent screen reminds everyone who shares the unit and still owes rent: the clicked tenancy
+// and every other ACTIVE tenancy of the same room (flatmates, bed mates) that has an unpaid charge. Each gets their own amount.
+// 200 { sent, notified, targeted, last_reminded_at, reason? } for every outcome that is not a missing tenancy. sent is true when at least one message went out;
+// when none did, reason is the reason of the clicked tenancy (not_configured | nothing_due | no_phone | send_failed).
 async function sendNow(ownerAccountId, tenancyPublicId, ctx) {
   const publicId = pathId(tenancyPublicId, 'tenancy');
-  const [[row]] = await pool.query('SELECT `id` FROM `tenancy` WHERE `public_id` = ? AND `owner_account_id` = ? LIMIT 1', [publicId, ownerAccountId]);
+  const [[row]] = await pool.query('SELECT `id`, `room_id` FROM `tenancy` WHERE `public_id` = ? AND `owner_account_id` = ? LIMIT 1', [publicId, ownerAccountId]);
   if (!row) throw notFound('tenancy');
-  const r = await remindTenancy(ownerAccountId, row.id, { onlyDue: false, trigger: 'manual', requestId: ctx && ctx.requestId });
-  if (r.reason === 'not_found') throw notFound('tenancy');
-  return r;
+  const requestId = ctx && ctx.requestId;
+  const first = await remindTenancy(ownerAccountId, row.id, { onlyDue: false, trigger: 'manual', requestId });
+  if (first.reason === 'not_found') throw notFound('tenancy');
+  // Nothing owed on the clicked tenancy (or no WhatsApp at all): that is the whole answer, flatmates are not reminded from a row that owes nothing.
+  if (first.reason === 'nothing_due' || first.reason === 'not_configured') return { sent: false, reason: first.reason, notified: 0, targeted: 0, last_reminded_at: null };
+
+  const [mates] = await pool.query("SELECT `id` FROM `tenancy` WHERE `owner_account_id` = ? AND `room_id` = ? AND `status` = 'active' AND `id` <> ? ORDER BY `id`", [ownerAccountId, row.room_id, row.id]);
+  let notified = first.sent ? 1 : 0;
+  let targeted = 1;
+  for (const m of mates) {
+    const r = await remindTenancy(ownerAccountId, m.id, { onlyDue: false, trigger: 'manual', requestId });
+    if (r.reason === 'nothing_due' || r.reason === 'not_found' || r.reason === 'not_configured') continue;
+    targeted += 1;
+    if (r.sent) notified += 1;
+  }
+  const [[stamp]] = await pool.query('SELECT `last_reminded_at` FROM `tenancy` WHERE `id` = ? AND `owner_account_id` = ? LIMIT 1', [row.id, ownerAccountId]);
+  const last = stamp && stamp.last_reminded_at ? new Date(stamp.last_reminded_at).toISOString() : null;
+  return notified > 0
+    ? { sent: true, notified, targeted, last_reminded_at: last }
+    : { sent: false, reason: first.reason || 'send_failed', notified: 0, targeted, last_reminded_at: last };
 }
 
 module.exports = { remindTenancy, sendNow, isConfigured, dayText };

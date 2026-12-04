@@ -49,7 +49,7 @@ describe('POST /tenancies/:id/send-reminder', () => {
     configure(false); calls = [];
     const res = await w.o.post(`/tenancies/${tn.public_id}/send-reminder`, {});
     assert.equal(res.status, 200);
-    assert.deepEqual(res.body, { sent: false, reason: 'not_configured' });
+    assert.deepEqual([res.body.sent, res.body.reason], [false, 'not_configured']);
     assert.equal(calls.length, 0);
     assert.equal((await logRows(tn.public_id)).length, 0);
   });
@@ -58,7 +58,7 @@ describe('POST /tenancies/:id/send-reminder', () => {
     configure(true); calls = [];
     const res = await w.s.post(`/tenancies/${tn.public_id}/send-reminder`, {});
     assert.equal(res.status, 200, JSON.stringify(res.body));
-    assert.deepEqual(res.body, { sent: true });
+    assert.equal(res.body.sent, true);
     assert.equal(calls.length, 1);
     assert.equal(calls[0].body.template.name, 'rent_reminder_upi');
     const unit = (await w.o.get(`/tenancies/${tn.public_id}`)).body.tenancy.unit.label;
@@ -75,7 +75,7 @@ describe('POST /tenancies/:id/send-reminder', () => {
     failPhones = new Set([phone.replace(/^\+/, '')]);
     const res = await w.o.post(`/tenancies/${tn.public_id}/send-reminder`, {});
     failPhones = new Set();
-    assert.deepEqual(res.body, { sent: false, reason: 'send_failed' });
+    assert.deepEqual([res.body.sent, res.body.reason], [false, 'send_failed']);
     assert.equal((await logRows(tn.public_id))[0].status, 'failed', 'the same row (unique per tenancy and day) is updated');
     await sleep(300);
     const [ev] = (await pool.query("SELECT message, metadata_json FROM `system_event_log` WHERE `event_code` = 'whatsapp.reminder_send_failed' AND `owner_account_id` = ? ORDER BY `id` DESC LIMIT 1", [w.owner.accountId]))[0];
@@ -86,7 +86,7 @@ describe('POST /tenancies/:id/send-reminder', () => {
 
   it('says nothing_due for a paid tenancy, 404 for another owner, 404 for a bad id', async () => {
     configure(true); calls = [];
-    assert.deepEqual((await w.o.post(`/tenancies/${paid.public_id}/send-reminder`, {})).body, { sent: false, reason: 'nothing_due' });
+    { const r = (await w.o.post(`/tenancies/${paid.public_id}/send-reminder`, {})).body; assert.deepEqual([r.sent, r.reason], [false, 'nothing_due']); }
     assert.equal(calls.length, 0);
     assert.equal((await other.o.post(`/tenancies/${tn.public_id}/send-reminder`, {})).status, 404);
     assert.equal((await w.o.post('/tenancies/not-an-id/send-reminder', {})).status, 404, 'a malformed id is the same 404 as an unknown one');
@@ -148,7 +148,7 @@ describe('rent_reminders job', () => {
   it('a manual reminder earlier the same day keeps the job from sending again', async () => {
     configure(true); calls = []; failPhones = new Set();
     clock('2026-04-21');
-    assert.deepEqual((await w.o.post(`/tenancies/${b.public_id}/send-reminder`, {})).body, { sent: true });
+    assert.equal((await w.o.post(`/tenancies/${b.public_id}/send-reminder`, {})).body.sent, true);
     await job.run({ today: '2026-04-21', ownerAccountId: w.owner.accountId });
     const bPhone = await phoneOf(b);
     assert.equal(calls.filter((x) => x.body.to === bPhone).length, 1, 'b was reminded once, by hand, and not again by the job');

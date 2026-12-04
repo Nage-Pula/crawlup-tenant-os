@@ -18,6 +18,7 @@ import EmptyState from '../components/EmptyState.jsx';
 import ErrorState from '../components/ErrorState.jsx';
 import { Dialog } from '../components/Dialog.jsx';
 import Icon from '../components/Icon.jsx';
+import RoleLoginShell from '../components/RoleLoginShell.jsx';
 import ScreenBoundary from '../components/ScreenBoundary.jsx';
 import { ScreenSkeleton } from '../components/Spinner.jsx';
 import SettingsPage from './RuntimeSettings.jsx';
@@ -105,25 +106,35 @@ function Login({ onSignedIn }) {
     onSuccess: () => { setMode('login'); setPassword(''); setNewPassword(''); setCode(''); setError(''); setNotice('Your password was changed. Sign in with the new password and a fresh code.'); },
     onError: (e) => setError(e.status === 429 ? 'Too many attempts. Try again later.' : e.status === 401 ? 'The email or the code is not right, or the code has expired.' : e.message),
   });
+  const PILLS = [
+    { tone: 'gold', title: 'Revenue & Subscriptions', text: 'Live MRR & plan control' },
+    { tone: 'green', title: 'Infrastructure & AI', text: 'OCR, DB & WABA health pulse' },
+    { tone: 'violet', title: 'Zero-Trust Governance', text: 'TOTP-verified admin actions' },
+  ];
+  const [showPassword, setShowPassword] = useState(false);
   return (
-    <div className="plat plat-login">
+    <RoleLoginShell theme="platform" logoVariant="full" badge="Founder / CEO Console" title="CrawlUP Executive Command" subtitle="Subscriptions, revenue pulse, WABA & system governance." pills={PILLS} label={mode === 'login' ? 'Platform Console sign in' : 'Forgot password'}>
       {mode === 'login' ? (
-        <form className="card plat-form" onSubmit={(e) => { e.preventDefault(); setError(''); setNotice(''); signIn.mutate(); }}>
-          <span className="plat-logo plat-logo-lg" aria-hidden="true">C</span>
-          <h1 style={{ fontSize: 22 }}>CrawlUP Platform</h1>
-          <p className="muted">Staff sign in with your email, your password and the 6 digit code from your authenticator app.</p>
-          {notice ? <p className="muted" role="status">{notice}</p> : null}
+        <form className="stack" onSubmit={(e) => { e.preventDefault(); setError(''); setNotice(''); signIn.mutate(); }} noValidate>
+          <div className="card-title"><h1>Platform Console</h1><p>Staff only. Email, password and your authenticator code.</p></div>
+          {notice ? <p className="inline-info" role="status">{notice}</p> : null}
           <Field label="Email" type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} />
-          <Field label="Password" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
-          <Field label="Authenticator code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code} onChange={sixDigits} />
+          <Field label="Password">
+            {(p) => (
+              <div className="phone-row">
+                <input {...p} className="input" type={showPassword ? 'text' : 'password'} autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+                <button type="button" className="icon-btn" aria-label={showPassword ? 'Hide password' : 'Show password'} onClick={() => setShowPassword((v) => !v)}><Icon name={showPassword ? 'eyeOff' : 'eye'} /></button>
+              </div>
+            )}
+          </Field>
+          <Field label="Authenticator code (6 digits)" inputMode="numeric" autoComplete="one-time-code" maxLength={6} placeholder="123456" value={code} onChange={sixDigits} />
           {error ? <p className="field-error" role="alert">{error}</p> : null}
-          <Button type="submit" block disabled={signIn.isPending || !email || !password || code.length !== 6}>{signIn.isPending ? 'Signing in' : 'Sign in'}</Button>
+          <Button type="submit" block disabled={signIn.isPending || !email || !password || code.length !== 6}>{signIn.isPending ? 'Signing in' : 'Enter Command Console'}{signIn.isPending ? null : <Icon name="arrowRight" size={20} />}</Button>
           <button type="button" className="link-btn" onClick={() => { setMode('forgot'); setError(''); setNotice(''); setCode(''); }}>Forgot password?</button>
         </form>
       ) : (
-        <form className="card plat-form" onSubmit={(e) => { e.preventDefault(); setError(''); reset.mutate(); }}>
-          <h1 style={{ fontSize: 22 }}>Forgot password</h1>
-          <p className="muted">Enter your email, the 6 digit code from your authenticator app, and the new password.</p>
+        <form className="stack" onSubmit={(e) => { e.preventDefault(); setError(''); reset.mutate(); }} noValidate>
+          <div className="card-title"><h1>Forgot password</h1><p>Enter your email, the 6 digit code from your authenticator app, and the new password.</p></div>
           <Field label="Email" type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} />
           <Field label="Authenticator code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code} onChange={sixDigits} />
           <Field label="New password" type="password" autoComplete="new-password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} />
@@ -132,7 +143,7 @@ function Login({ onSignedIn }) {
           <button type="button" className="link-btn" onClick={() => { setMode('login'); setError(''); setCode(''); setNewPassword(''); }}>Back to sign in</button>
         </form>
       )}
-    </div>
+    </RoleLoginShell>
   );
 }
 

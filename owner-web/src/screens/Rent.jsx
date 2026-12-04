@@ -1,7 +1,7 @@
 import { trackFeature } from '../lib/pxTracker.js';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { getDashboard } from '../api/properties.js';
 import { listDues, sendReminder } from '../api/rent.js';
 import { useSelectedProperty } from '../state/useSelectedProperty.js';
@@ -17,6 +17,8 @@ import Card from '../components/Card.jsx';
 import Chip from '../components/Chip.jsx';
 import Badge from '../components/Badge.jsx';
 import Icon from '../components/Icon.jsx';
+import WhatsAppIcon from '../components/WhatsAppIcon.jsx';
+import { formatIstDay, formatIstTime } from '../lib/datetime.js';
 import EmptyState from '../components/EmptyState.jsx';
 import ErrorState from '../components/ErrorState.jsx';
 import Donut from '../charts/Donut.jsx';
@@ -37,42 +39,55 @@ const REMIND_MESSAGES = {
   error: 'Could not send. Try again.',
 };
 
+// "Last notified: 4 Dec 7:12 pm" (IST). Kept on the server (tenancy.last_reminded_at), so it is still there after a refresh.
+const stampText = (iso) => `Last notified: ${formatIstDay(iso)} ${formatIstTime(iso)}`;
+
 function RowActions({ d, upi }) {
   const t = d.tenancy;
-  const [state, setState] = useState({ phase: 'idle', reason: null });
+  const qc = useQueryClient();
+  const [state, setState] = useState({ phase: 'idle', reason: null, stamp: null, notified: 0 });
   const text = reminderText({ name: t.tenant.name, unit: t.unit.label, amountPaise: d.total_due_paise, dueDate: d.oldest_due_date, upi });
+  const stamp = state.stamp || d.last_reminded_at;
   const link = (label) => (
-    <a className="remind-btn" href={whatsappUrl(t.tenant.phone, text)} onClick={() => trackFeature('whatsapp_reminder_sent')} target="_blank" rel="noopener noreferrer" aria-label={`Remind ${t.tenant.name} on WhatsApp`}>
-      <span className="remind-ico" aria-hidden="true"><Icon name="bell" size={16} /></span>
+    <a className="remind-btn wa-remind" href={whatsappUrl(t.tenant.phone, text)} onClick={() => trackFeature('whatsapp_reminder_sent')} target="_blank" rel="noopener noreferrer" aria-label={`Remind ${t.tenant.name} on WhatsApp`}>
+      <WhatsAppIcon size={14} />
       <span className="remind-label">{label}</span>
     </a>
   );
 
+  // One press reminds everyone in this room who owes rent (the server decides who), from the CrawlUP WhatsApp number.
   async function remind() {
-    setState({ phase: 'sending', reason: null });
+    setState((s) => ({ ...s, phase: 'sending', reason: null }));
     try {
       const r = await sendReminder(t.public_id);
       if (r.sent) trackFeature('whatsapp_reminder_sent');
-      setState({ phase: r.sent ? 'sent' : 'failed', reason: r.sent ? null : r.reason });
+      setState({ phase: r.sent ? 'sent' : 'failed', reason: r.sent ? null : r.reason, stamp: r.last_reminded_at || null, notified: r.notified || 0 });
+      if (r.sent) qc.invalidateQueries({ queryKey: ['dues'] });
     } catch {
-      setState({ phase: 'failed', reason: 'error' });
+      setState((s) => ({ ...s, phase: 'failed', reason: 'error' }));
     }
   }
 
   // The server has no WhatsApp set up: the old wa.me link (opens the host's own WhatsApp) stays as a visible fallback.
   const fallback = state.phase === 'failed' && (state.reason === 'not_configured' || state.reason === 'send_failed');
+  const notified = state.phase === 'sent' || Boolean(stamp);
+  const group = d.room_unpaid_count > 1 ? ` and the other ${d.room_unpaid_count - 1} unpaid in this room` : '';
   return (
     <span className="due-actions">
       <Link to={`/tenancies/${t.public_id}/pay`} className="btn small">Record payment</Link>
-      {fallback ? link('Remind on WhatsApp') : (
-        <button type="button" className="remind-btn" onClick={remind} disabled={state.phase === 'sending' || state.phase === 'sent'} aria-label={`Remind ${t.tenant.name} on WhatsApp`}>
-          <span className="remind-ico" aria-hidden="true"><Icon name="bell" size={16} /></span>
-          <span className="remind-label">{state.phase === 'sending' ? 'Sending' : state.phase === 'sent' ? 'Sent' : 'Remind'}</span>
-        </button>
-      )}
+      <span className="remind-wrap">
+        {fallback ? link('Remind on WhatsApp') : (
+          <button type="button" className={`remind-btn wa-remind${notified ? ' done' : ''}`} onClick={remind} disabled={state.phase === 'sending' || state.phase === 'sent'}
+            title={`Sends the WhatsApp rent reminder to ${t.tenant.name}${group}`} aria-label={notified ? `Notified ${t.tenant.name}${group}. Remind again` : `Remind ${t.tenant.name}${group} on WhatsApp`}>
+            <WhatsAppIcon size={14} />
+            <span className="remind-label">{state.phase === 'sending' ? 'Sending' : notified ? '\u2713 Notified' : 'Remind'}</span>
+          </button>
+        )}
+        {stamp ? <span className="remind-stamp" role="status">{stampText(stamp)}</span> : null}
+      </span>
+      {state.phase === 'sent' && state.notified > 1 ? <span className="muted" role="status" style={{ fontSize: 12 }}>Sent to {state.notified} people in this room.</span> : null}
       {state.phase === 'failed' && state.reason === 'not_configured' ? <span className="muted" role="status" style={{ fontSize: 12 }}>WhatsApp sending is not set up, so this opens your own WhatsApp.</span> : null}
       {state.phase === 'failed' && state.reason !== 'not_configured' ? <span className="muted" role="status" style={{ fontSize: 12 }}>{REMIND_MESSAGES[state.reason] || REMIND_MESSAGES.error}</span> : null}
-      {state.phase === 'sent' ? <span className="muted" role="status" style={{ fontSize: 12 }}>Reminder sent.</span> : null}
     </span>
   );
 }
@@ -167,7 +182,7 @@ export default function Rent() {
               text={all.length === 0 ? 'Every bill made so far is paid. New bills appear on the first of the month.' : 'No dues match this filter.'}
             />
           ) : wide ? (
-            <div className="dtable rent-table" role="table" aria-label="Rent dues">
+            <div className="dtable rent-table rent-wa" role="table" aria-label="Rent dues">
               <div className="dhead" role="row">
                 <span role="columnheader">Tenant</span>
                 <span role="columnheader">Unit</span>

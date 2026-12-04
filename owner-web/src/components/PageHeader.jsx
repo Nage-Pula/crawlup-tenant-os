@@ -1,6 +1,8 @@
 import Icon from './Icon.jsx';
 import DeskTools from './DeskTools.jsx';
 import PropertySwitcher from './PropertySwitcher.jsx';
+import OmniSearch from './OmniSearch.jsx';
+import NotificationBell from './NotificationBell.jsx';
 
 // phone: show the property switcher under the title on a phone. Main screens show it, sub screens with a Back button do not.
 export default function PageHeader({ eyebrow, title, onBack, actions, tools = true, phoneSwitcher = !onBack }) {
@@ -22,6 +24,8 @@ export default function PageHeader({ eyebrow, title, onBack, actions, tools = tr
       {phoneSwitcher ? (
         <div className="phone-switcher mobile-only">
           <PropertySwitcher />
+          <OmniSearch compact />
+          <NotificationBell />
         </div>
       ) : null}
     </>

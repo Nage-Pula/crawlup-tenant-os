@@ -171,6 +171,23 @@ describe('the database and the trail', () => {
     assert.deepEqual(problems, []);
   });
 
+  it('the notification bell and the omnisearch (Sprint 2) answer only for their own account and carry no internal id', async () => {
+    const a = await buildWorld('Hn');
+    const b = await buildWorld('Hm');
+    const notify = require('../src/modules/notifications/notifications.service').notify;
+    await notify(a.owner.accountId, { category: 'ticket', title: 'Private to A', targetUrl: '/requests' });
+    await notify(a.owner.accountId, { category: 'ticket', title: 'Bad link', targetUrl: 'https://evil.example/x' });
+    const mine = must(await a.o.get('/notifications'), 200).body;
+    assert.equal(mine.items.length, 2);
+    assert.equal(mine.items.find((i) => i.title === 'Bad link').target_url, null, 'a link that leaves the app is dropped');
+    assert.deepEqual(must(await b.o.get('/notifications'), 200).body, { items: [], unread_count: 0 });
+    const [[row]] = await f.fx.query('SELECT `account_id` FROM `owner_notification` WHERE `title` = ? LIMIT 1', ['Private to A']);
+    assert.equal(Number(row.account_id), a.owner.accountId);
+    assert.ok(!JSON.stringify(mine).includes(String(a.owner.accountId)) || String(a.owner.accountId).length < 4);
+    assert.equal(must(await b.o.get('/search?q=Hn'), 200).body.total, 0, 'the other account finds nothing of ours');
+    assert.ok(must(await a.o.get('/search?q=Hn'), 200).body.total > 0);
+  });
+
   it('no audit row or error message of a busy session holds an internal numeric id', async () => {
     clock('2026-03-15');
     const w = await buildWorld('Tr');

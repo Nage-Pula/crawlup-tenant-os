@@ -68,10 +68,15 @@ async function listDues(ownerAccountId, query) {
   if (ids.length > 0) {
     [tenancyRows] = await pool.query(`${TENANCY_SELECT} WHERE t.owner_account_id = ? AND t.id IN (${ids.map(() => '?').join(',')})`, [ownerAccountId, ...ids]);
   }
+  const perRoom = new Map();
+  for (const r of tenancyRows) if (r.status === 'active') perRoom.set(r.room_id, (perRoom.get(r.room_id) || 0) + 1);
   const dues = tenancyRows.map((r) => {
     const item = byTenancy.get(r.id);
     return {
       tenancy: serializeTenancy(r),
+      last_reminded_at: r.last_reminded_at ? new Date(r.last_reminded_at).toISOString() : null,
+      // Everyone in this room who owes rent gets the message when the host presses Remind on any one of them.
+      room_unpaid_count: r.status === 'active' ? perRoom.get(r.room_id) || 1 : 1,
       overdue_paise: item.overdue_paise,
       pending_paise: item.pending_paise,
       total_due_paise: item.overdue_paise + item.pending_paise,

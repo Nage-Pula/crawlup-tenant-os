@@ -180,6 +180,7 @@ async function submitFor(link, body, file, meta, { channel = 'web_link', actorUs
     if (key && key !== screenshotKey) await getStorage().delete(key).catch(() => {});
     throw err;
   }
+  require('../notifications/notifications.service').paymentToVerify(a, link.tenancy_id, amount, utr);
   return { received: true, status: 'pending_verification', amount_paise: amount, utr_number: redactUtr(utr), public_id: submissionId };
 }
 

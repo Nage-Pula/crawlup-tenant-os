@@ -19,7 +19,7 @@ const { notFound, pathId, iso } = require('../tenancy/common');
 const { hashValue } = require('../../utils/hash');
 const loginThrottle = require('../auth/loginThrottle.service');
 const { makeSharedPassword } = require('./sharedPassword');
-const { sendTenantLoginLink, whatsappConfigured } = require('../auth/whatsapp.sender');
+const { sendTenantLoginLink, sendBotCtaUrl, whatsappConfigured } = require('../auth/whatsapp.sender');
 
 const ON = ['invited', 'active'];
 
@@ -43,7 +43,7 @@ async function accountAllowsEdit(owner, db = pool) {
 function view(row, accountOn) {
   const choice = Boolean(row.self_edit_allowed);
   return {
-    app_access: row.app_access, app_invited_at: row.app_invited_at ? iso(row.app_invited_at) : null, can_sign_in: ON.includes(row.app_access) && row.status === 'active',
+    app_access: row.app_access, app_invited_at: row.app_invited_at ? iso(row.app_invited_at) : null, login_link_sent_at: row.login_link_sent_at ? iso(row.login_link_sent_at) : null, can_sign_in: ON.includes(row.app_access) && row.status === 'active',
     password_shared: Boolean(row.app_password_shared),
     whatsapp: { configured: whatsappConfigured() },
     app_url: config.TENANT_APP_URL || null,
@@ -87,7 +87,7 @@ async function lockTenant(conn, owner, tenantPublicId) {
 }
 
 async function getAccess(owner, tenantPublicId) {
-  const [[row]] = await pool.query('SELECT `app_access`, `app_invited_at`, `status`, `app_password_shared`, `self_edit_allowed` FROM `tenant` WHERE `public_id` = ? AND `owner_account_id` = ? LIMIT 1', [pathId(tenantPublicId, 'tenant'), owner]);
+  const [[row]] = await pool.query('SELECT `app_access`, `app_invited_at`, `login_link_sent_at`, `status`, `app_password_shared`, `self_edit_allowed` FROM `tenant` WHERE `public_id` = ? AND `owner_account_id` = ? LIMIT 1', [pathId(tenantPublicId, 'tenant'), owner]);
   if (!row) throw notFound('tenant');
   return { tenant_app: view(row, await accountAllowsEdit(owner)) };
 }
@@ -206,11 +206,20 @@ async function sendLoginLink(owner, tenantPublicId, ctx, req) {
   if (!config.TENANT_APP_URL) return { ...base, sent: false, reason: 'app_url_missing', message: 'The tenant app link is not set up on this server yet.' };
   if (!whatsappConfigured()) return { ...base, sent: false, reason: 'whatsapp_not_configured', message: 'Automatic WhatsApp send starts once WhatsApp is enabled. Share the link and password yourself for now.' };
   const first = String(t.name || '').trim().split(/\s+/)[0] || 'there';
-  const r = await sendTenantLoginLink(t.phone, { firstName: first, appUrl: config.TENANT_APP_URL }, req || { ownerAccountId: owner });
+  const sendCtx = req || { ownerAccountId: owner };
+  // Inside the 24 hour window the tenant's own message opened, the link goes free (a message with an open button). Outside it, as the approved login link template.
+  let r; let mode = 'template';
+  if (await require('./ticket.service').inWindow(t.phone)) {
+    mode = 'free';
+    r = await sendBotCtaUrl(t.phone, { body: `Hi ${first}, here is your CrawlUP renter app. Sign in with this phone number and the password your host gave you. Forgot it? Tap Forgot password on the sign in page.`, buttonText: 'Open CrawlUP', url: config.TENANT_APP_URL }, sendCtx);
+    if (!r.sent) { mode = 'template'; r = await sendTenantLoginLink(t.phone, { firstName: first, appUrl: config.TENANT_APP_URL }, sendCtx); }
+  } else {
+    r = await sendTenantLoginLink(t.phone, { firstName: first, appUrl: config.TENANT_APP_URL }, sendCtx);
+  }
   if (!r.sent) return { ...base, sent: false, reason: 'whatsapp_failed', message: 'WhatsApp could not send it just now. Share the link yourself, or try again.' };
-  await pool.query('UPDATE `tenant` SET `app_invited_at` = UTC_TIMESTAMP() WHERE `id` = ? AND `owner_account_id` = ?', [t.id, owner]);
+  await pool.query('UPDATE `tenant` SET `app_invited_at` = UTC_TIMESTAMP(), `login_link_sent_at` = UTC_TIMESTAMP() WHERE `id` = ? AND `owner_account_id` = ?', [t.id, owner]);
   await audit.record(ctx, { action: ACTIONS.TENANT_APP_LOGIN_LINK, entityType: 'tenant', entityPublicId: t.public_id, summary: 'Sent the tenant app login link on WhatsApp' });
-  return { ...base, sent: true, message: 'Sent on WhatsApp.' };
+  return { ...base, ...(await getAccess(owner, t.public_id)), sent: true, mode, message: 'Sent on WhatsApp.' };
 }
 
 // Of the matches (users of role tenant), those whose tenant row is active and switched on. Used by every tenant sign in.

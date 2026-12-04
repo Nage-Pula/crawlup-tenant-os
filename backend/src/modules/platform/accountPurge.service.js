@@ -4,7 +4,7 @@
 //
 // What is removed, for that one account only: its people (owner, staff, renters and their sign in codes, trusted browsers and recovery codes),
 // properties, buildings, floors, units, beds, tenants, tenancies, rent, payments, pay links and submissions, utilities and bills, imports,
-// renter requests, activity, analytics and in app logs scoped to it, its registration record, support sessions, and every stored file (payment
+// renter requests, notification bell rows, activity, analytics and in app logs scoped to it, its registration record, support sessions, and every stored file (payment
 // screenshots, meter photos, bills, ID documents, import files). Nothing else is touched: every statement is bound to this account id.
 //
 // The money tables point at each other with RESTRICT keys, so they are emptied child to parent, inside one transaction: either all of it goes or
@@ -83,6 +83,8 @@ async function deleteAccount(admin, publicId, body, opts = {}) {
       for (const r of rows) if (typeof r.k === 'string' && KEY.test(r.k)) keys.push(r.k);
     }
     await conn.query('DELETE FROM `platform_impersonation` WHERE `account_id` = ?', [a.id]);
+    // The notification bell rows are keyed by account_id (not owner_account_id), so they go here rather than through ACCOUNT_TABLES.
+    await conn.query('DELETE FROM `owner_notification` WHERE `account_id` = ?', [a.id]);
     // WhatsApp bot chat state hangs off the tenant (no owner column), so it goes first, through the tenant.
     await conn.query('DELETE s FROM `whatsapp_bot_session` s JOIN `tenant` t ON t.id = s.tenant_id WHERE t.owner_account_id = ?', [a.id]);
     for (const table of ACCOUNT_TABLES) await conn.query(`DELETE FROM \`${table}\` WHERE \`owner_account_id\` = ?`, [a.id]);

@@ -258,6 +258,7 @@ async function createVacateNotice(t, text) {
       summary: `A tenant gave a move out date of ${date} on WhatsApp`, changes: { planned_date: { from: null, to: date } },
     }, conn);
   });
+  require('../notifications/notifications.service').vacateNotice(t.owner_account_id, t.name, date);
   await clearSession(t.fromDigits);
   await reply(t, `Noted. We told your host you plan to move out on ${date}. Your host will confirm with you. Send HI for the menu.`);
   record(t, 'vacate', `gave a move out date of ${date}`, { metadata: { planned_date: date, notice_public_id: publicId } });

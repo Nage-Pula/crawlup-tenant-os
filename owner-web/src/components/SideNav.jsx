@@ -3,6 +3,7 @@ import { NavLink, useNavigate } from 'react-router-dom';
 import { useAuth } from '../state/AuthContext.jsx';
 import { initials } from '../lib/initials.js';
 import { useDismiss } from '../lib/useDismiss.js';
+import { TENANT_LOGIN_URL } from '../tenantos/config.js';
 import { useInstall } from '../lib/install.js';
 import { useSelectedProperty } from '../state/useSelectedProperty.js';
 import { usePendingCount } from '../state/usePendingCount.js';
@@ -28,7 +29,7 @@ const ITEMS = [
 ];
 
 function UserCard() {
-  const { user, logout } = useAuth();
+  const { user, logout, linked } = useAuth();
   const { canInstall, promptInstall } = useInstall();
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
@@ -55,6 +56,12 @@ function UserCard() {
             <Icon name="user" size={18} />
             Account
           </button>
+          {linked && linked.tenant ? (
+            <a role="menuitem" className="user-menu-item linked" href={TENANT_LOGIN_URL} target="_blank" rel="noopener noreferrer" onClick={() => setOpen(false)}>
+              <Icon name="external" size={18} />
+              Open My Tenant View {'\u2197'}
+            </a>
+          ) : null}
           {canInstall ? (
             <button
               type="button"

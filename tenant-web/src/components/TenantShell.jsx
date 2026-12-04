@@ -5,9 +5,8 @@ import { useTenancy } from '../state/useTenancy.jsx';
 import { useInstall } from '../lib/install.js';
 import { useDismiss } from '../lib/useDismiss.js';
 import { initials } from '../lib/initials.js';
+import { OWNER_APP_URL } from '../lib/ownerApp.js';
 import Icon from './Icon.jsx';
-import ChipRow from './ChipRow.jsx';
-import Chip from './Chip.jsx';
 
 // The renter's navigation: a left sidebar on wide screens and a bottom bar on a phone, using the same shell classes as the host app.
 const ITEMS = [
@@ -25,7 +24,7 @@ const ITEMS = [
 const BOTTOM = ['/home', '/room', '/payments', '/requests', '/profile'];
 
 function UserCard() {
-  const { user, logout } = useAuth();
+  const { user, logout, linked } = useAuth();
   const { canInstall, promptInstall } = useInstall();
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
@@ -37,6 +36,7 @@ function UserCard() {
     <div className="side-user" ref={ref}>
       {open ? (
         <div className="user-menu" role="menu" aria-label="Account">
+          {linked && linked.host && OWNER_APP_URL ? <a role="menuitem" className="user-menu-item linked" href={`${OWNER_APP_URL}/login-host`} target="_blank" rel="noopener noreferrer" onClick={() => setOpen(false)}><Icon name="external" size={18} />Open Host Console {'\u2197'}</a> : null}
           {canInstall ? <button type="button" role="menuitem" className="user-menu-item" onClick={() => { setOpen(false); promptInstall(); }}><Icon name="download" size={18} />Install app</button> : null}
           <button type="button" role="menuitem" className="user-menu-item" onClick={() => { logout(); navigate('/', { replace: true }); }}><Icon name="logout" size={18} />Log out</button>
         </div>
@@ -85,18 +85,43 @@ function BottomNav() {
   );
 }
 
-// Several tenancies (rare): a simple selector at the top of every screen. One tenancy: nothing is shown.
+// The stay switcher in the header. It always names the stay on screen (property and room), so a renter with more than one stay never wonders which one
+// they are looking at. With two or more stays it opens a list; picking one re-scopes Home, Room, Payments, Bills and Requests. "Another host" signs out
+// to the sign in page: a stay with a different host is a different login.
 export function TenancyPicker() {
   const { list, selected, choose } = useTenancy();
-  if (list.length < 2) return null;
+  const { logout } = useAuth();
+  const navigate = useNavigate();
+  const [open, setOpen] = useState(false);
+  const ref = useRef(null);
+  const close = useCallback(() => setOpen(false), []);
+  useDismiss(ref, open, close);
+  if (!selected) return null;
+  const many = list.length > 1;
+  const label = `${selected.property.name} \u00b7 ${selected.unit.label}`;
   return (
-    <ChipRow role="group" aria-label="Your stays">
-      {list.map((x) => (
-        <Chip key={x.public_id} active={selected && selected.public_id === x.public_id} onClick={() => choose(x.public_id)}>
-          {x.unit.label}{x.status === 'ended' ? ' (ended)' : ''}
-        </Chip>
-      ))}
-    </ChipRow>
+    <div className="stay-switch" ref={ref}>
+      <button type="button" className="stay-pill" aria-haspopup={many ? 'listbox' : undefined} aria-expanded={many ? open : undefined} aria-label={many ? `Your stay: ${label}. Switch stay` : `Your stay: ${label}`}
+        disabled={!many} onClick={() => setOpen((v) => !v)}>
+        <Icon name="building" size={16} />
+        <span className="stay-pill-text ellipsis">{label}</span>
+        {many ? <Icon name="chevronDown" size={16} /> : null}
+      </button>
+      {open ? (
+        <div className="stay-menu" role="listbox" aria-label="Your stays">
+          {list.map((x) => {
+            const on = x.public_id === selected.public_id;
+            return (
+              <button key={x.public_id} type="button" role="option" aria-selected={on} className={`stay-opt${on ? ' on' : ''}`} onClick={() => { choose(x.public_id); setOpen(false); }}>
+                <span className="stay-opt-main"><span className="stay-opt-prop ellipsis">{x.property.name}</span><span className="stay-opt-unit ellipsis">{x.unit.label}{x.status === 'ended' ? ' (ended)' : ''}</span></span>
+                {on ? <Icon name="check" size={16} /> : null}
+              </button>
+            );
+          })}
+          <button type="button" className="stay-opt stay-other" onClick={() => { setOpen(false); logout(); navigate('/', { replace: true }); }}>Sign in to another host</button>
+        </div>
+      ) : null}
+    </div>
   );
 }
 
@@ -112,8 +137,8 @@ export default function TenantShell({ title, eyebrow, children }) {
               {eyebrow ? <span className="eyebrow ellipsis">{eyebrow}</span> : null}
               <h1>{title}</h1>
             </div>
+            <TenancyPicker />
           </header>
-          <TenancyPicker />
           {children}
         </main>
       </div>

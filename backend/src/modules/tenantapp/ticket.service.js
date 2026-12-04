@@ -15,6 +15,7 @@ const pool = require('../../db/pool');
 const { propError } = require('../properties/errors');
 const { n, unitLabel } = require('../tenancy/common');
 const sender = require('../auth/whatsapp.sender');
+const bell = require('../notifications/notifications.service');
 
 const PRIORITIES = Object.freeze({
   P1: { label: 'Urgent', slaMinutes: 120, everyMinutes: 60 },
@@ -127,9 +128,12 @@ async function claim(column, requestId, minutes) {
 const hostLine = (q) => `🎫 [${q.ticket_code} | ${q.priority}] ${clip(q.summary, 80)} — ${clip(q.tenant_name, 40)} (${unitLabel(q.room_name, q.bed_label)}). Open app to reply.`;
 
 // A new ticket or a tenant message: tell the host once per 15 minutes.
-async function notifyHost(requestId) {
+async function notifyHost(requestId, kind = 'new') {
   const [[q]] = await pool.query(`${CONTEXT_SQL} WHERE q.id = ? LIMIT 1`, [requestId]);
   if (!q) return { sent: false, skipped: 'gone' };
+  // The bell has no cooldown (it is free and the owner wants every event); only the WhatsApp message is rate limited below.
+  if (kind === 'reply') await bell.ticketReply(q.owner_account_id, q.ticket_code, q.tenant_name);
+  else await bell.ticketNew(q.owner_account_id, q.ticket_code, q.summary, q.tenant_name);
   if (!(await claim('last_host_wa_notified_at', q.id, HOST_COOLDOWN_MINUTES))) return { sent: false, skipped: 'cooldown' };
   const phone = await ownerPhone(q.owner_account_id);
   return deliver(phone, hostLine(q), { ownerAccountId: q.owner_account_id });
@@ -175,7 +179,7 @@ async function runSlaNotifier({ now = new Date(), deadline = Infinity, batchSize
       tickets += 1;
       const view = slaView({ ...q }, now);
       const over = view.state === 'breached';
-      if (over) breached += 1;
+      if (over) { breached += 1; if (!q.sla_breached_at) await bell.slaBreach(q.owner_account_id, q.ticket_code, q.summary); }
       const label = `${q.ticket_code} | ${q.priority}`;
       const hostText = over
         ? `🔴 [${label}] ${clip(q.summary, 60)} — SLA breached by ${span(-view.minutes_left)}. Open app to act.`

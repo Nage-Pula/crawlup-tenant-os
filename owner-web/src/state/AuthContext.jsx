@@ -17,6 +17,8 @@ export function AuthProvider({ children }) {
   const hasToken = Boolean(token);
   const [attempt, setAttempt] = useState(0);
   const [user, setUser] = useState(null);
+  // The same phone number on the other side (a host who also rents somewhere): { host, tenant }. Set from /auth/me.
+  const [linked, setLinked] = useState({ host: false, tenant: false });
   const [account, setAccount] = useState(null);
   const [support, setSupport] = useState(null);
   const [status, setStatus] = useState(() => (AuthStore.getToken() ? 'loading' : 'anonymous'));
@@ -51,6 +53,7 @@ export function AuthProvider({ children }) {
         verified.current = true;
         AuthStore.setUser(data.user);
         setUser(data.user);
+        setLinked(data.linked || { host: false, tenant: false });
         setAccount(data.account);
         setSupport(data.support_session || null);
         setStatus('authenticated');
@@ -67,11 +70,21 @@ export function AuthProvider({ children }) {
     };
   }, [hasToken, attempt]);
 
+  // A fresh sign in does not call /auth/me (the login answer has the user), so the link to the other side is fetched once, right after it.
+  const needLinked = useRef(false);
+  useEffect(() => {
+    if (!user || !needLinked.current) return;
+    needLinked.current = false;
+    request('GET', '/auth/me').then((data) => setLinked(data.linked || { host: false, tenant: false })).catch(() => {});
+  }, [user]);
+
   const signIn = useCallback((result) => {
     // Atomic: the token is stored and authStatus flips first, synchronously. Only then does the rest of the app learn about the session
     // (and only then does Login navigate), so no screen can ask the API before the token is in place.
     AuthStore.setSession(result.token, result.user);
     verified.current = true;
+    needLinked.current = true;
+    setLinked({ host: false, tenant: false });
     setUser(result.user);
     setAccount(result.account);
     setStatus('authenticated');
@@ -95,8 +108,8 @@ export function AuthProvider({ children }) {
   }, []);
 
   const value = useMemo(
-    () => ({ token, authStatus, user, account, support, status, signIn, logout, retry, replaceToken, beginSecondFactor, cancelSecondFactor }),
-    [token, authStatus, user, account, support, status, signIn, logout, retry, replaceToken, beginSecondFactor, cancelSecondFactor],
+    () => ({ token, authStatus, user, linked, account, support, status, signIn, logout, retry, replaceToken, beginSecondFactor, cancelSecondFactor }),
+    [token, authStatus, user, linked, account, support, status, signIn, logout, retry, replaceToken, beginSecondFactor, cancelSecondFactor],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

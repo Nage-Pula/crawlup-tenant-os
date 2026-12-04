@@ -19,6 +19,7 @@ import EmptyState from '../components/EmptyState.jsx';
 import ErrorState from '../components/ErrorState.jsx';
 import UsageMeter from '../components/UsageMeter.jsx';
 import TenantPanel from '../components/TenantPanel.jsx';
+import LoginLinkButton from '../components/LoginLinkButton.jsx';
 import { ScreenSkeleton } from '../components/Spinner.jsx';
 
 const FILTERS = [
@@ -123,13 +124,14 @@ export default function Tenants() {
               />
             )
           ) : wide ? (
-            <div className="dtable tenants-table" role="table" aria-label="Tenants">
+            <div className={`dtable tenants-table${isOwner ? ' with-login' : ''}`} role="table" aria-label="Tenants">
               <div className="dhead" role="row">
                 <span role="columnheader">Tenant</span>
                 <span role="columnheader">Unit</span>
                 <span role="columnheader">Rent</span>
                 <span role="columnheader" className="col-moved">Since</span>
                 <span role="columnheader">Dues</span>
+                {isOwner ? <span role="columnheader">Login</span> : null}
               </div>
               {rows.map((t) => {
                 const cur = t.current_tenancy;
@@ -149,6 +151,7 @@ export default function Tenants() {
                     <span role="cell" className="num">{cur ? formatPaise(cur.rent_paise) : '-'}</span>
                     <span role="cell" className="col-moved">{cur ? formatDay(cur.start_date) : '-'}</span>
                     <span role="cell"><DueBadge overdue={t.overdue_paise} pending={t.pending_paise} hasTenancy={Boolean(cur)} /></span>
+                    {isOwner ? <span role="cell" className="ll-cell">{t.status === 'active' ? <LoginLinkButton tenant={t} /> : null}</span> : null}
                   </div>
                 );
               })}
@@ -158,17 +161,20 @@ export default function Tenants() {
               {rows.map((t) => {
                 const cur = t.current_tenancy;
                 return (
-                  <Link key={t.public_id} to={`/tenants/${t.public_id}`} className="due-card">
-                    <span className="avatar small" aria-hidden="true">{initials(t.name)}</span>
-                    <div className="grow">
-                      <span className="t ellipsis" title={t.name}>{t.name}</span>
-                      <span className="s wrap-any">{cur ? cur.unit.label : t.status === 'archived' ? 'Archived' : 'No unit yet'}</span>
-                    </div>
-                    <div className="right">
-                      <span className="num amt">{cur ? formatPaise(cur.rent_paise) : ''}</span>
-                      <DueBadge overdue={t.overdue_paise} pending={t.pending_paise} hasTenancy={Boolean(cur)} />
-                    </div>
-                  </Link>
+                  <div key={t.public_id} className="tenant-card-row">
+                    <Link to={`/tenants/${t.public_id}`} className="due-card">
+                      <span className="avatar small" aria-hidden="true">{initials(t.name)}</span>
+                      <div className="grow">
+                        <span className="t ellipsis" title={t.name}>{t.name}</span>
+                        <span className="s wrap-any">{cur ? cur.unit.label : t.status === 'archived' ? 'Archived' : 'No unit yet'}</span>
+                      </div>
+                      <div className="right">
+                        <span className="num amt">{cur ? formatPaise(cur.rent_paise) : ''}</span>
+                        <DueBadge overdue={t.overdue_paise} pending={t.pending_paise} hasTenancy={Boolean(cur)} />
+                      </div>
+                    </Link>
+                    {isOwner && t.status === 'active' ? <LoginLinkButton tenant={t} /> : null}
+                  </div>
                 );
               })}
             </div>

@@ -549,7 +549,7 @@ describe('GET /activity is owner only and well shaped', () => {
     assert.equal((await get('not.a.token')).status, 401);
     const ok = await get(token);
     assert.equal(ok.status, 200);
-    assert.deepEqual(Object.keys(ok.body).sort(), ['items', 'next_cursor']);
+    assert.deepEqual(Object.keys(ok.body).sort(), ['items', 'next_cursor', 'summary']);
   });
 
   it('items have exactly the agreed fields and no ip, user agent, changes or numeric id', async () => {
@@ -633,7 +633,7 @@ describe('GET /activity is owner only and well shaped', () => {
     const both = await get(token, '?entity_type=floor&action=floor.create&limit=100');
     assert.equal(both.body.items.length, 6);
     const none = await get(token, '?entity_type=floor&action=property.create');
-    assert.deepEqual(none.body, { items: [], next_cursor: null });
+    assert.deepEqual(none.body, { items: [], next_cursor: null, summary: { total: 0, today: 0, payments: 0, tenants: 0, people: 0 } });
     assert.deepEqual((await get(token, '?action=nothing.here')).body.items, []);
     for (const bad of ['Bad Value!', 'a b', "x';DROP", 'A'.repeat(70)]) {
       assert.equal((await get(token, `?action=${encodeURIComponent(bad)}`)).status, 400, bad);

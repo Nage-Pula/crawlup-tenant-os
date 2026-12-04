@@ -260,16 +260,6 @@ async function listActivity(ownerAccountId, query) {
   const params = [ownerAccountId];
   if (propertyFilter) { where.push('a.`property_public_id` = ?'); params.push(propertyFilter); }
 
-  if (beforePublicId !== undefined && beforePublicId !== '') {
-    if (!UUID.test(beforePublicId)) throw badRequest('before is not a valid cursor');
-    const [[cursor]] = await pool.query(
-      'SELECT `id` FROM `activity_log` WHERE `public_id` = ? AND `owner_account_id` = ? LIMIT 1',
-      [beforePublicId.toLowerCase(), ownerAccountId]
-    );
-    if (!cursor) throw badRequest('before is not a valid cursor');
-    where.push('a.`id` < ?');
-    params.push(cursor.id);
-  }
   if (categoryKey !== undefined && categoryKey !== '') {
     const list = require('./categories').actionsOf(categoryKey);
     if (!list) throw badRequest(`category must be one of: ${require('./categories').KEYS.join(', ')}`);
@@ -286,6 +276,20 @@ async function listActivity(ownerAccountId, query) {
   if (from)       { where.push('a.`created_at` >= ?'); params.push(from); }
   if (to)         { where.push('a.`created_at` <= ?'); params.push(to); }
 
+  // The summary rail counts the WHOLE filtered set on the server (everything except the paging cursor), so it never depends on how many pages were loaded.
+  const summaryWhere = where.join(' AND ');
+  const summaryParams = [...params];
+
+  if (beforePublicId !== undefined && beforePublicId !== '') {
+    if (!UUID.test(beforePublicId)) throw badRequest('before is not a valid cursor');
+    const [[cursor]] = await pool.query(
+      'SELECT `id` FROM `activity_log` WHERE `public_id` = ? AND `owner_account_id` = ? LIMIT 1',
+      [beforePublicId.toLowerCase(), ownerAccountId]
+    );
+    if (!cursor) throw badRequest('before is not a valid cursor');
+    where.push('a.`id` < ?');
+    params.push(cursor.id);
+  }
   const [rows] = await pool.query(
     `SELECT a.\`public_id\`, a.\`action\`, a.\`entity_type\`, a.\`entity_public_id\`, a.\`summary\`, a.\`actor_role\`, a.\`created_at\`,
             u.\`public_id\` AS actor_public_id, u.\`name\` AS actor_name
@@ -308,7 +312,21 @@ async function listActivity(ownerAccountId, query) {
     created_at:       r.created_at instanceof Date ? r.created_at.toISOString() : new Date(r.created_at).toISOString(),
   }));
 
-  return { items, next_cursor: rows.length > limit ? page[page.length - 1].public_id : null };
+  const istToday = new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10);
+  const [[sum]] = await pool.query(
+    `SELECT COUNT(*) AS total,
+            COALESCE(SUM(DATE(CONVERT_TZ(a.\`created_at\`, '+00:00', '+05:30')) = ?), 0) AS today,
+            COALESCE(SUM(a.\`entity_type\` = 'payment'), 0) AS payments,
+            COALESCE(SUM(a.\`entity_type\` IN ('tenant', 'tenancy')), 0) AS tenants,
+            COUNT(DISTINCT a.\`actor_user_id\`) + COALESCE(MAX(a.\`actor_user_id\` IS NULL), 0) AS people
+       FROM \`activity_log\` a
+       LEFT JOIN \`user\` u ON u.\`id\` = a.\`actor_user_id\` AND u.\`owner_account_id\` = a.\`owner_account_id\`
+      WHERE ${summaryWhere}`,
+    [istToday, ...summaryParams]
+  );
+  const summary = { total: Number(sum.total), today: Number(sum.today), payments: Number(sum.payments), tenants: Number(sum.tenants), people: Number(sum.people) };
+
+  return { items, next_cursor: rows.length > limit ? page[page.length - 1].public_id : null, summary };
 }
 
 module.exports = {

@@ -8,6 +8,7 @@ import './lib/install.js';
 import { installRecovery } from './lib/recovery.js';
 import './styles/tokens.css';
 import './styles/base.css';
+import './styles/sprint2.css';
 
 installRecovery();
 

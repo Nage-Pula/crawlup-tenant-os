@@ -15,6 +15,8 @@ const STAFF_CAN = Object.freeze([
   { text: 'Scan a sub-meter photo and bill the tenants of the room', routes: ['POST /utilities/submeter/scan', 'POST /utilities/submeter/bill'] },
   { text: 'Add or change a move out notice (confirm, relist, cancel)', routes: ['POST /vacancies', 'PATCH /vacancies/:vacancyId'] },
   { text: 'See the live Room Bus card of a room (shared items, who is in, urgent pings)', routes: ['GET /room-bus/rooms/:roomId', 'GET /room-bus/settings'] },
+  { text: 'Search rooms, tenants, payments to verify and tickets from the top bar', routes: ['GET /search'] },
+  { text: 'Use the notification bell (see alerts, mark them read or unread)', routes: ['GET /notifications', 'PATCH /notifications/:notificationId', 'POST /notifications/mark-all-read'] },
   { text: 'Edit units, floors and beds, mark a unit inactive, hold a bed', routes: ['POST /floors/:floorId/rooms', 'PATCH /floors/:floorId', 'PATCH /rooms/:roomId', 'PATCH /beds/:bedId'] },
 ]);
 

@@ -32,12 +32,13 @@ async function populate(label) {
   must(await w.o.post(`/tenancies/${ten.public_id}/pay-links`, {}));
   const key = await getStorage().put(Buffer.from('89504e470d0a1a0a', 'hex'), 'png');
   await f.fx.query('UPDATE `tenant` SET `id_doc_key` = ? WHERE `public_id` = ?', [key, t.public_id]);
+  await require('../src/modules/notifications/notifications.service').notify(w.owner.accountId, { category: 'ticket', title: 'Seed bell row', targetUrl: '/requests' });
   return { w, t, ten, key };
 }
 async function rowsOf(accountId) {
   const out = {};
-  for (const table of [...ACCOUNT_TABLES, 'platform_impersonation']) {
-    const col = table === 'platform_impersonation' ? 'account_id' : 'owner_account_id';
+  for (const table of [...ACCOUNT_TABLES, 'platform_impersonation', 'owner_notification']) {
+    const col = ['platform_impersonation', 'owner_notification'].includes(table) ? 'account_id' : 'owner_account_id';
     out[table] = Number((await f.fx.query(`SELECT COUNT(*) AS c FROM \`${table}\` WHERE \`${col}\` = ?`, [accountId]))[0][0].c);
   }
   out.owner_account = Number((await f.fx.query('SELECT COUNT(*) AS c FROM `owner_account` WHERE `id` = ?', [accountId]))[0][0].c);

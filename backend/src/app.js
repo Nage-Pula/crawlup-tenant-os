@@ -23,6 +23,8 @@ const vacanciesRouter  = require('./modules/vacancies/vacancies.routes');
 const reportsRouter    = require('./modules/reports/reports.routes');
 const { host: tenantAppHostRouter, mine: tenantMeRouter } = require('./modules/tenantapp/tenantapp.routes');
 const { host: roomBusHostRouter, mine: roomBusMeRouter } = require('./modules/room_bus/roomBus.routes');
+const notificationsRouter = require('./modules/notifications/notifications.routes');
+const searchRouter = require('./modules/search/search.routes');
 const platformRouter   = require('./modules/platform/platform.routes');
 const { createPublicRouter } = require('./modules/payments_p1/public.routes');
 const { maintenance } = require('./middleware/maintenance');
@@ -69,7 +71,7 @@ app.use(helmet());
 app.use(requestLog);
 app.use(systemLogMiddleware);
 app.use(corsGate);
-app.use(cors({ origin: true, credentials: true, maxAge: 600, allowedHeaders: ['Authorization', 'Content-Type', 'Accept', 'X-Requested-With', 'X-Request-Id'], exposedHeaders: ['X-Request-Id', 'X-Refreshed-Token'] }));
+app.use(cors({ origin: true, credentials: true, maxAge: 600, allowedHeaders: ['Authorization', 'Content-Type', 'Accept', 'X-Requested-With', 'X-Request-Id', 'X-Tenancy-Id'], exposedHeaders: ['X-Request-Id', 'X-Refreshed-Token'] }));
 
 if (IS_DEV && process.env.DISABLE_HTTP_LOG !== 'true') {
   app.use(morgan('dev'));
@@ -120,6 +122,8 @@ app.use('/api/v1/me',      roomBusMeRouter);
 app.use('/api/v1/me',      tenantMeRouter);
 app.use('/api/v1',         tenantAppHostRouter);
 app.use('/api/v1',         roomBusHostRouter);
+app.use('/api/v1',         notificationsRouter);
+app.use('/api/v1',         searchRouter);
 app.use('/api/v1',         tenancyRouter);
 app.use('/api/v1',         utilitiesRouter);
 app.use('/api/v1',         ocrRouter);

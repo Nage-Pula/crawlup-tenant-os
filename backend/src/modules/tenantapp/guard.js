@@ -43,10 +43,18 @@ async function myTenancies(req) {
   return rows;
 }
 
-// The tenancy the call is about: ?tenancy_id when given (must be the caller's own), else the first open one, else the latest ended one.
+// Which tenancy the caller asks for: the X-Tenancy-Id header (what the renter app sends for the stay chosen in its header switcher), else ?tenancy_id.
+// The query wins when both are present. undefined when neither is given.
+function wantedTenancy(req) {
+  if (req.query && req.query.tenancy_id !== undefined) return req.query.tenancy_id;
+  const h = req.headers && req.headers['x-tenancy-id'];
+  return h === undefined || h === '' ? undefined : String(h);
+}
+
+// The tenancy the call is about: the wanted one when given (must be the caller's own), else the first open one, else the latest ended one.
 async function selectedTenancy(req) {
   const rows = await myTenancies(req);
-  const wanted = req.query && req.query.tenancy_id;
+  const wanted = wantedTenancy(req);
   if (wanted !== undefined) {
     const hit = isUuid(wanted) ? rows.find((r) => r.public_id === String(wanted).toLowerCase()) : null;
     if (!hit) throw notFound('tenancy');
@@ -56,4 +64,4 @@ async function selectedTenancy(req) {
   return { row: rows[0], all: rows };
 }
 
-module.exports = { requireTenantLink, myTenancies, selectedTenancy };
+module.exports = { requireTenantLink, myTenancies, selectedTenancy, wantedTenancy };

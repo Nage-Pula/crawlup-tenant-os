@@ -16,7 +16,7 @@ const { buildUpiUri, noteFor, resolveUpi } = require('../payments_p1/upi');
 const pub = require('../payments_p1/public.service');
 const ocr = require('../ocr/ocr.service');
 const { getStorage } = require('../../storage');
-const { selectedTenancy, myTenancies } = require('./guard');
+const { selectedTenancy, myTenancies, wantedTenancy } = require('./guard');
 
 const maskUtr = (v) => (typeof v === 'string' && /^\d{12}$/.test(v) ? `********${v.slice(-4)}` : v ? '********' : null);
 const maskPhone = (p) => (typeof p === 'string' && p.length > 6 ? `${p.slice(0, 3)}${'*'.repeat(p.length - 7)}${p.slice(-4)}` : '');
@@ -55,7 +55,7 @@ async function ownerContact(accountId) {
 
 // GET /me/home
 async function home(req) {
-  const sel = await selectedTenancy(req).catch((e) => { if (e.status === 404 && !(req.query && req.query.tenancy_id)) return null; throw e; });
+  const sel = await selectedTenancy(req).catch((e) => { if (e.status === 404 && wantedTenancy(req) === undefined) return null; throw e; });
   const rows = sel ? sel.all : await myTenancies(req);
   const dues = await dueTotals(req.tenant.accountId, rows.map((r) => r.id), today());
   const list = rows.map((r) => summary(r, dues.get(r.id)));

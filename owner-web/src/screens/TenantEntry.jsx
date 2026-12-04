@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { TENANT_APP_ENTRY } from '../tenantos/config.js';
-import AuthLayout from '../components/AuthLayout.jsx';
+import RoleLoginShell from '../components/RoleLoginShell.jsx';
 import Icon from '../components/Icon.jsx';
 import { isStandalone } from '../lib/pwa.js';
 
@@ -19,26 +19,24 @@ export default function TenantEntry() {
     } catch { again = true; }
     if (again) window.location.replace(TENANT_APP_ENTRY); else window.location.reload();
   }, []);
+  const pills = [
+    { tone: 'green', title: 'Instant UPI & Receipt', text: 'Auto-verified payments' },
+    { tone: 'blue', title: 'Live Room Sync', text: 'Key status, bills & roommates' },
+    { tone: 'gold', title: 'Fast Support', text: 'Track maintenance tickets live' },
+  ];
+  // Shown for a moment while the page reloads into the renter app: the same emerald split screen, so there is no flash of another look.
   return (
-    <AuthLayout back={isStandalone() ? null : { to: '/', label: 'Back to Tenant OS' }} label="Tenant login">
-      <div className="auth-mode-tabs" role="tablist" aria-label="Login portal type">
-        <Link role="tab" aria-selected="false" className="auth-mode-tab" to="/login-host">Host Login</Link>
-        <span role="tab" aria-selected="true" className="auth-mode-tab on">Tenant Login</span>
+    <RoleLoginShell theme="tenant" back={isStandalone() ? null : { href: '/', label: 'Back to Tenant OS' }} title="Your room, rent & receipts in one place"
+      subtitle="Pay rent, see your bills and talk to your host, all from your phone." pills={pills} label="Tenant login">
+      <div className="rl-tabs" role="tablist" aria-label="Login portal type">
+        <Link role="tab" aria-selected="false" className="rl-tab" to="/login-host">Host Login</Link>
+        <span role="tab" aria-selected="true" className="rl-tab on">Tenant Login</span>
       </div>
-
-      <div className="card-title auth-animate-in">
-        <h1>Tenant Login</h1>
-        <p>Opening the renter app</p>
-      </div>
-
+      <div className="card-title"><h1>Tenant Login</h1><p>Opening the renter app</p></div>
       <div className="stack">
-        <a className="btn block" href={TENANT_APP_ENTRY}>
-          Open the renter app<Icon name="arrowRight" size={20} />
-        </a>
-        <p className="muted" style={{ textAlign: 'center', margin: 0 }}>
-          If nothing happens, use the button above.
-        </p>
+        <a className="btn block" href={TENANT_APP_ENTRY}>Open the renter app<Icon name="arrowRight" size={20} /></a>
+        <p className="rl-note">If nothing happens, use the button above.</p>
       </div>
-    </AuthLayout>
+    </RoleLoginShell>
   );
 }

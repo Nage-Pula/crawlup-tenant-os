@@ -1,0 +1,111 @@
+/* Sprint 2: header omnisearch, notification bell, compact WhatsApp Remind on /rent, Login Link on /tenants. Scoped class names, nothing here changes another screen. */
+
+/* ---- Omnisearch ---- */
+.omni { position: relative; min-width: 0; }
+.omni-field .desk-search { width: 260px; }
+.omni-field .desk-search:focus-within { border-color: var(--blue-500); box-shadow: 0 0 0 3px rgba(58, 123, 230, 0.18); }
+.omni-panel {
+  position: absolute; top: calc(100% + 8px); left: 0; z-index: 60; width: 380px; max-width: calc(100vw - 32px); max-height: min(70vh, 460px); overflow-y: auto;
+  background: #fff; border: 1px solid var(--line); border-radius: 16px; box-shadow: 0 18px 44px rgba(15, 42, 107, 0.2); padding: 6px;
+}
+.omni-hint { margin: 0; padding: 14px 12px; font-size: 14px; color: var(--muted); }
+.omni-group { margin: 6px 8px 2px; font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.omni-item { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; padding: 6px 10px; border: 0; border-radius: 12px; background: transparent; text-align: left; cursor: pointer; color: var(--ink); }
+.omni-item.active, .omni-item:hover { background: var(--blue-50); }
+.omni-ico { display: grid; place-items: center; width: 30px; height: 30px; flex: none; border-radius: 50%; background: var(--blue-100); color: var(--blue-700); }
+.omni-text { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.omni-title { font-size: 14px; font-weight: 600; }
+.omni-sub { font-size: 12px; color: var(--muted); }
+.omni-compact .omni-panel { position: static; width: auto; max-width: none; max-height: none; border: 0; box-shadow: none; border-radius: 0; padding: 4px 8px 16px; flex: 1; overflow-y: auto; }
+.omni-sheet { position: fixed; inset: 0; z-index: 80; display: flex; flex-direction: column; background: #fff; padding-top: env(safe-area-inset-top); }
+.omni-sheet-bar { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-bottom: 1px solid var(--line); color: var(--muted); }
+.omni-sheet-bar input { flex: 1; min-width: 0; height: 44px; border: 0; outline: none; font-size: 16px; background: transparent; color: var(--ink); }
+@media (min-width: 768px) { .omni-compact { display: none; } }
+@media (max-width: 767.98px) { .omni-field { display: none; } }
+
+/* ---- Notification bell ---- */
+.bell { position: relative; }
+.bell-btn { position: relative; }
+.bell-count {
+  position: absolute; top: 2px; right: 0; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; box-sizing: border-box;
+  background: var(--orange-600); color: #fff; border: 2px solid #fff; font-size: 10px; line-height: 14px; font-weight: 800; text-align: center;
+}
+.bell-panel {
+  position: absolute; top: calc(100% + 8px); right: 0; z-index: 60; width: 380px; max-width: calc(100vw - 32px); background: #fff; border: 1px solid var(--line);
+  border-radius: 16px; box-shadow: 0 18px 44px rgba(15, 42, 107, 0.2); overflow: hidden;
+}
+.bell-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 12px; border-bottom: 1px solid var(--sep); flex-wrap: wrap; }
+.bell-tabs { display: inline-flex; gap: 4px; padding: 3px; border-radius: 12px; background: var(--blue-50); }
+.bell-tab { min-height: 32px; padding: 0 12px; border: 0; border-radius: 9px; background: transparent; color: var(--muted); font-size: 13px; font-weight: 700; cursor: pointer; }
+.bell-tab.on { background: #fff; color: var(--blue-700); box-shadow: 0 1px 3px rgba(15, 42, 107, 0.15); }
+.bell-markall { min-height: 32px; padding: 0 6px; border: 0; background: transparent; color: var(--blue-700); font-size: 13px; font-weight: 700; cursor: pointer; }
+.bell-markall:disabled { color: var(--muted); opacity: 0.6; cursor: default; }
+.bell-list { max-height: min(60vh, 420px); overflow-y: auto; }
+.bell-empty { margin: 0; padding: 22px 16px; text-align: center; font-size: 14px; color: var(--muted); }
+.bell-row { display: flex; align-items: stretch; border-bottom: 1px solid var(--sep); }
+.bell-row.unread { background: #f6f9ff; }
+.bell-dot { flex: none; width: 44px; border: 0; background: transparent; cursor: pointer; display: grid; place-items: center; }
+.bell-dot span { width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--line-strong); box-sizing: border-box; background: transparent; }
+.bell-dot.on span { background: var(--blue-600); border-color: var(--blue-600); }
+.bell-body { flex: 1; min-width: 0; display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px 10px 0; border: 0; background: transparent; text-align: left; cursor: pointer; color: var(--ink); }
+.bell-ico { display: grid; place-items: center; width: 30px; height: 30px; flex: none; border-radius: 50%; background: var(--blue-100); color: var(--blue-700); }
+.bell-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.bell-title { font-size: 14px; font-weight: 700; overflow-wrap: anywhere; }
+.bell-sub { font-size: 13px; color: var(--muted); overflow-wrap: anywhere; }
+.bell-time { font-size: 11px; color: var(--muted); }
+@media (max-width: 767.98px) {
+  .phone-switcher { align-items: center; gap: 4px; }
+  .phone-switcher .prop-menu { flex: 1; }
+  .bell-panel { position: fixed; top: 64px; left: 16px; right: 16px; width: auto; max-width: none; }
+}
+
+/* ---- Compact Remind on /rent ---- */
+.remind-wrap { display: inline-flex; flex-direction: column; align-items: flex-start; gap: 2px; }
+.due-actions .wa-remind, .rent-table .remind-btn.wa-remind {
+  display: inline-flex; align-items: center; justify-content: center; gap: 5px; height: 28px; min-height: 28px; width: auto; padding: 0 10px; border-radius: 14px;
+  border: 1px solid #b7e4c7; background: #effaf3; color: #14663f; font-size: 12px; font-weight: 700; line-height: 1; white-space: nowrap; text-decoration: none; cursor: pointer;
+}
+.wa-remind svg { flex: none; }
+.wa-remind .remind-label { display: inline; }
+.wa-remind.done { background: #14663f; border-color: #14663f; color: #fff; }
+.wa-remind:disabled { opacity: 0.9; cursor: default; }
+.remind-stamp { font-size: 11px; line-height: 1.25; color: var(--muted); white-space: nowrap; }
+
+/* ---- Login Link on /tenants ---- */
+.ll-wrap { display: inline-flex; flex-direction: column; align-items: flex-start; gap: 2px; }
+.ll-btn {
+  display: inline-flex; align-items: center; gap: 5px; height: 28px; padding: 0 10px; border-radius: 14px; border: 1px solid var(--blue-200); background: var(--blue-50); color: var(--blue-700);
+  font-size: 12px; font-weight: 700; white-space: nowrap; cursor: pointer;
+}
+.ll-btn:disabled { opacity: 0.7; cursor: default; }
+.ll-btn.sent { background: var(--green-100); border-color: #b7e4c7; color: var(--green-text); }
+.ll-note { font-size: 11px; color: var(--muted); white-space: nowrap; }
+.ll-note.err { color: var(--red-text); white-space: normal; max-width: 180px; }
+.tenants-table .drow .ll-cell { display: flex; align-items: center; }
+
+/* ---- Linked view link in the user menu ---- */
+.user-menu-item.linked { color: var(--blue-700); font-weight: 700; }
+
+/* Tenants table with the owner's Login column. The Since column is dropped (the tenant panel and the tenant page show it), so a name still has room. */
+.tenants-table.with-login { --cols: minmax(0, 1.7fr) minmax(0, 1fr) minmax(0, 0.9fr) 100px 116px; }
+.tenants-table.with-login .col-moved { display: none; }
+.tenant-card-row { display: flex; flex-direction: column; align-items: stretch; gap: 6px; }
+.tenant-card-row .due-card { min-width: 0; }
+.tenant-card-row .ll-wrap { align-self: flex-start; margin-left: 14px; flex-direction: row; align-items: center; gap: 8px; }
+
+/* Rent table: the action column is wide enough for Record payment and the compact Remind with its "Last notified" line, stacked (base.css gives it 40 to 120px). */
+.rent-table.rent-wa .due-actions { flex-direction: column; align-items: flex-start; gap: 6px; }
+@media (min-width: 1440px) { .rent-table.rent-wa { --cols: minmax(0, 1.6fr) minmax(0, 1fr) minmax(0, 0.9fr) minmax(0, 0.8fr) 100px 168px; } }
+/* Below 1440px the "Oldest due" column folds into the unit line (the .due-sub text), as base.css already does below 1280px. */
+@media (min-width: 768px) and (max-width: 1439.98px) {
+  .rent-table.rent-wa { --cols: minmax(0, 1.4fr) minmax(0, 1fr) 84px 84px 164px; }
+  .rent-table.rent-wa .dhead > :nth-child(3), .rent-table.rent-wa .drow > :nth-child(3) { display: none; }
+  .rent-table.rent-wa .due-sub { display: block; }
+}
+/* Rent at 1024 to 1279px: the 340px side card plus the table left the table about 380px, too narrow for a tenant name and two buttons. The side card goes above the table
+   (the same stacking base.css already uses from 768 to 1023px), so the table gets the full width. */
+@media (min-width: 1024px) and (max-width: 1279.98px) {
+  .rent-layout { grid-template-columns: minmax(0, 1fr); }
+  .rent-side { flex-direction: row; align-items: stretch; }
+  .rent-side > * { flex: 1; min-width: 0; }
+}

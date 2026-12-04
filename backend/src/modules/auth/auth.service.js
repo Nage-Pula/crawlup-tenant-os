@@ -307,7 +307,25 @@ async function getMe(context) {
 
   if (!row) throw authError(404, 'user not found');
 
+  // The same phone number on the other side of the product. A host who also rents a place somewhere (a tenant login with an open stay) is told
+  // linked.tenant, and a renter whose phone also signs in as a host or team member is told linked.host. The apps show an "Open ... view" link from it.
+  // Nothing is shared between the two logins: each side still needs its own password.
+  const linked = { host: false, tenant: false };
+  if (row.phone) {
+    if (row.role === 'tenant') {
+      const [[h]] = await pool.query("SELECT 1 AS x FROM `user` u JOIN `owner_account` a ON a.id = u.owner_account_id WHERE u.`phone` = ? AND u.`role` IN ('owner','staff') AND u.`status` = 'active' AND a.`status` = 'active' LIMIT 1", [row.phone]);
+      linked.host = Boolean(h);
+    } else {
+      const [[t]] = await pool.query(
+        "SELECT 1 AS x FROM `user` u JOIN `owner_account` a ON a.id = u.owner_account_id JOIN `tenant` te ON te.user_id = u.id AND te.owner_account_id = u.owner_account_id WHERE u.`phone` = ? AND u.`role` = 'tenant' AND u.`status` = 'active' AND a.`status` = 'active' AND te.`status` = 'active' AND te.`app_access` IN ('invited','active') AND EXISTS (SELECT 1 FROM `tenancy` ty WHERE ty.`tenant_id` = te.`id` AND ty.`owner_account_id` = te.`owner_account_id` AND ty.`status` = 'active') LIMIT 1",
+        [row.phone]
+      );
+      linked.tenant = Boolean(t);
+    }
+  }
+
   return {
+    linked,
     user:    {
       public_id: row.upub, name: row.uname, role: row.role, phone: row.phone,
       has_password: Number(row.has_password) === 1, has_authenticator: Number(row.has_authenticator) === 1,

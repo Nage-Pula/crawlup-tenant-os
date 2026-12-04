@@ -119,15 +119,9 @@ export default function Activity() {
   if (!owner) return <AppShell>{header}<EmptyState icon="lock" title="Owner only" text="The activity log is only shown to the owner of the account." /></AppShell>;
   if (propertiesQuery.isPending) return <AppShell>{header}<ScreenSkeleton /></AppShell>;
 
-  // Quick stats are counted from the events that are loaded now (the label says so while more can be loaded).
-  const todayKey = todayIst();
-  const stats = {
-    total: items.length,
-    today: items.filter((a) => istDayKey(a.created_at) === todayKey).length,
-    payments: items.filter((a) => a.entity_type === 'payment').length,
-    tenancy: items.filter((a) => a.entity_type === 'tenant' || a.entity_type === 'tenancy').length,
-    people: new Set(items.map((a) => (a.actor && a.actor.name) || 'System')).size,
-  };
+  // The summary comes from the server and counts every event that matches the filters, not only the pages loaded so far.
+  const server = query.data && query.data.pages[0] && query.data.pages[0].summary;
+  const stats = server || { total: items.length, today: 0, payments: 0, tenants: 0, people: 0 };
   const activeLabel = (CATEGORIES.find((c) => c.key === category) || CATEGORIES[0]).label;
   const rangeLabel = (RANGES.find((r) => r.key === range) || RANGES[0]).label;
 
@@ -159,12 +153,12 @@ export default function Activity() {
           {bot ? null : (
             <div className="card act-stats">
               <h2 className="act-side-title">Summary</h2>
-              <p className="muted act-stats-sub">{activeLabel}{range !== 'all' ? `, ${rangeLabel.toLowerCase()}` : ''}{query.hasNextPage ? ', from the events loaded so far' : ''}</p>
+              <p className="muted act-stats-sub">{activeLabel}{range !== 'all' ? `, ${rangeLabel.toLowerCase()}` : ''}</p>
               <dl className="act-stat-grid">
-                <div><dt>Events</dt><dd className="num">{stats.total}{query.hasNextPage ? '+' : ''}</dd></div>
+                <div><dt>Events</dt><dd className="num">{stats.total}</dd></div>
                 <div><dt>Today</dt><dd className="num">{stats.today}</dd></div>
                 <div><dt>Payments</dt><dd className="num">{stats.payments}</dd></div>
-                <div><dt>Tenants</dt><dd className="num">{stats.tenancy}</dd></div>
+                <div><dt>Tenants</dt><dd className="num">{stats.tenants}</dd></div>
                 <div><dt>People</dt><dd className="num">{stats.people}</dd></div>
               </dl>
               <Link to="/rent" className="tap-link">Go to Rent</Link>

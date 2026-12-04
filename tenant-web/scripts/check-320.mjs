@@ -133,10 +133,10 @@ async function main() {
         await sleep(1400);
         const found = (await cdp.eval(`(${audit.toString()})(${Boolean(vp.wide)})`)) || [];
         if (route === '/login-tenant') {
-          const stay = await cdp.eval(`location.pathname === '/login-tenant' && !!document.querySelector('.auth-shell-card input[type=tel]')`);
+          const stay = await cdp.eval(`location.pathname === '/login-tenant' && !!document.querySelector('.rl-card input[type=tel]')`);
           if (!stay) { found.push('the /login-tenant address did not stay on /login-tenant with the sign in form'); }
-          // Same support block, floating WhatsApp button and centered tab labels as the host login (the layout is a copy of owner-web's).
-          const parity = await cdp.eval(`(() => { const t = document.body.innerText; const tabs = [...document.querySelectorAll('.auth-mode-tab')]; return t.includes('Need help?') && t.includes('Privacy Policy') && t.includes('Terms of Service') && t.includes('By continuing you agree to the Terms and Privacy Policy') && !!document.querySelector('.wa-float') && tabs.every((a) => getComputedStyle(a).justifyContent === 'center'); })()`);
+          // Same support block, floating WhatsApp button and centered tab labels as the host login (the split screen shell is a copy of owner-web's RoleLoginShell).
+          const parity = await cdp.eval(`(() => { const t = document.body.innerText; const tabs = [...document.querySelectorAll('.rl-tab')]; return t.includes('Need help?') && t.includes('Privacy Policy') && t.includes('Terms of Service') && t.includes('By continuing you agree to the Terms and Privacy Policy') && !!document.querySelector('.wa-float') && tabs.every((a) => getComputedStyle(a).justifyContent === 'center'); })()`);
           if (!parity) { found.push('the tenant login lost the support block, the floating WhatsApp button or the centered tab labels'); }
         }
         const label = `${vp.w}x${vp.h} ${route === '/' ? '/login' : route.replace(/[0-9a-f-]{36}/, ':id')}`;

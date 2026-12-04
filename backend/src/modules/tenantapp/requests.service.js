@@ -159,7 +159,7 @@ async function tenantReply(req) {
     // A reopened ticket starts a fresh SLA clock.
     if (r.status === 'resolved') await conn.query('UPDATE `tenant_request` SET `sla_due_at` = ?, `sla_breached_at` = NULL, `last_notified_at` = NULL WHERE `id` = ?', [tickets.slaDueAt(r.priority), r.id]);
   });
-  tickets.background(tickets.notifyHost(r.id));
+  tickets.background(tickets.notifyHost(r.id, 'reply'));
   return getOwn(req, r.public_id);
 }
 
