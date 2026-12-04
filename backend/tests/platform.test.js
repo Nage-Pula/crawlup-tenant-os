@@ -85,23 +85,19 @@ describe('platform login', () => {
     assert.ok(row.last_login_at);
   });
 
-  it('a wrong code, a wrong password, an unknown admin and an admin with no authenticator are the same 401', async () => {
+  it('sign in needs no code: a wrong password and an unknown admin are the same 401, a stray code is ignored, an admin with no authenticator can sign in', async () => {
     const noApp = await makeAdmin({ noAuthenticator: true });
-    const badCode = await login(admin, { code: '000000' });
     const badPw = await login(admin, { password: 'wrong-password' });
     const noSuch = await login(admin, { email: 'nobody@crawlup.test' });
-    const noAppTry = await login(noApp, { code: '123456' });
-    for (const r of [badCode, badPw, noSuch, noAppTry]) { assert.equal(r.status, 401); assert.deepEqual(r.body, { error: 'invalid credentials' }); }
-    assert.equal((await f.http().post(`${API}/platform/auth/login`).send({ email: admin.email, password: PASSWORD })).status, 400, 'the code is required');
-    assert.equal((await f.http().post(`${API}/platform/auth/login`).send({ email: admin.email, password: PASSWORD, code: '123456', owner_account_id: 1 })).status, 400, 'mass assignment guard');
-    assert.equal((await f.http().post(`${API}/platform/auth/login`).send({ identifier: admin.email, password: PASSWORD, code: '123456' })).status, 400, 'email only, no phone login');
-  });
-
-  it('a code works once: the same code again is refused', async () => {
-    const fresh = await makeAdmin();
-    const code = nextCode(fresh);
-    assert.equal((await login(fresh, { code })).status, 200);
-    assert.equal((await login(fresh, { code })).status, 401);
+    for (const r of [badPw, noSuch]) { assert.equal(r.status, 401); assert.deepEqual(r.body, { error: 'invalid credentials' }); }
+    const noCode = await f.http().post(`${API}/platform/auth/login`).send({ email: admin.email, password: PASSWORD });
+    assert.equal(noCode.status, 200, 'no code is needed');
+    assert.ok(noCode.body.token);
+    assert.equal((await login(admin, { code: '000000' })).status, 200, 'a stray code is ignored');
+    assert.equal((await f.http().post(`${API}/platform/auth/login`).send({ email: noApp.email, password: PASSWORD })).status, 200);
+    assert.equal((await f.http().post(`${API}/platform/auth/login`).send({ email: admin.email })).status, 400, 'the password is required');
+    assert.equal((await f.http().post(`${API}/platform/auth/login`).send({ email: admin.email, password: PASSWORD, owner_account_id: 1 })).status, 400, 'mass assignment guard');
+    assert.equal((await f.http().post(`${API}/platform/auth/login`).send({ identifier: admin.email, password: PASSWORD })).status, 400, 'email only, no phone login');
   });
 
   it('the old two step routes are gone, and no WhatsApp message is attempted on any platform admin path', async () => {
@@ -118,7 +114,7 @@ describe('platform login', () => {
 
   it('locks after repeated failures, like the owner login', async () => {
     const victim = await makeAdmin();
-    for (let i = 0; i < 5; i += 1) assert.equal((await login(victim, { code: '000000' })).status, 401);
+    for (let i = 0; i < 5; i += 1) assert.equal((await login(victim, { password: 'wrong-password' })).status, 401);
     const locked = await login(victim);
     assert.equal(locked.status, 429, 'even the right login is refused while locked');
     await f.fx.query("DELETE FROM `login_throttle` WHERE `phone` LIKE 'adm:%'");

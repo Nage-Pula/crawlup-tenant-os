@@ -69,38 +69,26 @@ function appStep(admin, code) {
 
 const noAuthenticator = (req, admin) => logSystemEvent(req, { source: 'platform', level: 'warn', code: 'platform.admin_no_authenticator', status: 401, message: `A platform admin has no authenticator set up (admin ${admin.public_id}). Run create_platform_admin to enrol one.` });
 
-// Sign in: email, password and the 6 digit code of the admin's authenticator app, in one call. Every failure is the same answer and counts
-// toward the same lockout. Nothing is sent to anyone.
+// Sign in: email and password only. The authenticator code is no longer asked (an old client may still send one; it is ignored).
+// Every failure is the same answer and counts toward the same lockout. Nothing is sent to anyone. The authenticator stays for "Forgot password".
 async function login(body, req) {
   strictBody(body, LOGIN_FIELDS);
-  const { email, password, code } = body;
-  if (typeof email !== 'string' || typeof password !== 'string' || typeof code !== 'string' || !email.trim() || !password || !code || email.length > 190 || password.length > 200 || code.length > 20) {
-    throw propError(400, 'email, password and the 6 digit code are required');
+  const { email, password } = body;
+  if (typeof email !== 'string' || typeof password !== 'string' || !email.trim() || !password || email.length > 190 || password.length > 200) {
+    throw propError(400, 'email and password are required');
   }
+  if (body.code !== undefined && typeof body.code !== 'string') throw propError(400, 'email and password are required');
   const key = throttleKey(email);
   await throttle.assertNotLocked(key);
   const [[admin]] = await pool.query('SELECT * FROM `platform_admin` WHERE `email` = ? LIMIT 1', [email.trim().toLowerCase()]);
   // The password is always compared (against a dummy hash when there is no such admin) so the time does not tell.
   const okPassword = await bcrypt.compare(password, admin ? admin.password_hash : DUMMY_HASH);
-  let step = null;
-  if (admin && okPassword && admin.status === 'active') {
-    step = appStep(admin, code);
-    if (step === null && !admin.totp_secret) noAuthenticator(req, admin);
-  }
-  if (step === null) {
+  if (!admin || !okPassword || admin.status !== 'active') {
     await throttle.recordFailure(key);
     await audit.recordSoft(null, { adminId: admin ? admin.id : null, action: audit.ACTIONS.LOGIN_FAILED, meta: { ip_known: Boolean(req.ip) } });
     throw propError(401, 'invalid credentials');
   }
-  // The step is claimed with a compare and set, so two calls with the same code cannot both sign in.
-  const [claim] = await pool.query(
-    'UPDATE `platform_admin` SET `last_login_at` = UTC_TIMESTAMP(), `last_totp_step` = ?, `totp_confirmed_at` = COALESCE(`totp_confirmed_at`, UTC_TIMESTAMP()) WHERE `id` = ? AND (`last_totp_step` IS NULL OR `last_totp_step` < ?)',
-    [step, admin.id, step]
-  );
-  if (claim.affectedRows !== 1) {
-    await throttle.recordFailure(key);
-    throw propError(401, 'invalid credentials');
-  }
+  await pool.query('UPDATE `platform_admin` SET `last_login_at` = UTC_TIMESTAMP() WHERE `id` = ?', [admin.id]);
   await throttle.reset(key);
   await audit.record(null, { adminId: admin.id, action: audit.ACTIONS.LOGIN });
   return { token: session.signAdminToken(admin), admin: { public_id: admin.public_id, name: admin.name }, expires_in_minutes: session.tokenMinutes() };

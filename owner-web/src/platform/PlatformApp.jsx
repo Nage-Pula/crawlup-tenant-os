@@ -85,7 +85,7 @@ function Shell({ children, onSignOut }) {
   );
 }
 
-// Staff sign in: email, password and the 6 digit code of the authenticator app. Nothing is sent to anyone.
+// Staff sign in: email and password. Nothing is sent to anyone.
 // Forgot password: the email, a code from the same app, and a new password.
 function Login({ onSignedIn }) {
   const [mode, setMode] = useState('login'); // login | forgot
@@ -97,26 +97,26 @@ function Login({ onSignedIn }) {
   const [notice, setNotice] = useState('');
   const sixDigits = (e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6));
   const signIn = useMutation({
-    mutationFn: () => platformLogin({ email: email.trim(), password, code: code.replace(/\s/g, '') }),
+    mutationFn: () => platformLogin({ email: email.trim(), password }),
     onSuccess: (r) => { setPlatformToken(r.token); onSignedIn(); },
-    onError: (e) => setError(e.status === 429 ? 'Too many attempts. Try again later.' : e.status === 401 ? 'Those details are not right, or the code has expired. Check the email, the password and a fresh 6 digit code.' : e.status === 404 ? 'Platform sign in is switched off on this server (PLATFORM_ADMIN_ENABLED).' : e.message),
+    onError: (e) => setError(e.status === 429 ? 'Too many attempts. Try again later.' : e.status === 401 ? 'Those details are not right. Check the email and the password.' : e.status === 404 ? 'Platform sign in is switched off on this server (PLATFORM_ADMIN_ENABLED).' : e.message),
   });
   const reset = useMutation({
     mutationFn: () => platformForgotPassword({ email: email.trim(), code, new_password: newPassword }),
-    onSuccess: () => { setMode('login'); setPassword(''); setNewPassword(''); setCode(''); setError(''); setNotice('Your password was changed. Sign in with the new password and a fresh code.'); },
+    onSuccess: () => { setMode('login'); setPassword(''); setNewPassword(''); setCode(''); setError(''); setNotice('Your password was changed. Sign in with the new password.'); },
     onError: (e) => setError(e.status === 429 ? 'Too many attempts. Try again later.' : e.status === 401 ? 'The email or the code is not right, or the code has expired.' : e.message),
   });
   const PILLS = [
     { tone: 'gold', title: 'Revenue & Subscriptions', text: 'Live MRR & plan control' },
     { tone: 'green', title: 'Infrastructure & AI', text: 'OCR, DB & WABA health pulse' },
-    { tone: 'violet', title: 'Zero-Trust Governance', text: 'TOTP-verified admin actions' },
+    { tone: 'violet', title: 'Zero-Trust Governance', text: 'Audited admin actions' },
   ];
   const [showPassword, setShowPassword] = useState(false);
   return (
     <RoleLoginShell theme="platform" logoVariant="full" badge="Founder / CEO Console" title="CrawlUP Executive Command" subtitle="Subscriptions, revenue pulse, WABA & system governance." pills={PILLS} label={mode === 'login' ? 'Platform Console sign in' : 'Forgot password'}>
       {mode === 'login' ? (
         <form className="stack" onSubmit={(e) => { e.preventDefault(); setError(''); setNotice(''); signIn.mutate(); }} noValidate>
-          <div className="card-title"><h1>Platform Console</h1><p>Staff only. Email, password and your authenticator code.</p></div>
+          <div className="card-title"><h1>Platform Console</h1><p>Staff only. Email and password.</p></div>
           {notice ? <p className="inline-info" role="status">{notice}</p> : null}
           <Field label="Email" type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} />
           <Field label="Password">
@@ -127,9 +127,8 @@ function Login({ onSignedIn }) {
               </div>
             )}
           </Field>
-          <Field label="Authenticator code (6 digits)" inputMode="numeric" autoComplete="one-time-code" maxLength={6} placeholder="123456" value={code} onChange={sixDigits} />
           {error ? <p className="field-error" role="alert">{error}</p> : null}
-          <Button type="submit" block disabled={signIn.isPending || !email || !password || code.length !== 6}>{signIn.isPending ? 'Signing in' : 'Enter Command Console'}{signIn.isPending ? null : <Icon name="arrowRight" size={20} />}</Button>
+          <Button type="submit" block disabled={signIn.isPending || !email || !password}>{signIn.isPending ? 'Signing in' : 'Enter Command Console'}{signIn.isPending ? null : <Icon name="arrowRight" size={20} />}</Button>
           <button type="button" className="link-btn" onClick={() => { setMode('forgot'); setError(''); setNotice(''); setCode(''); }}>Forgot password?</button>
         </form>
       ) : (
