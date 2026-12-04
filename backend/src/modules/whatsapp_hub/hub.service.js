@@ -479,15 +479,15 @@ async function itemForTenant(owner, propertyId, roomId, publicId) {
 }
 
 // ---- the two system templates (platform wide, not per host) ----
-// crawlup_tenant_invite_v1 and crawlup_rent_due_v1. One click registers them with Meta (UTILITY, en) and saves their names into the runtime settings so the
+// crawlup_residency_portal_v2 (quick reply, no credentials) and crawlup_rent_due_v1 (never touched). One click registers them with Meta (UTILITY, en) and saves their names into the runtime settings so the
 // senders use them. Safe to press again: a template Meta already has is only re-read (status), never submitted twice.
 // Meta requires a URL button's {{1}} to be the LAST thing in the URL, so the button URL is ".../pay/{{1}}" and the value sent is "<token>?intent=1".
 const SYSTEM_TEMPLATES = Object.freeze([
   {
-    name: 'crawlup_tenant_invite_v1', setting: 'WHATSAPP_INVITE_TEMPLATE_NAME',
-    text: 'Hello {{1}}, your stay at {{2}} is now active on CrawlUP Tenant App. Please join using mobile {{3}} and initial access code {{4}} to view bills, pay rent, and message your host.',
-    examples: ['Asha', 'Sree Mansion', '9876543210', 'asha3210'],
-    buttons: () => [{ type: 'URL', text: 'Join Tenant App', url: `${require('../../utils/appUrls').tenantOrigin()}/login-tenant` }],
+    name: 'crawlup_residency_portal_v2', setting: 'WHATSAPP_INVITE_TEMPLATE_NAME',
+    text: 'Hello {{1}}, your residency record for {{2}} has been registered by your property host. Tap below to receive your resident portal link and sign-in details.',
+    examples: ['Asha', 'Pooja Sree Mansion - Flat 201'],
+    buttons: () => [{ type: 'QUICK_REPLY', text: 'Get Login Details' }],
   },
   {
     name: 'crawlup_rent_due_v1', setting: 'WHATSAPP_RENT_DUE_TEMPLATE_NAME',
@@ -503,6 +503,8 @@ async function syncSystemTemplates(ctx) {
   const lang = require('../../config/env').WHATSAPP.templateLang || 'en';
   const results = [];
   const toSave = {};
+  // The rejected first invite is dropped from Meta (best effort, a failure never stops the sync).
+  try { if (await meta.status('crawlup_tenant_invite_v1')) await meta.remove('crawlup_tenant_invite_v1'); } catch (_e) { /* ignored */ }
   for (const t of SYSTEM_TEMPLATES) {
     try {
       let existing = await meta.status(t.name);

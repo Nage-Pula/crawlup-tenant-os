@@ -56,7 +56,7 @@ function Shell({ children, onSignOut }) {
       <a className="skip-link" href="#plat-main">Skip to content</a>
       <aside className={`plat-side${open ? ' open' : ''}`} id="plat-side" aria-label="Platform">
         <div className="plat-side-brand">
-          <span className="plat-logo" aria-hidden="true">C</span>
+          <span className="plat-logo plat-logo-img" aria-hidden="true"><img src={`${import.meta.env.BASE_URL}crawlup-logo.png`} alt="" /></span>
           <span className="plat-side-brand-text"><strong>CrawlUP</strong><span>Super Admin</span></span>
           <button type="button" className="plat-side-close" aria-label="Close menu" onClick={() => setOpen(false)}><Icon name="x" size={20} /></button>
         </div>

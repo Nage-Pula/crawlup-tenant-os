@@ -310,27 +310,47 @@ describe('first time login link carries the starting password', () => {
     assert.ok(!JSON.stringify(sentTo(t.phone)).includes(firstPw) && !JSON.stringify(sentTo(t.phone)).includes('My-Own-Pass-77'));
   });
 
-  it('outside the window the password goes in the invite template; without any password template only the plain link is sent', async () => {
+  it('outside the window the invite template carries no password; the Get Login Details tap then returns the link, mobile and password, bot switch or not', async () => {
     await closeWindow(t2.phone);
     const made = must(await w.o.post(`/tenants/${t2.public_id}/app-access/enable`, {}), 200).body;
     const pw = made.credentials.password;
+    const mobile = t2.phone.replace(/\D/g, '').slice(-10);
     wire = [];
     const plain = must(await w.o.post(`/tenants/${t2.public_id}/app-access/send-login-link`, {}), 200).body;
     assert.equal(plain.sent, true);
     assert.equal(plain.password_sent, false);
     assert.ok(!JSON.stringify(wire).includes(pw), 'the plain template never carries the password');
     wire = [];
-    process.env.WHATSAPP_INVITE_TEMPLATE_NAME = 'crawlup_tenant_invite_v1';
+    process.env.WHATSAPP_INVITE_TEMPLATE_NAME = 'crawlup_residency_portal_v2';
     try {
       const rich = must(await w.o.post(`/tenants/${t2.public_id}/app-access/send-login-link`, {}), 200).body;
-      assert.equal(rich.password_sent, true);
+      assert.equal(rich.sent, true);
+      assert.equal(rich.password_sent, false, 'a UTILITY template never carries credentials');
       const tpl = sentTo(t2.phone)[0];
-      assert.equal(tpl.template.name, 'crawlup_tenant_invite_v1');
+      assert.equal(tpl.template.name, 'crawlup_residency_portal_v2');
       const vals = tpl.template.components[0].parameters.map((p) => p.text);
+      assert.equal(vals.length, 2);
       assert.equal(vals[0], 'Nikhil');
-      assert.equal(vals[2], t2.phone.replace(/\D/g, '').slice(-10));
-      assert.equal(vals[3], pw);
+      assert.ok(!JSON.stringify(tpl).includes(pw), 'no password in the template');
     } finally { delete process.env.WHATSAPP_INVITE_TEMPLATE_NAME; }
+
+    // The tap (a quick reply button arrives as type "button") opens the window; the answer is the rich message.
+    const tap = async (m) => { wire = []; await processPayload({ object: 'whatsapp_business_account', entry: [{ id: '1', changes: [{ field: 'messages', value: { messages: [{ from: digits(t2.phone), id: `wamid.tap-${randomUUID()}`, timestamp: '1760000000', ...m }] } }] }] }); return sentTo(t2.phone); };
+    const out = await tap({ type: 'button', button: { text: 'Get Login Details', payload: 'Get Login Details' } });
+    assert.equal(out.length, 1);
+    assert.equal(out[0].interactive.action.parameters.url, `https://tenant.test.example/login-tenant?phone=${mobile}`);
+    assert.ok(out[0].interactive.body.text.includes(pw));
+    assert.ok(out[0].interactive.body.text.includes(`Mobile: ${mobile}`));
+    assert.equal((await tenantLogin(t2.phone, pw)).status, 200, 'the password in the reply works');
+    assert.equal((await tap({ type: 'text', text: { body: 'get login details' } })).length, 1, 'the exact words work too');
+    assert.equal((await tap({ type: 'text', text: { body: 'hello' } })).length, 0, 'anything else stays with the bot (which is off)');
+
+    // A chosen password is never sent.
+    await f.fx.query('UPDATE `tenant` SET `app_password_shared` = 0 WHERE `public_id` = ?', [t2.public_id]);
+    const later = await tap({ type: 'button', button: { text: 'Get Login Details', payload: 'Get Login Details' } });
+    assert.equal(later.length, 1);
+    assert.ok(!JSON.stringify(later).includes(pw));
+    assert.match(later[0].interactive.body.text, /chosen password/i);
   });
 });
 

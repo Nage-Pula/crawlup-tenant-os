@@ -23,29 +23,31 @@
 .plat-scrim { position: fixed; inset: 0; z-index: 30; border: 0; padding: 0; background: rgba(15, 23, 42, .55); cursor: pointer; }
 .plat-content { min-width: 0; display: flex; flex-direction: column; min-height: 100vh; min-height: 100dvh; }
 .plat-logo { display: inline-grid; place-items: center; width: 34px; height: 34px; flex: none; border-radius: 10px; background: linear-gradient(135deg, #38BDF8, #C084FC); color: #1E1B4B; font-weight: 800; box-shadow: 0 0 14px rgba(192, 132, 252, .7); }
+.plat-logo img { width: 100%; height: 100%; object-fit: contain; border-radius: inherit; display: block; }
+.plat-logo.plat-logo-img { background: #fff; box-shadow: 0 0 14px rgba(255, 255, 255, .25); padding: 3px; width: 44px; height: 44px; }
 .plat-logo-lg { width: 48px; height: 48px; font-size: 24px; border-radius: 14px; margin: 0 auto; }
 
 /* Top bar */
-.plat-bar { flex-wrap: nowrap; border-bottom: 0; position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 10px; padding: 10px 16px; color: #fff; background: linear-gradient(135deg, #1E1B4B 0%, #312E81 50%, #4F46E5 100%); box-shadow: 0 4px 16px rgba(30, 27, 75, .3); }
+.plat .plat-bar { flex-wrap: nowrap; border-bottom: 0; position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 10px; padding: 10px 16px; color: #fff; background: linear-gradient(135deg, #1E1B4B 0%, #312E81 50%, #4F46E5 100%); box-shadow: 0 4px 16px rgba(30, 27, 75, .3); }
 .plat-bar-title { flex: 1; min-width: 0; font-size: 17px; }
 .plat-menu-btn { display: inline-grid; place-items: center; width: 44px; height: 44px; flex: none; border: 1px solid rgba(255, 255, 255, .3); border-radius: 12px; background: rgba(255, 255, 255, .1); color: #fff; cursor: pointer; }
 .plat-bar-logout { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; border: 1px solid rgba(255, 255, 255, .4); border-radius: 12px; background: rgba(255, 255, 255, .12); color: #fff; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
 .plat-bar-logout:hover { background: rgba(255, 255, 255, .24); }
 .plat-pill-live { padding: 2px 9px; border-radius: 999px; font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: #fff; background: rgba(255, 255, 255, .16); border: 1px solid rgba(255, 255, 255, .35); box-shadow: 0 0 10px rgba(129, 140, 248, .8); white-space: nowrap; }
-.plat-main { width: 100%; max-width: 1400px; padding: 20px 16px 40px; margin: 0 auto; min-width: 0; }
+.plat .plat-main { width: 100%; max-width: 1400px; padding: 20px 16px 40px; margin: 0 auto; min-width: 0; }
 
 @media (max-width: 480px) {
-  .plat-bar { padding: 8px 12px; }
+  .plat .plat-bar { padding: 8px 12px; }
   .plat-pill-live { display: none; }
   .plat-bar-logout span { display: none; }
   .plat-bar-logout { padding: 0 12px; }
-  .plat-main { padding: 12px 12px 32px; }
+  .plat .plat-main { padding: 12px 12px 32px; }
 }
 @media (min-width: 900px) {
   .plat-side { transform: none; width: 256px; z-index: 30; }
   .plat-side-close, .plat-menu-btn, .plat-scrim { display: none; }
   .plat-content { margin-left: 256px; }
-  .plat-main { padding: 24px 28px 48px; }
+  .plat .plat-main { padding: 24px 28px 48px; }
 }
 
 /* Login */

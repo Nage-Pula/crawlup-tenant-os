@@ -134,12 +134,13 @@ function sendTenantLoginWithPassword(phoneE164, d, ctx) {
   return sendUtility('whatsapp.login_link_send_failed', name, phoneE164, [d.firstName, d.appUrl, d.password], ctx);
 }
 
-// crawlup_tenant_invite_v1 (static "Join Tenant App" button): {{1}} first name, {{2}} property, {{3}} mobile, {{4}} the starting access code.
-// Returns { sent: false, skipped: 'no_template' } until the Sync button in the WhatsApp hub has registered it. The code is never logged.
+// crawlup_residency_portal_v2 (UTILITY, quick reply "Get Login Details", no credentials): {{1}} first name, {{2}} property and unit.
+// The tenant's tap opens the 24 hour window and the webhook answers with the link and password. Returns { sent: false, skipped: 'no_template' } until the
+// Sync button in the WhatsApp hub has registered it.
 function sendTenantInviteTemplate(phoneE164, d, ctx) {
   const name = String(WHATSAPP.inviteTemplate || '').trim();
   if (!name) return Promise.resolve({ sent: false, skipped: 'no_template' });
-  return sendUtility('whatsapp.invite_send_failed', name, phoneE164, [d.firstName, d.propertyName, d.mobile, d.code], ctx);
+  return sendUtility('whatsapp.invite_send_failed', name, phoneE164, [d.firstName, d.propertyName], ctx);
 }
 
 // crawlup_rent_due_v1 (dynamic "Pay Dues" button, https://tenant.crawlup.in/pay/{{1}}?intent=1): {{1}} name, {{2}} amount, {{3}} unit, {{4}} property.

@@ -47,6 +47,11 @@ async function submit({ name, language, category, text, examples = [], buttons =
   return { id: out.id ? String(out.id).slice(0, 64) : null, status: mapStatus(out.status) };
 }
 
+// Removes a template (every language) by name. Used to drop the rejected crawlup_tenant_invite_v1. A missing template is not an error.
+async function remove(name) {
+  await call('DELETE', `${base()}/${encodeURIComponent(config.WHATSAPP.wabaId)}/message_templates?name=${encodeURIComponent(name)}`);
+}
+
 async function status(name) {
   const out = await call('GET', `${base()}/${encodeURIComponent(config.WHATSAPP.wabaId)}/message_templates?name=${encodeURIComponent(name)}&fields=name,status,id,rejected_reason`);
   const hit = Array.isArray(out.data) ? out.data.find((t) => t.name === name) : null;
@@ -55,4 +60,4 @@ async function status(name) {
   return { id: hit.id ? String(hit.id).slice(0, 64) : null, status: mapStatus(hit.status), reason };
 }
 
-module.exports = { ready, submit, status, mapStatus };
+module.exports = { ready, submit, status, remove, mapStatus };

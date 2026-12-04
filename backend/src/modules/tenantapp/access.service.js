@@ -19,7 +19,7 @@ const { notFound, pathId, iso } = require('../tenancy/common');
 const { hashValue } = require('../../utils/hash');
 const loginThrottle = require('../auth/loginThrottle.service');
 const { makeSharedPassword } = require('./sharedPassword');
-const { sendTenantLoginLink, sendTenantInviteTemplate, sendTenantLoginWithPassword, sendBotCtaUrl, whatsappConfigured } = require('../auth/whatsapp.sender');
+const { sendTenantLoginLink, sendTenantInviteTemplate, sendTenantLoginWithPassword, sendBotCtaUrl, sendBotText, whatsappConfigured } = require('../auth/whatsapp.sender');
 const { compareValue } = require('../../utils/hash');
 const { buildTenantLoginUrl, tenantOrigin } = require('../../utils/appUrls');
 const { normalizePhone } = require('../../utils/phone');
@@ -224,17 +224,12 @@ async function setSelfEdit(owner, tenantPublicId, body, ctx) {
 // Inside the 24 hour window: a free message with an open button. Outside it: the approved invite template, then the older login templates.
 // `initial_password` is still accepted from older clients but ignored: the server decides.
 async function sendLoginLink(owner, tenantPublicId, ctx, req, body) {
-  const [[t]] = await pool.query('SELECT te.*, p.name AS property_name FROM `tenant` te LEFT JOIN `tenancy` ty ON ty.tenant_id = te.id AND ty.status = \'active\' LEFT JOIN `property` p ON p.id = ty.property_id WHERE te.`public_id` = ? AND te.`owner_account_id` = ? ORDER BY ty.id DESC LIMIT 1', [pathId(tenantPublicId, 'tenant'), owner]);
+  const [[t]] = await pool.query('SELECT te.*, p.name AS property_name, (SELECT r0.name FROM `room` r0 WHERE r0.id = ty.room_id) AS room_name FROM `tenant` te LEFT JOIN `tenancy` ty ON ty.tenant_id = te.id AND ty.status = \'active\' LEFT JOIN `property` p ON p.id = ty.property_id WHERE te.`public_id` = ? AND te.`owner_account_id` = ? ORDER BY ty.id DESC LIMIT 1', [pathId(tenantPublicId, 'tenant'), owner]);
   if (!t) throw notFound('tenant');
   if (!ON.includes(t.app_access) || t.status !== 'active') throw propError(409, 'switch the app on for this tenant first');
   const given = body && typeof body === 'object' && !Array.isArray(body) ? body : {};
   for (const k of Object.keys(given)) if (k !== 'initial_password') throw propError(400, `field not allowed: ${String(k).slice(0, 60)}`);
-  let password = null;
-  if (t.app_password_shared && t.user_id) {
-    const [[u]] = await pool.query("SELECT `password_hash` FROM `user` WHERE `id` = ? AND `owner_account_id` = ? AND `role` = 'tenant' LIMIT 1", [t.user_id, owner]);
-    const starting = makeSharedPassword(t.name, t.phone);
-    if (u && u.password_hash && await compareValue(starting, u.password_hash)) password = starting;
-  }
+  const password = await startingPasswordOf(owner, t);
   const url = buildTenantLoginUrl(t.phone);
   const base = { ...(await getAccess(owner, t.public_id)), app_url: url, invite: { text: inviteText(t.name, password, t.phone), app_url: url } };
   if (!whatsappConfigured()) return { ...base, sent: false, reason: 'whatsapp_not_configured', message: 'Automatic WhatsApp send starts once WhatsApp is enabled. Share the link and password yourself for now.' };
@@ -243,25 +238,71 @@ async function sendLoginLink(owner, tenantPublicId, ctx, req, body) {
   let r; let mode = 'template'; let passwordSent = false;
   if (await require('./ticket.service').inWindow(t.phone)) {
     mode = 'free';
-    const text = password
-      ? `Hi ${first}, welcome to the CrawlUP Tenant App. Join with your mobile number and the password ${password} . You will choose your own password after you sign in.`
-      : `Hi ${first}, here is your CrawlUP Tenant App. Join with your mobile number and your password. Forgot it? Tap Forgot password on the sign in page.`;
-    r = await sendBotCtaUrl(t.phone, { body: text, buttonText: 'Join Tenant App', url }, sendCtx);
+    r = await sendLoginDetails(t.phone, first, url, password, sendCtx);
     passwordSent = Boolean(password && r.sent);
     if (!r.sent) { mode = 'template'; r = null; }
   }
   if (!r) {
-    if (password) {
-      r = await sendTenantInviteTemplate(t.phone, { firstName: first, propertyName: t.property_name || 'your stay', mobile: String(t.phone).replace(/\D/g, '').slice(-10), code: password }, sendCtx);
-      passwordSent = Boolean(r.sent);
-      if (!r.sent) { r = await sendTenantLoginWithPassword(t.phone, { firstName: first, appUrl: url, password }, sendCtx); passwordSent = Boolean(r.sent); }
-    }
+    // The approved invite carries no password (Meta UTILITY rules): the tenant taps "Get Login Details" and the webhook answers with the link and password.
+    r = await sendTenantInviteTemplate(t.phone, { firstName: first, propertyName: [t.property_name || 'your stay', t.room_name].filter(Boolean).join(' - ') }, sendCtx);
+    if (r.sent) mode = 'invite';
+    if (!r.sent && password) { r = await sendTenantLoginWithPassword(t.phone, { firstName: first, appUrl: url, password }, sendCtx); passwordSent = Boolean(r.sent); }
     if (!r || !r.sent) r = await sendTenantLoginLink(t.phone, { firstName: first, appUrl: url }, sendCtx);
   }
   if (!r.sent) return { ...base, sent: false, reason: 'whatsapp_failed', message: 'WhatsApp could not send it just now. Try again, or share the link yourself.' };
   await pool.query('UPDATE `tenant` SET `app_invited_at` = UTC_TIMESTAMP(), `login_link_sent_at` = UTC_TIMESTAMP() WHERE `id` = ? AND `owner_account_id` = ?', [t.id, owner]);
   await audit.record(ctx, { action: ACTIONS.TENANT_APP_LOGIN_LINK, entityType: 'tenant', entityPublicId: t.public_id, summary: passwordSent ? 'Sent the tenant app login link and starting password on WhatsApp' : 'Sent the tenant app login link on WhatsApp' });
-  return { ...base, ...(await getAccess(owner, t.public_id)), sent: true, mode, password_sent: passwordSent, message: passwordSent ? 'Sent on WhatsApp with the starting password.' : 'Sent on WhatsApp.' };
+  return { ...base, ...(await getAccess(owner, t.public_id)), sent: true, mode, password_sent: passwordSent, message: passwordSent ? 'Sent on WhatsApp with the starting password.' : mode === 'invite' ? 'Invite sent. The tenant taps Get Login Details to receive the link and password.' : 'Sent on WhatsApp.' };
+}
+
+// The 4 letters + 4 digits starting password, only while the tenant is still on it. It is recomputed and checked against the stored hash, so a changed or
+// reset password is never sent. null otherwise.
+async function startingPasswordOf(owner, t) {
+  if (!t.app_password_shared || !t.user_id) return null;
+  const [[u]] = await pool.query("SELECT `password_hash` FROM `user` WHERE `id` = ? AND `owner_account_id` = ? AND `role` = 'tenant' LIMIT 1", [t.user_id, owner]);
+  const starting = makeSharedPassword(t.name, t.phone);
+  return u && u.password_hash && await compareValue(starting, u.password_hash) ? starting : null;
+}
+
+// The free form login message (inside the 24 hour window): link, mobile and starting password, with an open button. Falls back to plain text.
+async function sendLoginDetails(phone, first, url, password, ctx, textFallback = false) {
+  const mobile = String(phone).replace(/\D/g, '').slice(-10);
+  const text = `Hi ${first}, here are your CrawlUP Tenant App sign in details.\n\nLogin: ${url}\nMobile: ${mobile}\nPassword: ${password || 'use your chosen password, or ask your host to reset it'}\n\n${password ? 'You will choose your own password after you sign in.' : 'Forgot it? Tap Forgot password on the sign in page.'}`;
+  const r = await sendBotCtaUrl(phone, { body: text, buttonText: 'Join Tenant App', url }, ctx);
+  return r.sent || !textFallback ? r : sendBotText(phone, text, ctx);
+}
+
+const LOGIN_TAP = 'get login details';
+const isLoginDetailsTap = (m) => {
+  if (!m || typeof m !== 'object') return false;
+  const said = m.type === 'button' ? (m.button && (m.button.text || m.button.payload))
+    : m.type === 'interactive' ? (m.interactive && m.interactive.button_reply && m.interactive.button_reply.title)
+    : m.type === 'text' ? (m.text && m.text.body) : '';
+  return typeof said === 'string' && said.trim().toLowerCase().replace(/[.!\s]+$/g, '') === LOGIN_TAP;
+};
+
+// The tenant tapped "Get Login Details" on the invite template (or typed those words). That opens the 24 hour window, so the link, mobile and starting
+// password go straight back. Works whatever the host's WhatsApp bot switch says. Resolves true when the message was ours (even if nothing was sent).
+async function handleLoginDetailsTap(m) {
+  if (!isLoginDetailsTap(m)) return false;
+  try {
+    const from = String(m.from || '').replace(/\D/g, '');
+    if (!/^\d{10,15}$/.test(from)) return true;
+    if (typeof m.id === 'string' && m.id) {
+      const [ins] = await pool.query('INSERT IGNORE INTO `webhook_event` (`provider`, `external_id`) VALUES (?, ?)', ['whatsapp', m.id.slice(0, 100)]);
+      if (!ins.affectedRows) return true;
+    }
+    const [[t]] = await pool.query(
+      `SELECT te.* FROM \`tenant\` te JOIN \`owner_account\` a ON a.id = te.owner_account_id AND a.status = 'active'
+        WHERE te.phone = ? AND te.status = 'active' AND te.app_access IN ('invited','active') ORDER BY te.id DESC LIMIT 1`, [`+${from}`]);
+    if (!t) return true;
+    const first = String(t.name || '').trim().split(/\s+/)[0] || 'there';
+    const password = await startingPasswordOf(t.owner_account_id, t);
+    await sendLoginDetails(t.phone, first, buildTenantLoginUrl(t.phone), password, { ownerAccountId: t.owner_account_id }, true);
+  } catch (err) {
+    console.warn(`login details tap failed name=${err && err.name}`);
+  }
+  return true;
 }
 
 // Of the matches (users of role tenant), those whose tenant row is active and switched on. Used by every tenant sign in.
@@ -277,4 +318,4 @@ async function markTenantSignedIn(userPublicId) {
   await pool.query("UPDATE `tenant` te JOIN `user` u ON u.id = te.user_id SET te.app_access = 'active' WHERE u.public_id = ? AND te.app_access = 'invited'", [userPublicId]);
 }
 
-module.exports = { autoEnable, regeneratePassword, setSelfEdit, sendLoginLink, accountAllowsEdit, enable, disable, invite, getAccess, onlyEnabledTenants, markTenantSignedIn, inviteText };
+module.exports = { handleLoginDetailsTap, isLoginDetailsTap, autoEnable, regeneratePassword, setSelfEdit, sendLoginLink, accountAllowsEdit, enable, disable, invite, getAccess, onlyEnabledTenants, markTenantSignedIn, inviteText };

@@ -212,20 +212,20 @@ describe('WhatsApp system template sync', () => {
   it('is owner only, submits the two UTILITY templates once with their buttons, saves their names, and is safe to press again', async () => {
     assert.equal((await w.s.post('/whatsapp/sync-system-templates', {})).status, 403);
     const first = must(await w.o.post('/whatsapp/sync-system-templates', {}), 200).body;
-    assert.deepEqual(first.results.map((r) => [r.name, r.existed]), [['crawlup_tenant_invite_v1', false], ['crawlup_rent_due_v1', false]]);
+    assert.deepEqual(first.results.map((r) => [r.name, r.existed]), [['crawlup_residency_portal_v2', false], ['crawlup_rent_due_v1', false]]);
     const posts = metaCalls.filter((c) => c.method === 'POST');
     assert.equal(posts.length, 2);
-    const invite = posts.find((p) => p.body.name === 'crawlup_tenant_invite_v1').body;
+    const invite = posts.find((p) => p.body.name === 'crawlup_residency_portal_v2').body;
     assert.equal(invite.category, 'UTILITY'); assert.equal(invite.language, 'en');
-    assert.match(invite.components[0].text, /initial access code \{\{4\}\}/);
-    assert.ok(!/password/i.test(invite.components[0].text), 'the template says access code, not password');
-    assert.equal(invite.components[1].buttons[0].text, 'Join Tenant App');
-    assert.match(invite.components[1].buttons[0].url, /\/login-tenant$/);
+    assert.equal(invite.components[0].text, 'Hello {{1}}, your residency record for {{2}} has been registered by your property host. Tap below to receive your resident portal link and sign-in details.');
+    assert.deepEqual(invite.components[0].example.body_text, [['Asha', 'Pooja Sree Mansion - Flat 201']]);
+    assert.ok(!/password|code|please join/i.test(invite.components[0].text), 'no credentials or promotional wording');
+    assert.deepEqual(invite.components[1].buttons, [{ type: 'QUICK_REPLY', text: 'Get Login Details' }]);
     const due = posts.find((p) => p.body.name === 'crawlup_rent_due_v1').body;
     assert.equal(due.components[1].buttons[0].text, 'Pay Dues');
     assert.match(due.components[1].buttons[0].url, /\/pay\/\{\{1\}\}$/, 'Meta needs the variable last in the URL');
     await runtime.load();
-    assert.equal(config.WHATSAPP.inviteTemplate, 'crawlup_tenant_invite_v1');
+    assert.equal(config.WHATSAPP.inviteTemplate, 'crawlup_residency_portal_v2');
     assert.equal(config.WHATSAPP.rentDueTemplate, 'crawlup_rent_due_v1');
     metaCalls = [];
     const second = must(await w.o.post('/whatsapp/sync-system-templates', {}), 200).body;
