@@ -148,9 +148,11 @@ module.exports = {
     // The lead form of the company site: far stricter than login, per IP, in one hour.
     leadIpMax:         intEnv('RATE_LIMIT_LEAD_IP_MAX', 5),
     leadWindowMs:      intEnv('RATE_LIMIT_LEAD_WINDOW_SECONDS', 60 * 60) * 1000,
-    authMax:      intEnv('RATE_LIMIT_AUTH_MAX', 20),
+    authMax:      intEnv('RATE_LIMIT_AUTH_MAX', 30),
+    authIpMax:    intEnv('RATE_LIMIT_AUTH_IP_MAX', 300),
     authWindowMs: intEnv('RATE_LIMIT_AUTH_WINDOW_SECONDS', 15 * 60) * 1000,
     apiMax:       intEnv('RATE_LIMIT_API_MAX', 600),
+    apiUserMax:   intEnv('RATE_LIMIT_API_USER_MAX', 1000),
     apiWindowMs:  intEnv('RATE_LIMIT_API_WINDOW_SECONDS', 15 * 60) * 1000,
   },
 };

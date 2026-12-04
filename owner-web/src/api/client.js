@@ -23,9 +23,26 @@ export const clearToken = () => AuthStore.clear();
 
 // While the person keeps using the app the server sends a fresh token (X-Refreshed-Token) on any 2xx answer. It is adopted only when the
 // request was sent with the token the store still holds, so a late answer to an old request can never put an older session back.
+// The claims of a token, or null. Not a check of the signature (the server does that): only used to refuse an old or expired token.
+function claimsOf(token) {
+  try {
+    const part = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+    return JSON.parse(atob(part + '='.repeat((4 - (part.length % 4)) % 4)));
+  } catch { return null; }
+}
+
+// A refreshed token is kept only when it is newer than the one in use and not yet expired. A replayed header (a cached answer) carries an
+// old token: adopting it would replace a good session with a dead one.
+function isNewerLiveToken(fresh, current) {
+  const f = claimsOf(fresh);
+  const c = claimsOf(current);
+  if (!f || !c || !Number.isFinite(f.iat) || !Number.isFinite(f.exp)) return false;
+  return f.iat >= c.iat && f.exp > Math.floor(Date.now() / 1000);
+}
+
 function adoptRefreshedToken(res, sent) {
   const fresh = res.headers.get('X-Refreshed-Token');
-  if (fresh && sent && AuthStore.getToken() === sent) {
+  if (fresh && sent && AuthStore.getToken() === sent && isNewerLiveToken(fresh, sent)) {
     AuthStore.setToken(fresh);
     if (debugHook) debugHook('session extended: a fresh token was stored');
   }
@@ -115,6 +132,7 @@ export async function request(method, path, { body, auth = true, cookies = false
       method,
       headers,
       // Calls without a login (the public pay page) never send cookies either.
+      cache: 'no-store',
       credentials: cookies ? 'include' : auth ? 'same-origin' : 'omit',
       body: body === undefined ? undefined : isForm ? body : JSON.stringify(body),
     };
@@ -146,14 +164,14 @@ export async function request(method, path, { body, auth = true, cookies = false
     }
     throw {
       status: res.status,
-      message: (data && data.error) || `Request failed (${res.status})`,
+      message: res.status === 429 ? 'Too many requests. Please wait a minute and try again.' : (data && data.error) || `Request failed (${res.status})`,
       body: data,
     };
   }
   return data;
 }
 
-const bearerInit = (token) => ({ headers: token ? { Authorization: `Bearer ${token}` } : {} });
+const bearerInit = (token) => ({ cache: 'no-store', headers: token ? { Authorization: `Bearer ${token}` } : {} });
 
 export const get = (path, opts) => request('GET', path, opts);
 export const post = (path, body, opts) => request('POST', path, { ...opts, body });

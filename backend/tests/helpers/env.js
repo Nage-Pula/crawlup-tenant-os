@@ -33,6 +33,8 @@ process.env.RATE_LIMIT_PUBLIC_SUBMIT_TOKEN_MAX = '1000000';
 process.env.RATE_LIMIT_LEAD_IP_MAX = '1000000';
 process.env.RATE_LIMIT_AUTH_MAX = '1000000';
 process.env.RATE_LIMIT_API_MAX = '1000000';
+process.env.RATE_LIMIT_API_USER_MAX = '1000000';
+process.env.RATE_LIMIT_AUTH_IP_MAX = '1000000';
 delete process.env.ALLOW_INTERNATIONAL_PHONES;
 
 module.exports = { testDb };

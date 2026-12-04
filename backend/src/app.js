@@ -6,6 +6,7 @@ const helmet    = require('helmet');
 const cors      = require('cors');
 const morgan    = require('morgan');
 const rateLimit = require('express-rate-limit');
+const { createApiLimiter, createAuthLimiters } = require('./http/rateLimits');
 
 const { IS_DEV, IS_PRODUCTION, CORS_ORIGINS, TRUST_PROXY_HOPS, RATE_LIMIT } = require('./config/env');
 const pool          = require('./db/pool');
@@ -54,8 +55,9 @@ function makeLimiter(limit, windowMs) {
   });
 }
 
-const apiLimiter  = makeLimiter(RATE_LIMIT.apiMax, RATE_LIMIT.apiWindowMs);
-const authLimiter = makeLimiter(RATE_LIMIT.authMax, RATE_LIMIT.authWindowMs);
+// Signed in calls are counted per user, unsigned ones per IP; login attempts per IP and phone plus a wider per IP ceiling (src/http/rateLimits.js).
+const apiLimiter   = createApiLimiter({ userMax: RATE_LIMIT.apiUserMax, ipMax: RATE_LIMIT.apiMax, windowMs: RATE_LIMIT.apiWindowMs });
+const authLimiters = createAuthLimiters({ authMax: RATE_LIMIT.authMax, ipCeiling: RATE_LIMIT.authIpMax, windowMs: RATE_LIMIT.authWindowMs });
 
 function originAllowed(req, origin) {
   if (CORS_ORIGINS.includes(origin)) return true;
@@ -100,9 +102,13 @@ app.get('/health/db', async (req, res) => {
 app.use('/api/v1/whatsapp/webhook', makeLimiter(1200, 60 * 1000), express.raw({ type: () => true, limit: '1mb' }), whatsappWebhookRouter);
 
 app.use('/api', apiLimiter);
+// Nothing under /api may be kept by a browser or a proxy: a cached answer replays its old X-Refreshed-Token header on a 304 and signs the
+// person out. A route that needs another value (a file download) sets its own Cache-Control later and wins.
+app.use('/api', (_req, res, next) => { res.set('Cache-Control', 'no-store'); next(); });
+// Login attempts only. /auth/config, /auth/me and /auth/refresh are not here: they run on every page load.
 app.use(
-  ['/api/v1/auth/login-password', '/api/v1/auth/second-factor', '/api/v1/auth/google', '/api/v1/auth/forgot-password', '/api/v1/auth/register', '/api/v1/auth/signup', '/api/v1/auth/config', '/api/v1/platform/auth'],
-  authLimiter
+  ['/api/v1/auth/login-password', '/api/v1/auth/second-factor', '/api/v1/auth/google', '/api/v1/auth/forgot-password', '/api/v1/auth/register', '/api/v1/auth/signup', '/api/v1/platform/auth'],
+  ...[express.json(), ...authLimiters].map((mw) => (req, res, next) => (req.method === 'POST' ? mw(req, res, next) : next()))
 );
 
 app.use(express.json());

@@ -148,7 +148,7 @@ function RoomHome({ d, tenancy }) {
 
 export default function Room() {
   const { tenancy } = useTenancy();
-  const q = useQuery({ queryKey: ['room', tenancy], queryFn: () => getRoom(tenancy), enabled: Boolean(tenancy), refetchInterval: 15000, retry: (n, e) => !(e && (e.status === 403 || e.status === 404)) && n < 1 });
+  const q = useQuery({ queryKey: ['room', tenancy], queryFn: () => getRoom(tenancy), enabled: Boolean(tenancy), refetchInterval: 15000, retry: (n, e) => !(e && (e.status === 403 || e.status === 404 || e.status === 429)) && n < 1 });
   return (
     <TenantShell title="My room" eyebrow="Room bus">
       {!tenancy ? <p className="muted">No stay yet.</p> : q.isError && q.error && q.error.status === 403 ? (

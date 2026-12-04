@@ -14,14 +14,19 @@ import { AuthStore } from './state/authStore.js';
 // Queries that work without an owner session: the tenant pay page, the onboarding form (/join), the sign in config, and the platform area (its own login).
 const isPublicQuery = (key) => Array.isArray(key) && (key[0] === 'public-pay' || key[0] === 'public-join' || key[0] === 'auth-config' || String(key[0]).startsWith('plat-'));
 
+// Never retry a 429 (a retry only adds to the pile) or a 401 (the client already tried one silent refresh); one retry for anything else.
+const retryOnce = (count, error) => !(error && (error.status === 429 || error.status === 401)) && count < 1;
+
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
       // Global gate: no owner query (dashboard, properties, activity...) may run while authStatus is not 'authenticated'.
       enabled: (query) => isPublicQuery(query.queryKey) || AuthStore.getStatus() === 'authenticated',
       staleTime: 30 * 1000,
-      retry: 1,
+      retry: retryOnce,
       refetchOnWindowFocus: false,
+      // Polling (the bell, the counts) pauses while the tab is hidden.
+      refetchIntervalInBackground: false,
     },
   },
 });

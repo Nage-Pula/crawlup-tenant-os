@@ -22,7 +22,9 @@ import { Requests, RequestDetail } from './screens/Requests.jsx';
 import Profile from './screens/Profile.jsx';
 import NotFound from './screens/NotFound.jsx';
 
-const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: 30 * 1000, retry: 1, refetchOnWindowFocus: false } } });
+// Never retry a 429 (a retry only adds to the pile) or a 401 (the client already tried one silent refresh); one retry for anything else.
+const retryOnce = (count, error) => !(error && (error.status === 429 || error.status === 401)) && count < 1;
+const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: 30 * 1000, retry: retryOnce, refetchOnWindowFocus: false, refetchIntervalInBackground: false } } });
 
 function Protected() {
   const { token, status, retry } = useAuth();

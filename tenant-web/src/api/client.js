@@ -33,10 +33,29 @@ export function clearToken() {
 }
 
 // While the person keeps using the app the server sends a fresh token (X-Refreshed-Token).
+function claimsOf(token) {
+  try {
+    const part = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+    return JSON.parse(atob(part + '='.repeat((4 - (part.length % 4)) % 4)));
+  } catch { return null; }
+}
+
+// Kept only when newer than the token in use and not expired: a replayed header (a cached answer) carries an old token, and adopting it
+// would replace a good session with a dead one.
+function isNewerLiveToken(fresh, current) {
+  const f = claimsOf(fresh);
+  const c = claimsOf(current);
+  if (!f || !c || !Number.isFinite(f.iat) || !Number.isFinite(f.exp)) return false;
+  return f.iat >= c.iat && f.exp > Math.floor(Date.now() / 1000);
+}
+
 function adoptRefreshedToken(res, sent) {
   const fresh = res.headers.get('X-Refreshed-Token');
-  if (fresh && sent && getToken() === sent) setToken(fresh);
+  if (fresh && sent && getToken() === sent && isNewerLiveToken(fresh, sent)) setToken(fresh);
 }
+
+// Too many requests (429) is a pause, not a failure of the session: nothing is wiped and nothing is retried straight away.
+export const TOO_MANY_MESSAGE = 'Too many requests. Please wait a minute and try again.';
 
 // auth:false for the sign in calls (a wrong code, 401, must never sign anyone out). cookies:true sends the trusted device cookie.
 export async function request(method, path, { body, auth = true, cookies = false } = {}) {
@@ -49,7 +68,7 @@ export async function request(method, path, { body, auth = true, cookies = false
   let res;
   try {
     res = await fetch(`${API_BASE}/api/v1${path}`, {
-      method, headers, credentials: cookies ? 'include' : 'omit',
+      method, headers, cache: 'no-store', credentials: cookies ? 'include' : 'omit',
       body: body === undefined ? undefined : isForm ? body : JSON.stringify(body),
     });
   } catch {
@@ -62,7 +81,7 @@ export async function request(method, path, { body, auth = true, cookies = false
   if (!res.ok) {
     reportApiFailure({ method, path, status: res.status, requestId: res.headers.get('X-Request-Id'), hadToken: Boolean(token) });
     if (res.status === 401 && token) { clearToken(); if (unauthorizedHandler) unauthorizedHandler(); }
-    throw { status: res.status, code: data && data.code, message: (data && data.error) || `Request failed (${res.status})`, body: data };
+    throw { status: res.status, code: data && data.code, message: res.status === 429 ? TOO_MANY_MESSAGE : (data && data.error) || `Request failed (${res.status})`, body: data };
   }
   return data;
 }
@@ -76,7 +95,7 @@ export const put = (path, body, opts) => request('PUT', path, { ...opts, body })
 export async function getBlob(path) {
   const token = getToken();
   let res;
-  try { res = await fetch(`${API_BASE}/api/v1${path}`, { headers: token ? { Authorization: `Bearer ${token}` } : {} }); } catch {
+  try { res = await fetch(`${API_BASE}/api/v1${path}`, { cache: 'no-store', headers: token ? { Authorization: `Bearer ${token}` } : {} }); } catch {
     throw { status: 0, message: 'Cannot reach the server. Check your connection and try again.', body: null };
   }
   if (!res.ok) {
