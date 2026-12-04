@@ -25,7 +25,7 @@ const KPI = [
   { key: 'rent_collected_paise', label: 'Rent collected' },
   { key: 'utility_recovered_paise', label: 'Utility recovered' },
   { key: 'pending_dues_paise', label: 'Pending dues', tone: 'warn' },
-  { key: 'expenses', label: 'Utility and maintenance expenses' },
+  { key: 'expenses', label: 'Utility and building expenses' },
   { key: 'deposits_held_paise', label: 'Security deposits held' },
   { key: 'net_operating_income_paise', label: 'Net operating income', tone: 'strong' },
 ];
@@ -109,6 +109,20 @@ export default function MonthlyStatement() {
                 </div>
               ))}
             </div>
+
+            <Card title="Building expenses and net property profit">
+              <dl className="stmt-dl">
+                <div><dt>Total collected</dt><dd className="num">{formatPaise(st.totals.rent_collected_paise + st.totals.utility_recovered_paise)}</dd></div>
+                <div><dt>Building expenses</dt><dd className="num">{formatPaise(st.totals.maintenance_expenses_paise)}</dd></div>
+                <div className="strong"><dt>Net property profit</dt><dd className="num">{formatPaise(st.totals.net_property_profit_paise)}</dd></div>
+              </dl>
+              {st.expense_breakdown.length > 0 ? (
+                <ul className="stmt-notes">
+                  {st.expense_breakdown.map((b) => <li key={b.category} className="muted">{b.category}: {formatPaise(b.amount_paise)}</li>)}
+                </ul>
+              ) : <p className="muted">No building expenses logged for {st.month_label}. <Link to="/expenses">Add them</Link>.</p>}
+              {st.monthly_average.months_counted > 0 ? <p className="muted">Average of the last {st.monthly_average.months_counted} month{st.monthly_average.months_counted === 1 ? '' : 's'}: collected {formatPaise(st.monthly_average.collected_paise)}, expenses {formatPaise(st.monthly_average.expenses_paise)}, net profit {formatPaise(st.monthly_average.net_property_profit_paise)}.</p> : null}
+            </Card>
 
             <Card title={`By property, ${st.month_label}`}>
               {st.properties.length === 0 ? <p className="muted">There is no property yet.</p> : (

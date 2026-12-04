@@ -133,6 +133,18 @@ const ACTIONS = Object.freeze({
   TENANT_DELETED:           'tenant.deleted_by_owner',
   TENANCY_DELETED:          'tenancy.deleted_by_owner',
   TICKET_DELETED:           'tenant_request.deleted_by_owner',
+  // Configurable ledger columns (charge heads), Master Sheet entries and building expenses.
+  CHARGE_HEAD_CREATE:       'charge_head.create',
+  CHARGE_HEAD_UPDATE:       'charge_head.update',
+  CHARGE_HEAD_UNIT_DEFAULT: 'charge_head.unit_default',
+  SHEET_ENTRY:              'rent_sheet.entry',
+  EXPENSE_CATEGORY_CREATE:  'expense_category.create',
+  EXPENSE_CATEGORY_UPDATE:  'expense_category.update',
+  RECURRING_BILL_CREATE:    'recurring_bill.create',
+  RECURRING_BILL_UPDATE:    'recurring_bill.update',
+  EXPENSE_CREATE:           'expense.create',
+  EXPENSE_UPDATE:           'expense.update',
+  EXPENSE_DELETE:           'expense.delete',
 });
 
 // Reserved for a later brick. Do not use until the feature exists.

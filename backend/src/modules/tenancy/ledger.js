@@ -254,6 +254,12 @@ async function writePlan(conn, ownerAccountId, paymentId, plan) {
   }
 }
 
+// Master Sheet: sets the amount of one extra charge (a typed bill such as water) of a month. The caller has checked that nothing paid on it
+// is more than the new amount. Only the amount columns change; period, due date and the link to the extra stay.
+async function setExtraChargeAmount(conn, ownerAccountId, chargeId, base, gst) {
+  await conn.query('UPDATE `rent_charge` SET `full_paise` = ?, `base_paise` = ?, `gst_paise` = ?, `amount_paise` = ? WHERE `id` = ? AND `owner_account_id` = ? AND `kind` = \'extra\'', [base, base, gst, base + gst, chargeId, ownerAccountId]);
+}
+
 // Deposit: paid in, refunded out, kept as deductions at move out. held = paid minus refunded minus deducted.
 async function depositState(conn, ownerAccountId, tenancyId) {
   const [rows] = await conn.query(
@@ -387,5 +393,5 @@ async function applyOpening(conn, ownerAccountId, tenancyId) {
 module.exports = {
   applyOpening,
   lockTenancy, generateCharges, outstandingCharges, creditPool, settleCredit, planAllocation, writePlan, writeAllocation,
-  depositState, nextReceiptNo, chargeStatus, restateForMoveOut, dueDateIn,
+  setExtraChargeAmount, depositState, nextReceiptNo, chargeStatus, restateForMoveOut, dueDateIn,
 };

@@ -100,8 +100,9 @@ const auth = (token) => ({ Authorization: `Bearer ${token}` });
 // The money tables point at each other and at the structure with RESTRICT keys (history is never cascaded away), so closing an
 // account means emptying them first, child to parent. This is the only place that does it, and only for test accounts.
 const MONEY_TABLES = [
-  'import_mapping_pref', 'import_batch', 'opening_entry', 'utility_charge_link', 'utility_bill', 'meter_reading', 'payment_submission', 'pay_link', 'payment_allocation', 'payment_reversal', 'payment', 'tenancy_deposit_deduction', 'rent_charge', 'tenancy_rent_change',
+  'import_mapping_pref', 'import_batch', 'opening_entry', 'utility_charge_link', 'utility_bill', 'meter_reading', 'payment_submission', 'pay_link', 'payment_allocation', 'payment_reversal', 'payment', 'tenancy_deposit_deduction', 'unit_monthly_charge_item', 'rent_charge', 'tenancy_rent_change',
   'tenancy_extra', 'tenancy_occupant', 'tenancy', 'tenant', 'receipt_counter',
+  'building_expense', 'building_recurring_bill', 'building_expense_category', 'property_charge_head',
 ];
 
 async function purgeMoney(accountIds) {

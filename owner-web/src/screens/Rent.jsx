@@ -11,6 +11,8 @@ import { formatDay, formatMonthLong, todayIst } from '../lib/ist.js';
 import { initials } from '../lib/initials.js';
 import { reminderText, whatsappUrl } from '../lib/receipt.js';
 import { useMediaQuery } from '../lib/useMediaQuery.js';
+import { useAuth } from '../state/AuthContext.jsx';
+import MasterSheet from '../components/MasterSheet.jsx';
 import AppShell from '../components/AppShell.jsx';
 import PageHeader from '../components/PageHeader.jsx';
 import Card from '../components/Card.jsx';
@@ -87,6 +89,9 @@ function RowActions({ d, upi }) {
 
 export default function Rent() {
   const [filter, setFilter] = useState('all');
+  const [view, setView] = useState(() => { try { return window.localStorage.getItem('rentView') === 'sheet' ? 'sheet' : 'list'; } catch { return 'list'; } });
+  const { user } = useAuth();
+  const changeView = (v) => { setView(v); try { window.localStorage.setItem('rentView', v); } catch { /* the choice just is not remembered */ } };
   const wide = useMediaQuery('(min-width: 768px)');
   const big = useMediaQuery('(min-width: 1024px)');
   const { propertiesQuery, scope, propertyId, isAll, selected } = useSelectedProperty();
@@ -116,9 +121,27 @@ export default function Rent() {
     }
   }
 
+  const toggle = (
+    <ChipRow role="group" aria-label="Rent view">
+      <Chip active={view === 'list'} onClick={() => changeView('list')}>Dues list</Chip>
+      <Chip active={view === 'sheet'} onClick={() => changeView('sheet')}>Master Sheet</Chip>
+    </ChipRow>
+  );
+
+  if (view === 'sheet') {
+    return (
+      <AppShell>
+        {header}
+        {toggle}
+        {isAll ? <EmptyState icon="rent" title="Pick one property" text="The Master Sheet has the columns of one property. Choose a property from the switcher at the top." /> : <MasterSheet key={propertyId} propertyId={propertyId} propertyName={selected ? selected.name : ''} isOwner={Boolean(user && user.role === 'owner')} />}
+      </AppShell>
+    );
+  }
+
   return (
     <AppShell>
       {header}
+      {toggle}
       <div className="rent-layout">
         <div className="rent-side">
           <Card>

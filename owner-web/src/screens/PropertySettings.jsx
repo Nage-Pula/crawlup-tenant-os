@@ -15,7 +15,20 @@ import PropertyConfigFields from '../components/PropertyConfigFields.jsx';
 import { InactiveProperties, PropertyDetails, PropertyVisibility, RenameProperty } from '../components/PropertyManage.jsx';
 import RateCard from '../components/RateCard.jsx';
 import UtilitiesTab from '../components/UtilitiesTab.jsx';
+import ConfigureColumns from '../components/ConfigureColumns.jsx';
 import { ScreenSkeleton } from '../components/Spinner.jsx';
+
+// The columns of the Master Sheet on the Rent page (owner only): which charges the rent sheet shows, their names and each unit's monthly amount.
+function MasterSheetColumns({ property }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <Card title="Master Sheet columns">
+      <p className="muted" style={{ fontSize: 14 }}>Choose the monthly charges that make up the bill of this property: rent, electricity, water, WiFi, dustbin and more. Set a monthly amount for each unit.</p>
+      <Button variant="ghost" onClick={() => setOpen(true)}>Configure columns</Button>
+      {open ? <ConfigureColumns propertyId={property.public_id} propertyName={property.name} onClose={() => setOpen(false)} /> : null}
+    </Card>
+  );
+}
 
 function SettingsForm({ property, config, canEdit }) {
   const queryClient = useQueryClient();
@@ -142,6 +155,7 @@ export default function PropertySettings() {
             ) : (
               <div role="tabpanel" id="panel-settings" aria-labelledby="tab-settings" className="stack">
                 <PropertyDetails key={`d-${propertyId}-${selected.updated_at}`} property={selected} />
+                {canEdit ? <MasterSheetColumns key={`c-${propertyId}`} property={selected} /> : null}
                 <SettingsForm key={propertyId} property={selected} config={configQuery.data.config} canEdit={canEdit} />
                 {canEdit ? <PropertyVisibility key={`v-${propertyId}`} property={selected} /> : null}
               </div>

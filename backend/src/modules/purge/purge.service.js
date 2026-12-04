@@ -210,6 +210,7 @@ async function purgeTenancyRows(conn, owner, t, keys) {
   await conn.query('DELETE FROM `payment_submission` WHERE `tenancy_id` = ? AND `owner_account_id` = ?', [tid, owner]);
   await conn.query('DELETE FROM `payment` WHERE `tenancy_id` = ? AND `owner_account_id` = ?', [tid, owner]);
   await conn.query('DELETE FROM `pay_link` WHERE `tenancy_id` = ? AND `owner_account_id` = ?', [tid, owner]);
+  await conn.query('DELETE FROM `unit_monthly_charge_item` WHERE `tenancy_id` = ? AND `owner_account_id` = ?', [tid, owner]);
   await conn.query('DELETE FROM `utility_charge_link` WHERE `tenancy_id` = ? AND `owner_account_id` = ?', [tid, owner]);
   await conn.query('DELETE FROM `rent_charge` WHERE `tenancy_id` = ? AND `owner_account_id` = ?', [tid, owner]);
   // A bill that no longer reaches any tenant goes back to waiting for review (it is not lost).

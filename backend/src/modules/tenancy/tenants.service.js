@@ -11,7 +11,7 @@ const { parseBody, queryText, queryEnum, queryUuid, queryLimit, single } = requi
 const { n, notFound, pathId, iso, today, TENANCY_SELECT, serializeTenancy, dueTotals, emptyDue } = require('./common');
 const ledger = require('./ledger');
 
-const TENANT_COLUMNS = ['name', 'phone', 'email', 'id_proof_type', 'id_last4', 'business_name', 'gstin', 'notes', 'external_ref', 'gender', 'date_of_birth', 'emergency_contact_name', 'emergency_contact_phone', 'occupation', 'company_or_college', 'work_shift', 'vehicle_number', 'home_address'];
+const TENANT_COLUMNS = ['name', 'phone', 'email', 'id_proof_type', 'id_last4', 'business_name', 'gstin', 'notes', 'external_ref', 'gender', 'date_of_birth', 'emergency_contact_name', 'emergency_contact_phone', 'occupation', 'company_or_college', 'work_shift', 'vehicle_number', 'home_address', 'is_primary_contact', 'id_proof_status'];
 // Personal and tax values are never written to the audit trail: the change is logged, the value is not.
 const HIDDEN_IN_AUDIT = new Set(['phone', 'email', 'id_last4', 'gstin', 'notes', 'date_of_birth', 'emergency_contact_name', 'emergency_contact_phone', 'home_address']);
 
@@ -40,6 +40,8 @@ function serializeTenant(row) {
     work_shift:    row.work_shift || null,
     vehicle_number: row.vehicle_number || null,
     home_address:  row.home_address || null,
+    is_primary_contact: Number(row.is_primary_contact) === 1,
+    id_proof_status: row.id_proof_status || 'pending',
     onboarded_via_form: Boolean(row.onboarded_at),
     onboarded_at:  row.onboarded_at ? iso(row.onboarded_at) : null,
     status:        row.status,

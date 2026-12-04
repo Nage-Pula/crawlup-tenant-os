@@ -28,6 +28,17 @@ const FILTERS = [
   { key: '', label: 'All' },
 ];
 
+// POC and ID proof state, small, next to the name.
+export function TenantFlags({ t }) {
+  const id = t.id_proof_status || 'pending';
+  return (
+    <span className="t-flags">
+      {t.is_primary_contact ? <span className="poc-badge" title="Primary Contact (POC)">POC</span> : null}
+      <span className={`id-pill ${id}`} title="ID proof status">ID: {id === 'verified' ? 'Verified' : id === 'uploaded' ? 'Uploaded' : 'Pending'}</span>
+    </span>
+  );
+}
+
 function useDebounced(value, ms = 300) {
   const [v, setV] = useState(value);
   useEffect(() => {
@@ -150,6 +161,7 @@ export default function Tenants() {
                         <span className="stack" style={{ gap: 0, minWidth: 0 }}>
                           <span className="ellipsis" title={t.name}>{t.name}{t.onboarded_via_form ? <span className="of-badge" title="This person filled your onboarding form">Onboarded via Form</span> : null}</span>
                           <span className="s-line ellipsis" title={t.phone}>{t.phone.replace(/^\+91/, '+91 ')}</span>
+                          <TenantFlags t={t} />
                         </span>
                       </Link>
                     </span>
@@ -173,6 +185,7 @@ export default function Tenants() {
                       <div className="grow">
                         <span className="t ellipsis" title={t.name}>{t.name}</span>
                         {t.onboarded_via_form ? <span className="of-badge">Onboarded via Form</span> : null}
+                        <TenantFlags t={t} />
                         <span className="s wrap-any">{cur ? cur.unit.label : t.status === 'archived' ? 'Archived' : 'No unit yet'}</span>
                       </div>
                       <div className="right">

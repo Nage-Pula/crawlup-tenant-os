@@ -37,7 +37,7 @@ export default function AddTenant() {
   const navigate = useNavigate();
   const refresh = useRefreshMoney();
   const { properties, selected, isAll } = useSelectedProperty();
-  const [form, setForm] = useState({ name: '', phone: '', email: '', idType: '', last4: '', business: '', gstin: '', notes: '' });
+  const [form, setForm] = useState({ name: '', phone: '', email: '', idType: '', last4: '', business: '', gstin: '', notes: '', poc: false, idStatus: 'pending' });
   const [errors, setErrors] = useState({});
   const [consent, setConsent] = useState(false);
   const [scanning, setScanning] = useState(false);
@@ -100,6 +100,8 @@ export default function AddTenant() {
     if (showBusiness && form.business.trim()) body.business_name = form.business.trim();
     if (showBusiness && form.gstin.trim()) body.gstin = form.gstin.trim().toUpperCase();
     if (form.notes.trim()) body.notes = form.notes.trim();
+    if (form.poc) body.is_primary_contact = true;
+    if (form.idStatus !== 'pending') body.id_proof_status = form.idStatus;
     mutation.mutate(body);
   }
 
@@ -137,6 +139,19 @@ export default function AddTenant() {
                 </select>
               )}
             </Field>
+            <Field label="ID proof status">
+              {(p) => (
+                <select {...p} className="select" value={form.idStatus} onChange={set('idStatus')}>
+                  <option value="pending">Pending, not received yet</option>
+                  <option value="uploaded">Uploaded, received</option>
+                  <option value="verified">Verified, checked against the original</option>
+                </select>
+              )}
+            </Field>
+            <label className="check-row" data-tap-ok>
+              <input type="checkbox" checked={form.poc} onChange={(e) => setForm((f) => ({ ...f, poc: e.target.checked }))} />
+              <span>Primary Contact (POC). We call this person first, for example a parent or guardian who does not stay here.</span>
+            </label>
             {form.idType ? (
               <Field label="Last 4 characters of the ID" error={errors.id_last4} hint="Only the last 4. Never type the full ID number." maxLength={4} value={form.last4} onChange={set('last4')} autoComplete="off" />
             ) : null}

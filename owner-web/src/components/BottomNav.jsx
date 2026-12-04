@@ -74,6 +74,12 @@ function MoreSheet({ onClose, waiting, bills }) {
           <span className="row" style={{ gap: 10 }}><Icon name="tenants" size={20} />Tenants</span>
           <Icon name="chevronRight" size={18} />
         </Link>
+        {owner ? (
+          <Link to="/expenses" className="sheet-item" onClick={onClose}>
+            <span className="row" style={{ gap: 10 }}><Icon name="wallet" size={20} />Expenses and profit</span>
+            <Icon name="chevronRight" size={18} />
+          </Link>
+        ) : null}
         <Link to="/reports" className="sheet-item" onClick={onClose}>
           <span className="row" style={{ gap: 10 }}><Icon name="reports" size={20} />Reports</span>
           <Icon name="chevronRight" size={18} />

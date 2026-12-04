@@ -15,6 +15,7 @@ import { Dialog } from './Dialog.jsx';
 const ID_TYPES = [['', 'Not given'], ['aadhaar', 'Aadhaar'], ['pan', 'PAN'], ['passport', 'Passport'], ['driving_licence', 'Driving Licence'], ['voter_id', 'Voter ID'], ['other', 'Other']];
 const GENDERS = [['', 'Not given'], ['male', 'Male'], ['female', 'Female'], ['other', 'Other']];
 const SHIFTS = [['', 'Not given'], ['day', 'Day'], ['night', 'Night'], ['flexible', 'Flexible']];
+const ID_STATUS = [['pending', 'Pending'], ['uploaded', 'Uploaded'], ['verified', 'Verified']];
 const TEXT = ['name', 'email', 'emergency_contact_name', 'occupation', 'company_or_college', 'vehicle_number', 'home_address', 'notes'];
 
 const initial = (t) => ({
@@ -22,6 +23,7 @@ const initial = (t) => ({
   emergency_contact_name: t.emergency_contact_name || '', emergency_contact_phone: (t.emergency_contact_phone || '').replace(/^\+91/, ''),
   id_proof_type: t.id_proof_type || '', id_last4: t.id_last4 || '', occupation: t.occupation || '', company_or_college: t.company_or_college || '',
   work_shift: t.work_shift || '', vehicle_number: t.vehicle_number || '', home_address: t.home_address || '', notes: t.notes || '',
+  is_primary_contact: Boolean(t.is_primary_contact), id_proof_status: t.id_proof_status || 'pending',
 });
 
 function EditDialog({ tenant, onClose }) {
@@ -58,7 +60,12 @@ function EditDialog({ tenant, onClose }) {
         <Field label="Date of birth" type="date" value={form.date_of_birth} onChange={set('date_of_birth')} />
         <Field label="Emergency contact name" value={form.emergency_contact_name} onChange={set('emergency_contact_name')} maxLength={120} autoComplete="off" />
         <Field label="Emergency contact phone" value={form.emergency_contact_phone} onChange={set('emergency_contact_phone')} inputMode="tel" autoComplete="off" />
+        <label className="check-row" data-tap-ok>
+          <input type="checkbox" checked={form.is_primary_contact} onChange={(e) => setForm((f) => ({ ...f, is_primary_contact: e.target.checked }))} />
+          <span>Primary Contact (POC). We call this person first, for example a parent or guardian.</span>
+        </label>
         {sel('id_proof_type', ID_TYPES, 'ID proof type')}
+        {sel('id_proof_status', ID_STATUS, 'ID proof status')}
         <Field label="ID number, last 4 characters" hint="Only the last 4 are kept, never the whole number." value={form.id_last4} onChange={set('id_last4')} maxLength={4} autoComplete="off" />
         <Field label="Occupation" value={form.occupation} onChange={set('occupation')} maxLength={120} autoComplete="off" />
         <Field label="Company or college" value={form.company_or_college} onChange={set('company_or_college')} maxLength={150} autoComplete="off" />

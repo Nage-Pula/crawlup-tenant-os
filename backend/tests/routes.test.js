@@ -154,7 +154,13 @@ describe('ids in paths, bodies and queries', () => {
     const formId = must(await oa.post('/onboarding-forms', { property_id: a.pg.propertyId })).body.form.public_id;
     const templateId = must(await oa.post('/whatsapp/templates', { name: 'Reg template', body: 'Hi {{tenant_name}}' })).body.template.public_id;
     const itemId = must(await oa.post('/whatsapp/bot-items', { title: 'Reg item', body: 'Info' })).body.item.public_id;
+    // Charge heads, building expenses (the configurable ledger brick)
+    const chargeHead = must(await oa.get(`/properties/${a.pg.propertyId}/charge-heads`), 200).body.charge_heads.find((h) => h.code === 'water').public_id;
+    const category = must(await oa.get('/expense-categories'), 200).body.categories[0].public_id;
+    const recurringBill = must(await oa.post('/recurring-bills', { property_id: a.pg.propertyId, category_id: category, label: 'Meter 1' })).body.recurring_bill.public_id;
+    const expense = must(await oa.post('/expenses', { property_id: a.pg.propertyId, category_id: category, month: '2026-03', amount_paise: 5000 })).body.expense.public_id;
     ids = {
+      chargeHeadId: chargeHead, categoryId: category, recurringBillId: recurringBill, expenseId: expense,
       formId, templateId, itemId, vacancyId: vacancy, utilityAccountId: meterAccount, govtAccountId: govt, utilityBillId: utilityBill,
       submissionId: sub.public_id, staffId: a.staff.userPublicId, recurringChargeId: recurring,
       propertyId: a.pg.propertyId, buildingId: a.pg.buildingId, floorId: a.pg.floorId, meterGroupId: meter, roomId: a.pg.roomId, bedId: a.pg.bedA,

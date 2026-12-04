@@ -188,6 +188,9 @@ const TENANT_RULES = {
   work_shift:             nullableEnum(['day', 'night', 'flexible']),
   vehicle_number:         optString(20),
   home_address:           optString(300),
+  // Primary Contact (POC) and the state of the ID proof. A person with no stay (a parent, a guardian) can be the POC too.
+  is_primary_contact:     bool,
+  id_proof_status:        enumOf(['pending', 'uploaded', 'verified']),
 };
 
 const FIELD_MAPS = {

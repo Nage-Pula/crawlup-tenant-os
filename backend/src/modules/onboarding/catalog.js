@@ -21,6 +21,9 @@ const ID_TYPES = Object.freeze([
   { value: 'aadhaar', label: 'Aadhaar' }, { value: 'pan', label: 'PAN' }, { value: 'passport', label: 'Passport' }, { value: 'driving_licence', label: 'Driving Licence' },
 ]);
 const GENDERS = Object.freeze([{ value: 'male', label: 'Male' }, { value: 'female', label: 'Female' }, { value: 'other', label: 'Other' }]);
+const YES_NO = Object.freeze([{ value: 'yes', label: 'Yes' }, { value: 'no', label: 'No' }]);
+// A person can only say their ID is ready (uploaded) or not yet. Verified is set by the host after checking it.
+const ID_STATUS = Object.freeze([{ value: 'pending', label: 'Pending, will share it' }, { value: 'uploaded', label: 'Ready, shared with the host' }]);
 const SHIFTS = Object.freeze([{ value: 'day', label: 'Day' }, { value: 'night', label: 'Night' }, { value: 'flexible', label: 'Flexible' }]);
 
 const FIELDS = Object.freeze([
@@ -30,10 +33,12 @@ const FIELDS = Object.freeze([
   { key: 'emergency_name', group: 'identity', label: 'Emergency contact name', type: 'text', max: 120, target: 'tenant.emergency_contact_name' },
   { key: 'emergency_phone', group: 'identity', label: 'Emergency contact phone', type: 'phone', target: 'tenant.emergency_contact_phone' },
   { key: 'gender', group: 'identity', label: 'Gender', type: 'select', options: GENDERS, target: 'tenant.gender' },
+  { key: 'primary_contact', group: 'identity', label: 'Primary Contact (POC) for this stay', type: 'select', options: YES_NO, target: 'tenant.is_primary_contact' },
   { key: 'dob', group: 'identity', label: 'Date of birth', type: 'date', target: 'tenant.date_of_birth' },
 
   { key: 'id_proof_type', group: 'kyc', label: 'ID proof type', type: 'select', options: ID_TYPES, target: 'tenant.id_proof_type' },
   { key: 'id_number', group: 'kyc', label: 'ID number', type: 'text', max: 30, target: 'tenant.id_last4', note: 'Only the last 4 digits are kept.' },
+  { key: 'id_proof_status', group: 'kyc', label: 'ID proof status', type: 'select', options: ID_STATUS, target: 'tenant.id_proof_status' },
   { key: 'occupation', group: 'kyc', label: 'Occupation', type: 'text', max: 120, target: 'tenant.occupation' },
   { key: 'company_or_college', group: 'kyc', label: 'Company or college name', type: 'text', max: 150, target: 'tenant.company_or_college' },
   { key: 'work_shift', group: 'kyc', label: 'Work shift', type: 'select', options: SHIFTS, target: 'tenant.work_shift' },

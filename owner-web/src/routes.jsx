@@ -37,6 +37,7 @@ import Megaphone from './screens/Megaphone.jsx';
 import MeterReading from './screens/MeterReading.jsx';
 import ScanMeter from './screens/ScanMeter.jsx';
 import MonthlyStatement from './screens/MonthlyStatement.jsx';
+import Expenses from './screens/Expenses.jsx';
 import Integrations from './screens/Integrations.jsx';
 import OnboardingForms from './screens/OnboardingForms.jsx';
 import WhatsAppHub from './screens/WhatsAppHub.jsx';
@@ -222,6 +223,7 @@ export default function AppRoutes() {
           <Route path="/verify" element={<Verify />} />
           <Route path="/requests" element={<Requests />} />
           <Route path="/megaphone" element={<OwnerOnly><Megaphone /></OwnerOnly>} />
+          <Route path="/expenses" element={<OwnerOnly><Expenses /></OwnerOnly>} />
           <Route path="/reports" element={<Reports />} />
           <Route path="/reports/statement" element={<OwnerOnly><MonthlyStatement /></OwnerOnly>} />
           <Route path="/bills" element={<Bills />} />

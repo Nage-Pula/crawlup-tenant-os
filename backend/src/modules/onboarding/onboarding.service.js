@@ -269,7 +269,7 @@ async function resolveUnit(conn, form, picked) {
 const TENANT_FIELD = {
   email: 'email', emergency_name: 'emergency_contact_name', emergency_phone: 'emergency_contact_phone', gender: 'gender', dob: 'date_of_birth',
   id_proof_type: 'id_proof_type', occupation: 'occupation', company_or_college: 'company_or_college', work_shift: 'work_shift',
-  vehicle_number: 'vehicle_number', home_address: 'home_address',
+  vehicle_number: 'vehicle_number', home_address: 'home_address', id_proof_status: 'id_proof_status',
 };
 
 // POST /public/join/:slug { answers: {...} }. Returns { reference, property_name, status: 'received' } or throws a 400/404/409.
@@ -318,6 +318,7 @@ async function submit(slug, body, meta) {
     let tenant = tenantRow; let outcome = 'pending_stay'; let created = false;
     const patch = {};
     for (const [k, col] of Object.entries(TENANT_FIELD)) if (clean[k] !== undefined) patch[col] = clean[k];
+    if (clean.primary_contact !== undefined) patch.is_primary_contact = clean.primary_contact === 'yes' ? 1 : 0;
     if (clean.id_number) patch.id_last4 = clean.id_number;
     const noteParts = [];
     if (clean.deposit_paid) noteParts.push(`Deposit paid (tenant says): Rs ${clean.deposit_paid}`);

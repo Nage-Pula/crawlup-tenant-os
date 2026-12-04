@@ -147,6 +147,7 @@ describe('the database and the trail', () => {
     room_post_seen: 'a read receipt (keyed by post and tenant), returned only as the count and first names in "3 of 4 seen"',
     whatsapp_bot_session: 'one row per tenant phone, the multi step state of the WhatsApp bot (the phone is the key), never returned',
     statement_send_log: 'one row per account, statement month and trigger, the idempotency record of the monthly statement job, never returned',
+    unit_monthly_charge_item: 'the itemised amount, paid mark and paid date of one tenancy, month and charge column (unique on the three), rebuilt from the ledger by the Master Sheet and never returned as a record of its own',
     px_analytics_event: 'raw product analytics events, written in batches and only ever read as counts by the analytics endpoints, pruned after 180 days',
   };
 

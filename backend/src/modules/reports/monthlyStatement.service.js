@@ -6,7 +6,8 @@
 //   pending_dues         what tenants still owe on charges due on or before the end of the month, as of now (overdue and not yet due kept apart)
 //   utility_expenses     bills the owner paid for the month (utility_bill of that period, rejected ones left out, the fixed monthly charges left out:
 //                        a fixed charge is something the owner bills tenants, not a cost)
-//   maintenance_expenses there is no expense ledger in the product yet, so this is always 0 and the statement says so in notes
+//   maintenance_expenses building expenses the owner logged for the month (Expenses screen: salaries, cleaning, WiFi, meters ...). Also listed by category.
+//   net_property_profit  (rent_collected + utility_recovered) - building expenses: the same Collected minus Expenses figure as the Expenses screen
 //   deposits_held        deposits paid in up to the end of the month, less refunds and deductions up to then, plus deposits held from before the app
 //   net_operating_income rent_collected + utility_recovered - utility_expenses - maintenance_expenses
 // Nothing here writes anything except the send log.
@@ -17,6 +18,7 @@ const ist = require('../../utils/ist');
 const { n, notFound, rupees } = require('../tenancy/common');
 const { single, queryUuid, queryEnum } = require('../tenancy/validate');
 const sender = require('../auth/whatsapp.sender');
+const expenses = require('../ledger_sheet/expenses.service');
 
 const FORMATS = ['json', 'csv', 'pdf'];
 const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
@@ -25,7 +27,7 @@ const NOTES = [
   'Rent collected is cash received in the month (payment date), excluding amounts that paid utility charges.',
   'Pending dues are charges due on or before the month end that are still unpaid as of the time this statement was made.',
   'Utility expenses are the bills for the month; fixed monthly utility charges are not an expense.',
-  'Maintenance expenses are not tracked in the app yet and show 0.',
+  'Maintenance expenses are the building expenses logged on the Expenses screen for the month. Net property profit is total collected minus those expenses; net operating income also takes off the utility bills.',
   'Security deposits held are as at the month end.',
 ];
 
@@ -99,6 +101,11 @@ async function build(owner, month, propertyPublicId) {
       WHERE owner_account_id = ? AND period_ym = ? AND status <> 'rejected' AND source <> 'fixed' AND property_id IN (${inList}) GROUP BY property_id`,
     [owner, month, ...ids]
   );
+  const [buildingExp] = await pool.query(
+    `SELECT property_id, CAST(COALESCE(SUM(amount_paise), 0) AS SIGNED) AS v FROM building_expense
+      WHERE owner_account_id = ? AND month_key = ? AND property_id IN (${inList}) GROUP BY property_id`,
+    [owner, month, ...ids]
+  );
   const [depPaid] = await pool.query(
     `SELECT property_id,
             CAST(COALESCE(SUM(CASE WHEN kind = 'deposit' THEN amount_paise WHEN kind = 'deposit_refund' THEN -amount_paise ELSE 0 END), 0) AS SIGNED) AS v
@@ -121,6 +128,7 @@ async function build(owner, month, propertyPublicId) {
   const receiptsBy = byProperty(receipts);
   const utilBy = byProperty(utilRecovered);
   const expBy = byProperty(utilExp);
+  const buildBy = byProperty(buildingExp);
   const paidBy = byProperty(depPaid);
   const dedBy = byProperty(depDeduct);
   const openBy = byProperty(depOpening);
@@ -132,7 +140,7 @@ async function build(owner, month, propertyPublicId) {
     const utilityRecovered = get(utilBy, p.id);
     const rentCollected = get(receiptsBy, p.id) - utilityRecovered;
     const utilityExpenses = get(expBy, p.id);
-    const maintenance = 0;
+    const maintenance = get(buildBy, p.id);
     const overdue = get(overdueBy, p.id);
     const pending = get(pendingBy, p.id);
     return {
@@ -146,14 +154,22 @@ async function build(owner, month, propertyPublicId) {
       utility_expenses_paise: utilityExpenses,
       maintenance_expenses_paise: maintenance,
       deposits_held_paise: get(paidBy, p.id) + get(openBy, p.id) - get(dedBy, p.id),
+      net_property_profit_paise: rentCollected + utilityRecovered - maintenance,
       net_operating_income_paise: rentCollected + utilityRecovered - utilityExpenses - maintenance,
     };
   });
-  const KEYS = ['rent_collected_paise', 'utility_recovered_paise', 'overdue_dues_paise', 'not_yet_due_paise', 'pending_dues_paise', 'utility_expenses_paise', 'maintenance_expenses_paise', 'deposits_held_paise', 'net_operating_income_paise'];
+  const KEYS = ['rent_collected_paise', 'utility_recovered_paise', 'overdue_dues_paise', 'not_yet_due_paise', 'pending_dues_paise', 'utility_expenses_paise', 'maintenance_expenses_paise', 'deposits_held_paise', 'net_property_profit_paise', 'net_operating_income_paise'];
   const totals = Object.fromEntries(KEYS.map((k) => [k, rows.reduce((s, r) => s + r[k], 0)]));
+  // Category breakdown of the month and the average over the last 6 months (Collected, Expenses, Net property profit), for the CA PDF.
+  const firstTrend = ist.addMonths(`${month}-01`, -5).slice(0, 7);
+  const trendTotals = await expenses.monthlyTotals(owner, propertyPublicId && properties[0] ? properties[0].id : null, firstTrend, month);
+  const counted = [...trendTotals.values()].filter((v) => v.collected > 0 || v.expenses > 0);
+  const mean = (f) => (counted.length ? Math.round(counted.reduce((sum, v) => sum + f(v), 0) / counted.length) : 0);
   return {
     month,
     month_label: monthLabel(month),
+    expense_breakdown: await expenses.expenseBreakdown(owner, ids, month),
+    monthly_average: { collected_paise: mean((v) => v.collected), expenses_paise: mean((v) => v.expenses), net_property_profit_paise: mean((v) => v.collected - v.expenses), months_counted: counted.length },
     period: { from: monthStart, to: monthEnd },
     generated_on: today,
     account_name: acct ? acct.name : '',
@@ -184,6 +200,10 @@ function toCsv(st) {
     head,
     ...st.properties.map((p) => line(p.property_name, p)),
     line('TOTAL', st.totals),
+    [],
+    ['Net property profit (collected minus building expenses)', rs(st.totals.net_property_profit_paise || 0)],
+    ...(st.expense_breakdown || []).map((b) => [`Building expense: ${b.category}`, rs(b.amount_paise)]),
+    ['Average of last months: collected / expenses / net profit', rs((st.monthly_average || {}).collected_paise || 0), rs((st.monthly_average || {}).expenses_paise || 0), rs((st.monthly_average || {}).net_property_profit_paise || 0)],
     [],
     ...st.notes.map((x) => ['Note', x]),
   ];
@@ -220,7 +240,26 @@ function toPdf(st) {
   doc.moveTo(L, y + 2).lineTo(L + W, y + 2).strokeColor('#999999').stroke();
   y += 8;
   doc.font('Helvetica-Bold').fontSize(12).fillColor('#111111').text('Net operating income', L, y); doc.text(rsGroup(t.net_operating_income_paise), L + 300, y, { width: 215, align: 'right' });
-  y += 34;
+  y += 26;
+
+  // Collected, building expenses and net property profit, with the category breakdown and the average of the last months
+  const collected = t.rent_collected_paise + t.utility_recovered_paise;
+  doc.font('Helvetica-Bold').fontSize(12).fillColor('#111111').text('Building expenses and net property profit', L, y); y += 20;
+  doc.font('Helvetica').fontSize(10.5);
+  for (const [label, v] of [['Total collected', collected], ['Building expenses', t.maintenance_expenses_paise]]) {
+    doc.fillColor('#333333').text(label, L, y); doc.text(rsGroup(v), L + 300, y, { width: 215, align: 'right' }); y += 16;
+  }
+  doc.font('Helvetica-Bold').fillColor('#111111').text('Net property profit', L, y); doc.text(rsGroup(t.net_property_profit_paise), L + 300, y, { width: 215, align: 'right' }); y += 18;
+  doc.font('Helvetica').fontSize(9.5).fillColor('#555555');
+  for (const b of st.expense_breakdown) {
+    if (y > 740) { doc.addPage(); y = 40; }
+    doc.text(`   ${b.category}`, L, y, { width: 280, lineBreak: false, ellipsis: true }); doc.text(rsGroup(b.amount_paise), L + 300, y, { width: 215, align: 'right' }); y += 14;
+  }
+  if (st.monthly_average.months_counted > 0) {
+    const avg = st.monthly_average;
+    doc.fillColor('#333333').text(`Average of the last ${avg.months_counted} month${avg.months_counted === 1 ? '' : 's'}: collected ${rsGroup(avg.collected_paise)}, expenses ${rsGroup(avg.expenses_paise)}, net profit ${rsGroup(avg.net_property_profit_paise)}`, L, y + 2, { width: W }); y = doc.y + 4;
+  }
+  y += 22;
 
   // Property table
   const cols = [['Property', 130, 'left'], ['Rent', 62, 'right'], ['Utility rec.', 62, 'right'], ['Pending', 62, 'right'], ['Expenses', 62, 'right'], ['Deposits', 62, 'right'], ['NOI', 75, 'right']];

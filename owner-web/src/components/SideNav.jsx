@@ -22,6 +22,7 @@ const ITEMS = [
   { to: '/activity', label: 'Activity', icon: 'activity', ownerOnly: true },
   { to: '/bills', label: 'Bills', icon: 'bill' },
   { to: '/meters', label: 'Meter reading', icon: 'bolt' },
+  { to: '/expenses', label: 'Expenses', icon: 'wallet', ownerOnly: true },
   { to: '/reports', label: 'Reports', icon: 'reports' },
   { to: '/whatsapp', label: 'WhatsApp', icon: 'message', ownerOnly: true },
   { to: '/integrations', label: 'Integrations', icon: 'plug', ownerOnly: true },

@@ -15,6 +15,7 @@ import './styles/tickets.css';
 import './styles/room-bus.css';
 import './styles/sprint2.css';
 import './styles/sprint3.css';
+import './styles/ledger-sheet.css';
 
 installRecovery();
 loadPx();

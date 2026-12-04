@@ -58,6 +58,7 @@ jobs:
             tests/sprint1.test.js \
             tests/sprint2.test.js \
             tests/sprint3.test.js \
+            tests/configurable_ledger_expenses.test.js \
             tests/no_store.test.js \
             tests/rate_limits.test.js \
             tests/tenant_provisioning_and_sorting.test.js \
