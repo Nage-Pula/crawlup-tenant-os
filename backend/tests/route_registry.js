@@ -107,6 +107,7 @@ module.exports = [
   // Pay links, UPI links and payment submissions (Brick P1). The two public routes need no login at all: the token in the path is the key.
   { method: 'POST', path: `${P}/tenancies/:tenancyId/pay-links`, roles: OS, body: () => ({}) },
   { method: 'GET', path: `${P}/tenancies/:tenancyId/pay-links`, roles: OS },
+  { method: 'POST', path: `${P}/tenancies/:tenancyId/pay-requests`, roles: OS, body: () => ({}) },
   { method: 'DELETE', path: `${P}/tenancies/:tenancyId/pay-links`, roles: OS },
   { method: 'GET', path: `${P}/tenancies/:tenancyId/upi-link`, roles: OS },
   { method: 'GET', path: `${P}/payment-submissions`, roles: OS, list: true, queryIds: ['property_id'] },

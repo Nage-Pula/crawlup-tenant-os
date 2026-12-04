@@ -206,15 +206,15 @@ describe('Login Link and Remind go through the official Cloud API number', () =>
 });
 
 describe('WhatsApp system template sync', () => {
-  before(async () => { whatsappOn(); await f.fx.query("DELETE FROM `system_runtime_setting` WHERE `setting_key` IN ('WHATSAPP_INVITE_TEMPLATE_NAME','WHATSAPP_RENT_DUE_TEMPLATE_NAME')"); });
-  after(async () => { await f.fx.query("DELETE FROM `system_runtime_setting` WHERE `setting_key` IN ('WHATSAPP_INVITE_TEMPLATE_NAME','WHATSAPP_RENT_DUE_TEMPLATE_NAME')"); whatsappOff(); });
+  before(async () => { whatsappOn(); await f.fx.query("DELETE FROM `system_runtime_setting` WHERE `setting_key` IN ('WHATSAPP_INVITE_TEMPLATE_NAME','WHATSAPP_PAY_REQUEST_TEMPLATE_NAME','WHATSAPP_RENT_DUE_TEMPLATE_NAME')"); });
+  after(async () => { await f.fx.query("DELETE FROM `system_runtime_setting` WHERE `setting_key` IN ('WHATSAPP_INVITE_TEMPLATE_NAME','WHATSAPP_PAY_REQUEST_TEMPLATE_NAME','WHATSAPP_RENT_DUE_TEMPLATE_NAME')"); whatsappOff(); });
 
   it('is owner only, submits the two UTILITY templates once with their buttons, saves their names, and is safe to press again', async () => {
     assert.equal((await w.s.post('/whatsapp/sync-system-templates', {})).status, 403);
     const first = must(await w.o.post('/whatsapp/sync-system-templates', {}), 200).body;
-    assert.deepEqual(first.results.map((r) => [r.name, r.existed]), [['crawlup_residency_portal_v2', false], ['crawlup_rent_due_v1', false]]);
+    assert.deepEqual(first.results.map((r) => [r.name, r.existed]), [['crawlup_residency_portal_v2', false], ['crawlup_pay_request_v1', false], ['crawlup_rent_due_v1', false]]);
     const posts = metaCalls.filter((c) => c.method === 'POST');
-    assert.equal(posts.length, 2);
+    assert.equal(posts.length, 3);
     const invite = posts.find((p) => p.body.name === 'crawlup_residency_portal_v2').body;
     assert.equal(invite.category, 'UTILITY'); assert.equal(invite.language, 'en');
     assert.equal(invite.components[0].text, 'Hello {{1}}, your residency record for {{2}} has been registered by your property host. Tap below to receive your resident portal link and sign-in details.');

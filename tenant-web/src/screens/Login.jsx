@@ -80,7 +80,7 @@ export default function Login() {
 
   const title = mode === 'register' ? 'Finish your registration' : mode === 'forgot' ? 'Forgot password' : accounts ? 'Choose your host' : 'Tenant Login';
   const sub = mode === 'register' ? 'Three quick things, only once' : mode === 'forgot' ? 'We confirm it is you, then you choose a new password'
-    : accounts ? 'This number is a renter with more than one host. Pick one to open.' : 'Sign in with your mobile number and password';
+    : accounts ? 'This number is a tenant with more than one host. Pick one to open.' : 'Sign in with your mobile number and password';
 
   const PILLS = [
     { tone: 'green', title: 'Instant UPI & Receipt', text: 'Auto-verified payments' },

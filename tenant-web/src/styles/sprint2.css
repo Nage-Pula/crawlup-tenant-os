@@ -9,7 +9,7 @@
 .stay-pill-text { min-width: 0; max-width: 240px; }
 .stay-menu {
   position: absolute; right: 0; top: calc(100% + 6px); z-index: 50; width: 300px; max-width: calc(100vw - 32px); padding: 6px; background: #fff; border: 1px solid var(--line);
-  border-radius: 16px; box-shadow: 0 18px 44px rgba(15, 42, 107, 0.2);
+  border-radius: 16px; box-shadow: 0 18px 44px rgba(6, 78, 59, 0.2);
 }
 .stay-opt { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; min-height: 48px; padding: 6px 10px; border: 0; border-radius: 12px; background: transparent; text-align: left; cursor: pointer; color: var(--ink); }
 .stay-opt:hover { background: var(--blue-50); }

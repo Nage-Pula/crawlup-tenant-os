@@ -72,6 +72,8 @@ router.get('/dues', staffOk, handle((a, req) => reports.listDues(a, req.query)))
 router.post('/tenancies/:tenancyId/pay-links',   staffOk, handle((a, req, ctx) => payLinks.createPayLink(a, req.params.tenancyId, ctx, req.body), 201));
 router.get('/tenancies/:tenancyId/pay-links',    staffOk, handle((a, req) => payLinks.getPayLink(a, req.params.tenancyId)));
 router.delete('/tenancies/:tenancyId/pay-links', staffOk, handle((a, req, ctx) => payLinks.revokePayLink(a, req.params.tenancyId, ctx)));
+// The Payment link button: bill details from the CrawlUP Tenant Services number with a "Please Pay" button, never the UPI id itself. The tap is answered by the webhook.
+router.post('/tenancies/:tenancyId/pay-requests', staffOk, handle((a, req, ctx) => require('../tenantapp/payRequest.service').send(a, req.params.tenancyId, ctx, req)));
 router.get('/tenancies/:tenancyId/upi-link',     staffOk, handle((a, req) => payLinks.getUpiLink(a, req.params.tenancyId, req.query)));
 
 // Payment submissions: what tenants claim to have paid, waiting for a host to check. "count" must stay above ":submissionId".

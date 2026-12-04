@@ -1,7 +1,7 @@
 import { trackFeature } from '../lib/pxTracker.js';
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { createPayLink, getPayLink, revokePayLink } from '../api/payments.js';
+import { createPayLink, getPayLink, revokePayLink, sendPayRequest } from '../api/payments.js';
 import { whatsappUrl } from '../lib/receipt.js';
 import { payLinkText } from '../lib/payLink.js';
 import { formatIstDate } from '../lib/datetime.js';
@@ -36,6 +36,13 @@ export default function PayLinkCard({ tenant, tenancy, owedPaise }) {
     },
     onError: (err) => { setConfirm(''); setError(err.message); },
   });
+  // Goes out from the official CrawlUP Tenant Services number: bill details and a Please Pay button, never the UPI id. The tenant's tap brings the UPI id and QR.
+  const [sendNote, setSendNote] = useState(null); // { ok, text }
+  const sendReq = useMutation({
+    mutationFn: (paise) => sendPayRequest(tenancy.public_id, paise),
+    onSuccess: (res) => { if (res.sent) trackFeature('pay_request_sent'); setSendNote({ ok: Boolean(res.sent), text: res.sent ? `Sent to ${tenant.name} on WhatsApp. The UPI id goes out when they tap Please Pay.` : (res.message || 'It could not be sent.') }); },
+    onError: (err) => setSendNote({ ok: false, text: err.message }),
+  });
   const revoke = useMutation({
     mutationFn: () => revokePayLink(tenancy.public_id),
     onSuccess: async () => { setFresh(null); setConfirm(''); setError(''); setCopied(''); await queryClient.invalidateQueries({ queryKey: key }); },
@@ -44,7 +51,7 @@ export default function PayLinkCard({ tenant, tenancy, owedPaise }) {
 
   const link = status.data ? status.data.pay_link : null;
   const active = Boolean(link) && !link.expired;
-  const busy = make.isPending || revoke.isPending;
+  const busy = make.isPending || revoke.isPending || sendReq.isPending;
   const text = fresh ? payLinkText({ name: tenant.name, unit: tenancy.unit.label, amountPaise: chosen || owedPaise, url: fresh }) : '';
 
   // Returns { paise } (or { paise: null } when left empty) or { error }.
@@ -70,6 +77,13 @@ export default function PayLinkCard({ tenant, tenancy, owedPaise }) {
     make.mutate(r.paise);
   }
 
+  function sendNow() {
+    const r = readAmount();
+    if (r.error) { setAmountError(r.error); return; }
+    setAmountError(''); setSendNote(null);
+    sendReq.mutate(r.paise);
+  }
+
   async function copy() {
     try {
       await navigator.clipboard.writeText(fresh);
@@ -83,10 +97,11 @@ export default function PayLinkCard({ tenant, tenancy, owedPaise }) {
     <Card title="Payment link">
       <div className="stack">
         <p className="muted" style={{ fontSize: 14 }}>
-          One link works for every month. Your tenant opens it, pays with any UPI app and sends you the 12 digit payment number.
-          You check it in your bank and confirm it under Payments to verify.
+          Send on WhatsApp sends the bill details from the CrawlUP Tenant Services number with a Please Pay button. Your UPI id is shared only when the tenant taps it.
+          They pay with any UPI app and send the payment screenshot or 12 digit number. You confirm it under Payments to verify.
         </p>
         {error ? <div className="inline-error" role="alert">{error}</div> : null}
+        {sendNote ? <div className={sendNote.ok ? 'inline-info' : 'inline-error'} role="status">{sendNote.text}</div> : null}
 
         {status.isError ? <div className="inline-error" role="alert">Could not read the link status. {status.error.message}</div> : null}
 
@@ -96,9 +111,10 @@ export default function PayLinkCard({ tenant, tenancy, owedPaise }) {
             <input id="pay-link-url" className="input pay-link-url" readOnly value={fresh} onFocus={(e) => e.target.select()} />
             <div className="row" style={{ flexWrap: 'wrap' }}>
               <Button onClick={copy}><Icon name="check" size={18} />Copy link</Button>
-              <a className="btn accent" href={whatsappUrl(tenant.phone, text)} target="_blank" rel="noopener noreferrer"><Icon name="send" size={18} />Share on WhatsApp</a>
+              <Button variant="accent" onClick={sendNow} disabled={busy}><Icon name="send" size={18} />{sendReq.isPending ? 'Sending' : 'Send on WhatsApp'}</Button>
             </div>
             {copied ? <p className="inline-info" role="status">{copied}</p> : null}
+            {sendNote && !sendNote.ok ? <p className="muted" style={{ fontSize: 14 }}>You can still share it from your own WhatsApp: <a href={whatsappUrl(tenant.phone, text)} target="_blank" rel="noopener noreferrer">open WhatsApp</a>.</p> : null}
             <p className="muted" style={{ fontSize: 14 }}>This is the only time the full link is shown. Make a new one if you lose it.</p>
           </div>
         ) : active ? (
@@ -146,6 +162,7 @@ export default function PayLinkCard({ tenant, tenancy, owedPaise }) {
             <Button onClick={() => go(Boolean(active || fresh))} disabled={busy || status.isPending}>
               <Icon name="qr" size={18} />{active || fresh ? 'Make a new link' : make.isPending ? 'Making' : 'Make payment link'}
             </Button>
+            {!fresh ? <Button variant="accent" onClick={sendNow} disabled={busy}><Icon name="send" size={18} />{sendReq.isPending ? 'Sending' : 'Send on WhatsApp'}</Button> : null}
             {active || fresh ? <Button variant="ghost" onClick={() => setConfirm('revoke')} disabled={busy}>Revoke</Button> : null}
           </div>
           </div>

@@ -2,6 +2,8 @@ import { del, get, getBlob, post } from './client.js';
 import { qs } from './rent.js';
 
 // Pay links and payment claims (Brick P1).
+// Bill details + a Please Pay button from the CrawlUP Tenant Services number. The UPI id only follows when the tenant taps the button.
+export const sendPayRequest = (tenancyId, amountPaise) => post(`/tenancies/${tenancyId}/pay-requests`, amountPaise ? { amount_paise: amountPaise } : {});
 export const createPayLink = (tenancyId, amountPaise) => post(`/tenancies/${tenancyId}/pay-links`, amountPaise ? { amount_paise: amountPaise } : {});
 export const getPayLink = (tenancyId) => get(`/tenancies/${tenancyId}/pay-links`);
 export const revokePayLink = (tenancyId) => del(`/tenancies/${tenancyId}/pay-links`);

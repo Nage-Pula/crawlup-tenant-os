@@ -66,7 +66,12 @@ export function installRecovery() {
   // A new worker took control of a page that was opened by the old one. Only when there already was a worker at start: the very first install
   // claims the page too, and that must not reload anyone.
   if ('serviceWorker' in navigator) {
-    const hadController = Boolean(navigator.serviceWorker.controller);
+    // Only OUR worker counts. On tenant.crawlup.in the host app's worker (scope /) usually controls the page first; when this app's own worker
+    // (/my/sw.js) then takes over, that is the very first install, not a new release, and must not wipe the caches and reload the page mid load.
+    const own = new URL(`${import.meta.env.BASE_URL}sw.js`, window.location.origin).pathname;
+    const current = navigator.serviceWorker.controller;
+    let hadController = false;
+    try { hadController = Boolean(current) && new URL(current.scriptURL).pathname === own; } catch { hadController = false; }
     navigator.serviceWorker.addEventListener('controllerchange', () => {
       if (!hadController || recentlyRecovered()) return;
       stamp();

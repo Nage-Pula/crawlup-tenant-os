@@ -232,7 +232,7 @@ a {
   background: var(--btn-bg);
   border-color: transparent;
   color: #fff;
-  box-shadow: 0 8px 18px rgba(31, 79, 191, 0.3);
+  box-shadow: 0 8px 18px rgba(4, 120, 87, 0.3);
 }
 
 .icon-btn.glass {
@@ -677,7 +677,7 @@ a {
   place-items: center;
   border-radius: 16px;
   border: 1px solid var(--line-strong);
-  background: var(--page-top, #f5f8fe);
+  background: var(--page-top, #f4faf7);
   font-size: 16px;
   font-weight: 600;
   flex: none;
@@ -1112,7 +1112,7 @@ a.sheet-item {
   font-weight: 700;
   border-radius: 14px;
   border: 1px solid var(--line-strong);
-  background: #f5f8fe;
+  background: #f4faf7;
   padding: 0;
 }
 
@@ -1262,7 +1262,7 @@ a.sheet-item {
 }
 
 .ico-circle.payment {
-  background: #dce9fd;
+  background: #d1fae5;
   color: var(--blue-700);
 }
 
@@ -1328,7 +1328,7 @@ a.sheet-item {
   border-radius: 20px;
   font-size: 14px;
   font-weight: 600;
-  background: linear-gradient(135deg, #dce9fd, #ffe3cc);
+  background: linear-gradient(135deg, #d1fae5, #ffe3cc);
   color: var(--ink);
 }
 
@@ -1385,7 +1385,7 @@ a.sheet-item {
 .quick-grid.three .quick {
   min-height: 74px;
   font-size: 12px;
-  background: linear-gradient(#ffffff 0%, #e3edff 100%);
+  background: linear-gradient(#ffffff 0%, #e0f5ea 100%);
 }
 
 .quick-grid.three .quick.warm {
@@ -2106,7 +2106,7 @@ a.sheet-item {
     border: 1px solid var(--line);
     border-radius: 16px;
     padding: 6px;
-    box-shadow: 0 16px 32px rgba(15, 42, 107, 0.25);
+    box-shadow: 0 16px 32px rgba(6, 78, 59, 0.25);
     z-index: 60;
   }
 
@@ -2173,7 +2173,7 @@ a.sheet-item {
     border: 1px solid var(--line);
     border-radius: 16px;
     padding: 6px;
-    box-shadow: 0 16px 32px rgba(15, 42, 107, 0.2);
+    box-shadow: 0 16px 32px rgba(6, 78, 59, 0.2);
     z-index: 30;
   }
 
@@ -3205,7 +3205,7 @@ a.sheet-item {
   min-width: 320px;
   min-height: 100vh;
   min-height: 100dvh;
-  background: #f5f8fe;
+  background: #f4faf7;
   color: var(--ink);
 }
 
@@ -3542,7 +3542,7 @@ a.sheet-item {
 }
 
 .home-section {
-  background: #f5f8fe;
+  background: #f4faf7;
   padding: 56px 0;
 }
 
@@ -3703,7 +3703,7 @@ a.sheet-item {
 }
 
 .home-foot {
-  background: #0f2547;
+  background: #0f2a22;
   color: #fff;
   padding: 40px 0 28px;
 }
@@ -3808,7 +3808,7 @@ a.sheet-item {
   background: #fff;
   display: grid;
   place-items: center;
-  box-shadow: 0 12px 24px rgba(15, 42, 107, 0.18);
+  box-shadow: 0 12px 24px rgba(6, 78, 59, 0.18);
 }
 
 .notfound-logo img {

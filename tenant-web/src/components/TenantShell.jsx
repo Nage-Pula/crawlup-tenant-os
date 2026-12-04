@@ -43,7 +43,7 @@ function UserCard() {
       ) : null}
       <button type="button" className="user-card" aria-haspopup="menu" aria-expanded={open} aria-label={`Account menu for ${name}`} onClick={() => setOpen((v) => !v)}>
         <span className="user-avatar" aria-hidden="true">{initials(name)}</span>
-        <span className="user-text"><span className="user-name ellipsis">{name}</span><span className="user-role ellipsis">renter</span></span>
+        <span className="user-text"><span className="user-name ellipsis">{name}</span><span className="user-role ellipsis">tenant</span></span>
         <span className="user-chev" aria-hidden="true"><Icon name="chevronDown" size={16} /></span>
       </button>
     </div>
@@ -55,7 +55,7 @@ function SideNav() {
     <nav className="side-nav" aria-label="Main">
       <div className="side-brand">
         <span className="side-logo" aria-hidden="true"><img src={`${import.meta.env.BASE_URL}crawlup-logo.png`} alt="" /></span>
-        <span className="side-brand-text"><span className="side-brand-name">CrawlUP</span><span className="side-brand-sub">For renters</span></span>
+        <span className="side-brand-text"><span className="side-brand-name">CrawlUP</span><span className="side-brand-sub">For Tenants</span></span>
       </div>
       <ul className="side-links">
         {ITEMS.map((item) => (

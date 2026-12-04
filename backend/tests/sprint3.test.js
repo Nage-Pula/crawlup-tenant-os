@@ -550,3 +550,74 @@ describe('WhatsApp hub', () => {
     must(await w.o.del(`/whatsapp/bot-items/${wifi.public_id}`), 200);
   });
 });
+
+describe('Payment link button: bill details from the Tenant Services number, UPI id only after the Please Pay tap', () => {
+  let w; let t; let ten; let phone;
+  before(async () => {
+    clock('2026-03-15');
+    w = await buildWorld('S3p');
+    t = await makeTenant(w.o, { name: 'Esha Rao' });
+    phone = t.phone;
+    await makeTenancy(w.o, t.public_id, { bed_id: w.pg.bedA, start_date: '2026-03-01' });
+    ten = (await w.o.get('/tenancies?status=active')).body.tenancies.find((x) => x.tenant.public_id === t.public_id);
+    whatsappOn();
+  });
+  after(whatsappOff);
+  const tap = async (m) => { wire = []; await processPayload({ object: 'whatsapp_business_account', entry: [{ id: '1', changes: [{ field: 'messages', value: { messages: [{ from: digits(phone), id: `wamid.pay-${randomUUID()}`, timestamp: '1760000000', ...m }] } }] }] }); return sentTo(phone); };
+
+  it('needs a UPI id first, and the staff may send it, a stranger may not', async () => {
+    const none = must(await w.o.post(`/tenancies/${ten.public_id}/pay-requests`, {}), 200).body;
+    assert.equal(none.sent, false); assert.equal(none.reason, 'no_upi');
+    must(await w.o.patch('/account/me', { default_upi_vpa: 'rent.owner@okicici', payee_name: 'Sri PG' }), 200);
+    assert.equal((await w.o.post(`/tenancies/${ten.public_id}/pay-requests`, { shoe: 1 })).status, 400);
+    assert.equal((await w.o.post(`/tenancies/${ten.public_id}/pay-requests`, { amount_paise: -5 })).status, 400);
+    assert.equal((await w.s.post(`/tenancies/${ten.public_id}/pay-requests`, {})).status, 200);
+  });
+
+  it('inside the window: bill details and a Please Pay button, no UPI id in it; the tap brings the UPI id and the pay page', async () => {
+    await openWindow(phone);
+    wire = [];
+    const r = must(await w.o.post(`/tenancies/${ten.public_id}/pay-requests`, {}), 200).body;
+    assert.equal(r.sent, true); assert.equal(r.mode, 'free');
+    const m = sentTo(phone)[0];
+    assert.equal(m.interactive.type, 'button');
+    const btn = m.interactive.action.buttons[0].reply;
+    assert.equal(btn.title, 'Please Pay');
+    assert.match(m.interactive.body.text, /Total due: Rs /);
+    assert.ok(!m.interactive.body.text.includes('okicici'), 'the UPI id is not in the first message');
+    // The tap, as a reply button (free message) ...
+    const out = await tap({ type: 'interactive', interactive: { type: 'button_reply', button_reply: { id: btn.id, title: 'Please Pay' } } });
+    assert.equal(out.length, 1);
+    assert.match(out[0].interactive.body.text, /UPI ID: rent\.owner@okicici/);
+    assert.match(out[0].interactive.body.text, /Name: Sri PG/);
+    assert.match(out[0].interactive.action.parameters.url, /\/pay\/.+\?intent=1$/);
+  });
+
+  it('outside the window the template carries the payload; the template tap (type button) is answered too, and another phone is never served', async () => {
+    await closeWindow(phone);
+    const before = (await w.o.post(`/tenancies/${ten.public_id}/pay-requests`, {}));
+    assert.equal(before.body.sent, false); assert.equal(before.body.reason, 'no_template');
+    process.env.WHATSAPP_PAY_REQUEST_TEMPLATE_NAME = 'crawlup_pay_request_v1';
+    let payload;
+    try {
+      wire = [];
+      const r = must(await w.o.post(`/tenancies/${ten.public_id}/pay-requests`, { amount_paise: 250000 }), 200).body;
+      assert.equal(r.sent, true); assert.equal(r.mode, 'template');
+      const tpl = sentTo(phone)[0];
+      assert.equal(tpl.template.name, 'crawlup_pay_request_v1');
+      assert.equal(tpl.template.components[0].parameters.length, 4);
+      const q = tpl.template.components.find((c) => c.sub_type === 'quick_reply');
+      payload = q.parameters[0].payload;
+      assert.match(payload, /^payreq:/);
+      assert.ok(!JSON.stringify(tpl).includes('okicici'));
+    } finally { delete process.env.WHATSAPP_PAY_REQUEST_TEMPLATE_NAME; }
+    const out = await tap({ type: 'button', button: { text: 'Please Pay', payload } });
+    assert.equal(out.length, 1);
+    assert.match(out[0].interactive.body.text, /Pay Rs 2500\.00/);
+    assert.match(out[0].interactive.body.text, /rent\.owner@okicici/);
+    // the same words typed by a stranger get nothing
+    wire = [];
+    await processPayload({ object: 'whatsapp_business_account', entry: [{ id: '1', changes: [{ field: 'messages', value: { messages: [{ from: '919000012345', id: `wamid.x-${randomUUID()}`, timestamp: '1760000000', type: 'button', button: { text: 'Please Pay', payload } }] } }] }] });
+    assert.equal(wire.length, 0);
+  });
+});

@@ -81,7 +81,7 @@ async function sendWhatsAppOtp(phoneE164, otpCode) {
 }
 
 // Utility templates (reminder, receipt, login link) all take their language from WHATSAPP_TEMPLATE_LANG.
-const bodyTemplate = (phoneE164, name, values, lang = WHATSAPP.templateLang, urlSuffix = null) => ({
+const bodyTemplate = (phoneE164, name, values, lang = WHATSAPP.templateLang, urlSuffix = null, quickReplyPayload = null) => ({
   messaging_product: 'whatsapp',
   to: phoneE164.replace(/^\+/, ''),
   type: 'template',
@@ -92,16 +92,18 @@ const bodyTemplate = (phoneE164, name, values, lang = WHATSAPP.templateLang, url
       { type: 'body', parameters: values.map((v) => ({ type: 'text', text: String(v === null || v === undefined || v === '' ? '-' : v).replace(/[\n\t]+/g, ' ').slice(0, 200) })) },
       // A template with a dynamic URL button (".../pay/{{1}}") takes the part that replaces {{1}} here. A static button needs no component.
       ...(urlSuffix ? [{ type: 'button', sub_type: 'url', index: '0', parameters: [{ type: 'text', text: String(urlSuffix).slice(0, 200) }] }] : []),
+      // A quick reply button can carry a payload that comes back with the tap (button.payload), so the webhook knows which bill it was for.
+      ...(quickReplyPayload ? [{ type: 'button', sub_type: 'quick_reply', index: '0', parameters: [{ type: 'payload', payload: String(quickReplyPayload).slice(0, 250) }] }] : []),
     ],
   },
 });
 
 // Utility templates never throw: a Meta failure is logged to system_event_log (source 'whatsapp') and { sent: false } comes back,
 // so the host's request carries on. ctx is the Express req or { ownerAccountId }.
-async function sendUtility(code, templateName, phoneE164, values, ctx, urlSuffix = null) {
+async function sendUtility(code, templateName, phoneE164, values, ctx, urlSuffix = null, quickReplyPayload = null) {
   if (!WHATSAPP.accessToken || !WHATSAPP.phoneNumberId) return { sent: false, skipped: 'not_configured' };
   try {
-    await postPayload(bodyTemplate(phoneE164, templateName, values, undefined, urlSuffix));
+    await postPayload(bodyTemplate(phoneE164, templateName, values, undefined, urlSuffix, quickReplyPayload));
     return { sent: true };
   } catch (err) {
     logSystemEvent(ctx, { source: 'whatsapp', level: 'error', code, status: 502, message: String(err && err.message).slice(0, 300), metadata: { template: templateName } });
@@ -149,6 +151,14 @@ function sendRentDueTemplate(phoneE164, d, ctx) {
   const name = String(WHATSAPP.rentDueTemplate || '').trim();
   if (!name) return Promise.resolve({ sent: false, skipped: 'no_template' });
   return sendUtility('whatsapp.rent_due_send_failed', name, phoneE164, [d.tenantName, d.amountFormatted, d.unitLabel, d.propertyName], ctx, d.payToken);
+}
+
+// crawlup_pay_request_v1 (UTILITY, quick reply "Please Pay", no UPI id in it): {{1}} name, {{2}} amount, {{3}} unit, {{4}} property. The tap comes back with
+// `payload`, and the webhook then answers with the UPI id and the pay page. { skipped: 'no_template' } until the Sync button has registered it.
+function sendPayRequestTemplate(phoneE164, d, ctx) {
+  const name = String(WHATSAPP.payRequestTemplate || '').trim();
+  if (!name) return Promise.resolve({ sent: false, skipped: 'no_template' });
+  return sendUtility('whatsapp.pay_request_send_failed', name, phoneE164, [d.tenantName, d.amountFormatted, d.unitLabel, d.propertyName], ctx, null, d.payload);
 }
 
 // A host's own template (WhatsApp hub). values go in the order the template's {{1}}, {{2}} ... expect; lang is the language it was approved in.
@@ -244,8 +254,22 @@ function sendBotCtaUrl(phoneE164, d, ctx) {
   }, ctx);
 }
 
+// A message with one reply button (interactive button). The tap comes back as interactive.button_reply { id, title }. Free form: inside the 24 hour window only.
+function sendBotReplyButton(phoneE164, d, ctx) {
+  return sendSession('whatsapp.bot.send_failed', {
+    messaging_product: 'whatsapp',
+    to: toDigits(phoneE164),
+    type: 'interactive',
+    interactive: {
+      type: 'button',
+      body: { text: String(d.body).slice(0, 1024) },
+      action: { buttons: [{ type: 'reply', reply: { id: String(d.buttonId).slice(0, 256), title: String(d.buttonTitle).slice(0, 20) } }] },
+    },
+  }, ctx);
+}
+
 function whatsappConfigured() {
   return Boolean(WHATSAPP.accessToken && WHATSAPP.phoneNumberId);
 }
 
-module.exports = { sendTenantInviteTemplate, sendRentDueTemplate, sendTenantLoginWithPassword, sendCustomTemplate, sendBotText, sendBotMenu, sendBotCtaUrl, sendTenantLoginLink, whatsappConfigured, sendWhatsAppOtp, sendRentDueReminder, sendPaymentReceiptConfirmation, sendUtilityBillNotice, sendTicketAlert, sendRoomAlert, sendMonthlyStatement, buildPayload, bodyTemplate };
+module.exports = { sendPayRequestTemplate, sendBotReplyButton, sendTenantInviteTemplate, sendRentDueTemplate, sendTenantLoginWithPassword, sendCustomTemplate, sendBotText, sendBotMenu, sendBotCtaUrl, sendTenantLoginLink, whatsappConfigured, sendWhatsAppOtp, sendRentDueReminder, sendPaymentReceiptConfirmation, sendUtilityBillNotice, sendTicketAlert, sendRoomAlert, sendMonthlyStatement, buildPayload, bodyTemplate };

@@ -70,9 +70,12 @@ export async function request(method, path, { body, auth = true, cookies = false
     res = await fetch(`${API_BASE}/api/v1${path}`, {
       method, headers, cache: 'no-store', credentials: cookies ? 'include' : 'omit',
       body: body === undefined ? undefined : isForm ? body : JSON.stringify(body),
+      // A call that never answers (a stalled connection) must end in an error with a Try again button, not an empty screen. Uploads get longer.
+      ...(typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? { signal: AbortSignal.timeout(isForm ? 60000 : 20000) } : {}),
     });
-  } catch {
-    throw { status: 0, message: 'Cannot reach the server. Check your connection and try again.', body: null };
+  } catch (err) {
+    const slow = err && (err.name === 'TimeoutError' || err.name === 'AbortError');
+    throw { status: 0, message: slow ? 'The server is taking too long. Check your connection and try again.' : 'Cannot reach the server. Check your connection and try again.', body: null };
   }
   adoptRefreshedToken(res, token);
   let data = null;

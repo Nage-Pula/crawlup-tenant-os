@@ -103,6 +103,7 @@ module.exports = {
     get loginPasswordTemplate() { return rt().get('WHATSAPP_LOGIN_PASSWORD_TEMPLATE_NAME'); },
     get inviteTemplate() { return rt().get('WHATSAPP_INVITE_TEMPLATE_NAME'); },
     get rentDueTemplate() { return rt().get('WHATSAPP_RENT_DUE_TEMPLATE_NAME'); },
+    get payRequestTemplate() { return rt().get('WHATSAPP_PAY_REQUEST_TEMPLATE_NAME'); },
     get verifyToken() { return rt().get('WHATSAPP_VERIFY_TOKEN'); },
     get appSecret() { return rt().get('WHATSAPP_APP_SECRET'); },
     // Not in the vault: rarely changed.

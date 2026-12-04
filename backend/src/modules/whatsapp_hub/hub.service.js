@@ -490,6 +490,12 @@ const SYSTEM_TEMPLATES = Object.freeze([
     buttons: () => [{ type: 'QUICK_REPLY', text: 'Get Login Details' }],
   },
   {
+    name: 'crawlup_pay_request_v1', setting: 'WHATSAPP_PAY_REQUEST_TEMPLATE_NAME',
+    text: 'Hello {{1}}, your rent/dues of Rs. {{2}} for {{3}} ({{4}}) are pending. Tap below to get the payment details.',
+    examples: ['Asha', '5,000', 'Room 302', 'Sree Mansion'],
+    buttons: () => [{ type: 'QUICK_REPLY', text: 'Please Pay' }],
+  },
+  {
     name: 'crawlup_rent_due_v1', setting: 'WHATSAPP_RENT_DUE_TEMPLATE_NAME',
     text: 'Hello {{1}}, a gentle reminder that rent/dues of Rs. {{2}} for {{3}} ({{4}}) is pending. Tap below to pay securely via UPI.',
     examples: ['Asha', '5,000', 'Room 302', 'Sree Mansion'],
