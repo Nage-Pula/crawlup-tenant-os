@@ -765,7 +765,7 @@ describe('renter registration', () => {
     assert.equal(r.body.role, 'tenant');
   });
 
-  it('finishing needs the WhatsApp code, a Google account and a password of their own; then the old password stops', async () => {
+  it('finishing needs the WhatsApp code and a password of their own (Google is optional for a renter); then the old password stops', async () => {
     const wa = kit.stubWhatsApp('ok');
     try {
       const start = await loginPw(t.phone, invite.credentials.password, { audience: 'tenant' });
@@ -775,14 +775,11 @@ describe('renter registration', () => {
       assert.equal(wa.calls.length, 1);
       const code = wa.last().code;
       const g = (await post('/google/verify', { credential: gToken({ email: 'priya@example.com' }) })).body.google_ticket;
-      const noGoogle = await post('/signup/confirm', { setup_token: token, method: 'whatsapp', code, password: 'My-Own-Password-1' });
-      assert.equal(noGoogle.status, 400);
-      assert.equal(noGoogle.body.code, 'google_required');
       const noPassword = await post('/signup/confirm', { setup_token: token, method: 'whatsapp', code, google_ticket: g });
       assert.equal(noPassword.status, 400);
       const weak = await post('/signup/confirm', { setup_token: token, method: 'whatsapp', code, google_ticket: g, password: 'short' });
       assert.equal(weak.status, 400);
-      const done = await post('/signup/confirm', { setup_token: token, method: 'whatsapp', code, google_ticket: g, password: 'My-Own-Password-1' });
+      const done = await post('/signup/confirm', { setup_token: token, method: 'whatsapp', code, password: 'My-Own-Password-1' });
       assert.equal(done.status, 200, JSON.stringify(done.body));
       assert.equal(done.body.user.role, 'tenant');
       assert.equal(done.body.next, 'done');
@@ -796,7 +793,7 @@ describe('renter registration', () => {
       assert.ok(login.body.token);
       assert.equal(wa.calls.length, 1, 'and signing in costs nothing');
       const [[row]] = await f.fx.query("SELECT `google_email`, `signup_pending`, `phone_verified_at`, `whatsapp_status` FROM `user` WHERE `phone` = ? AND `role` = 'tenant'", [t.phone]);
-      assert.equal(row.google_email, 'priya@example.com');
+      assert.equal(row.google_email, null, 'Google was skipped, and a renter can link it later');
       assert.equal(Number(row.signup_pending), 0);
       assert.ok(row.phone_verified_at);
       assert.equal(row.whatsapp_status, 'ok');

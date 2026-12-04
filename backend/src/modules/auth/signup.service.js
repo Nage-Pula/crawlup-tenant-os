@@ -176,9 +176,10 @@ async function confirm(body, ctx) {
   if (u.role === 'tenant' || input.password !== undefined) { authService.checkNewPassword(input.password); newHash = await hashValue(input.password); }
   if (!newHash && !u.password_hash) throw authError(400, 'please choose a password');
   let gProfile = null;
+  // Google is mandatory for owners and staff. A renter may skip it (and link it later): many renters have no Google set up, and the phone code is the proof.
   if (!u.google_sub) {
-    if (!input.google_ticket) throw authError(400, 'please link your Google account to finish', 'google_required');
-    gProfile = google.readTicket(input.google_ticket);
+    if (input.google_ticket) gProfile = google.readTicket(input.google_ticket);
+    else if (u.role !== 'tenant') throw authError(400, 'please link your Google account to finish', 'google_required');
   }
 
   let step = null;

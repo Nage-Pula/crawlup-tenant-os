@@ -159,7 +159,7 @@ function Register({ reg, phone, onDone, onBack, setError }) {
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
   const [busy, setBusy] = useState(false);
-  const googleOk = reg.google_linked || ticket;
+  const googleOk = true; // Google is optional for a renter: the WhatsApp code is the proof
 
   async function onGoogle(credential) {
     setBusy(true); setError('');
@@ -198,9 +198,9 @@ function Register({ reg, phone, onDone, onBack, setError }) {
   return (
     <form className="stack" onSubmit={finish} noValidate>
       <div className="stack" style={{ gap: 6 }}>
-        <strong>1. Google account</strong>
+        <strong>1. Google account (optional)</strong>
         {reg.google_linked ? <p className="muted">Linked.</p> : ticket ? <p className="muted">Linked: {ticket.email}</p> : <GoogleButton text="continue_with" disabled={busy} onCredential={onGoogle} />}
-        {!reg.google_linked && !ticket ? <p className="muted" style={{ fontSize: 14 }}>If you do not see a Google button, Google sign in is not switched on yet. Please try again later.</p> : null}
+        {!reg.google_linked && !ticket ? <p className="muted" style={{ fontSize: 14 }}>You can skip this and link Google later.</p> : null}
       </div>
       <div className="stack" style={{ gap: 6 }}>
         <strong>2. Confirm your mobile number</strong>
