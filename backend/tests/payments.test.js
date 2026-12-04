@@ -654,7 +654,7 @@ describe('audit and history rules', () => {
     assert.equal(refunded.property_public_id, w.apt.propertyId);
   });
 
-  it('no code path deletes or rewrites payments, charges or allocations, except the reversal and the move out', () => {
+  it('no code path deletes or rewrites payments, charges or allocations, except the reversal, the move out and the audited record deletion', () => {
     const root = path.join(__dirname, '..', 'src');
     const files = [];
     (function walk(dir) {
@@ -672,9 +672,10 @@ describe('audit and history rules', () => {
     ];
     const allowed = {
       // Undoing a whole bulk import (Brick IM1) removes what that import created, after checking that no real payment exists. Only undo.js does it.
-      'delete of a ledger table': ['undo.js'],
+      // Record deletion (owner or platform admin, audited, reason on the record) is the one other place: purge/purge.service.js.
+      'delete of a ledger table': ['undo.js', 'purge.service.js'],
       'rewrite of a charge': ['ledger.js'],
-      'delete of an allocation': ['ledger.js', 'payments.service.js'],
+      'delete of an allocation': ['ledger.js', 'payments.service.js', 'purge.service.js'],
     };
     const hits = [];
     for (const file of files) {

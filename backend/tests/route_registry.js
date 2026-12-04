@@ -219,6 +219,21 @@ module.exports = [
   { method: 'POST', path: `${P}/me/requests/:requestId/reply`, roles: TENANT, body: () => ({ text: 'Any update?' }) },
 
   // Platform admin (Brick PA1). Behind PLATFORM_ADMIN_ENABLED. The generic matrix tests skip these: owner, staff and tenant tokens are refused (403), no token is 401.
+  // Record deletion (owner only): a mistaken payment, charge, bill, tenant, tenancy or ticket, and the previews the confirmation window shows.
+  { method: 'DELETE', path: `${P}/payments/:paymentId`, roles: OWNER },
+  { method: 'DELETE', path: `${P}/payment-submissions/:submissionId`, roles: OWNER },
+  { method: 'DELETE', path: `${P}/ledger/charges/:chargeId`, roles: OWNER },
+  { method: 'DELETE', path: `${P}/utility-bills/:utilityBillId`, roles: OWNER },
+  { method: 'DELETE', path: `${P}/tenants/:tenantId`, roles: OWNER },
+  { method: 'DELETE', path: `${P}/tenancies/:tenancyId`, roles: OWNER },
+  { method: 'DELETE', path: `${P}/requests/:requestId`, roles: OWNER },
+  { method: 'GET', path: `${P}/tenants/:tenantId/delete-preview`, roles: OWNER },
+  { method: 'GET', path: `${P}/tenancies/:tenancyId/delete-preview`, roles: OWNER },
+  { method: 'GET', path: `${P}/properties/:propertyId/delete-preview`, roles: OWNER },
+  { method: 'GET', path: `${P}/floors/:floorId/delete-preview`, roles: OWNER },
+  { method: 'GET', path: `${P}/rooms/:roomId/delete-preview`, roles: OWNER },
+  { method: 'GET', path: `${P}/beds/:bedId/delete-preview`, roles: OWNER },
+
   { method: 'POST', path: `${P}/platform/auth/login`, roles: PLATFORM },
   { method: 'POST', path: `${P}/platform/auth/forgot-password`, roles: PLATFORM },
   { method: 'GET', path: `${P}/platform/auth/me`, roles: PLATFORM },
@@ -234,6 +249,15 @@ module.exports = [
   { method: 'DELETE', path: `${P}/platform/accounts/:accountId`, roles: PLATFORM },
   { method: 'DELETE', path: `${P}/platform/users/:userId`, roles: PLATFORM },
   { method: 'GET', path: `${P}/platform/logs`, roles: PLATFORM, list: true },
+  // Record deletion inside one subscription (the inspector and the granular deletes). A reason of 5 to 200 characters is required.
+  { method: 'GET', path: `${P}/platform/accounts/:accountId/records`, roles: PLATFORM },
+  { method: 'DELETE', path: `${P}/platform/accounts/:accountId/properties/:propertyId`, roles: PLATFORM },
+  { method: 'DELETE', path: `${P}/platform/accounts/:accountId/units/:unitId`, roles: PLATFORM },
+  { method: 'DELETE', path: `${P}/platform/accounts/:accountId/beds/:bedId`, roles: PLATFORM },
+  { method: 'DELETE', path: `${P}/platform/accounts/:accountId/tenants/:tenantId`, roles: PLATFORM },
+  { method: 'DELETE', path: `${P}/platform/accounts/:accountId/payments/:paymentId`, roles: PLATFORM },
+  { method: 'DELETE', path: `${P}/platform/accounts/:accountId/bills/:billId`, roles: PLATFORM },
+  { method: 'DELETE', path: `${P}/platform/accounts/:accountId/tickets/:ticketId`, roles: PLATFORM },
   { method: 'POST', path: `${P}/platform/accounts/:accountId/impersonate`, roles: PLATFORM, body: () => ({ reason: 'support ticket 1' }) },
   { method: 'POST', path: `${P}/platform/impersonation/end`, roles: PLATFORM, body: () => ({}) },
   { method: 'GET', path: `${P}/platform/audit`, roles: PLATFORM, list: true },

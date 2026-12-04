@@ -53,3 +53,8 @@ export const getStats = () => call('GET', '/stats');
 export const startSupport = (id, reason) => call('POST', `/accounts/${id}/impersonate`, { reason });
 // Ends a support session with the support token itself (the Exit button).
 export const endSupport = (supportToken) => call('POST', '/impersonation/end', {}, supportToken);
+
+// Record inspector and granular deletes inside one subscription. A reason of 5 to 200 characters is required for every delete.
+export const listRecords = (accountId, p) => call('GET', `/accounts/${accountId}/records${qs(p)}`);
+const RECORD_PATH = { properties: 'properties', units: 'units', tenants: 'tenants', payments: 'payments', bills: 'bills', tickets: 'tickets' };
+export const deleteRecord = (accountId, tab, recordId, reason) => call('DELETE', `/accounts/${accountId}/${RECORD_PATH[tab]}/${recordId}`, { reason });

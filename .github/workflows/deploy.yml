@@ -7,7 +7,7 @@ on:
     branches: [ main ]
 
 jobs:
-  # The gate: a fixed list of deterministic suites (login flow, the WhatsApp bot, platform manage, vacancies, sub meter split, monthly statement, ticket SLA, room bus, sprint 1, sprint 2, sprint 3) and the
+  # The gate: a fixed list of deterministic suites (login flow, the WhatsApp bot, platform manage, vacancies, sub meter split, monthly statement, ticket SLA, room bus, sprint 1, sprint 2, sprint 3, record deletion and isolation) and the
   # owner-web build must pass on MariaDB 10.6 (the live version) before anything is deployed. The whole legacy suite is not the gate on purpose: some of it
   # opens many servers at once and can fail on port exhaustion, which says nothing about the change being shipped.
   test:
@@ -60,7 +60,8 @@ jobs:
             tests/sprint3.test.js \
             tests/no_store.test.js \
             tests/rate_limits.test.js \
-            tests/tenant_provisioning_and_sorting.test.js
+            tests/tenant_provisioning_and_sorting.test.js \
+            tests/record_deletion_and_isolation.test.js
       - name: Owner web build
         working-directory: owner-web
         run: |

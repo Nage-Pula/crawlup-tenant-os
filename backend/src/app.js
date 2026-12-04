@@ -27,6 +27,7 @@ const { host: roomBusHostRouter, mine: roomBusMeRouter } = require('./modules/ro
 const notificationsRouter = require('./modules/notifications/notifications.routes');
 const searchRouter = require('./modules/search/search.routes');
 const platformRouter   = require('./modules/platform/platform.routes');
+const purgeRouter      = require('./modules/purge/purge.routes');
 const { createPublicRouter } = require('./modules/payments_p1/public.routes');
 const { host: onboardingHostRouter, createJoinRouter } = require('./modules/onboarding/onboarding.routes');
 const { host: whatsappHubRouter } = require('./modules/whatsapp_hub/hub.routes');
@@ -135,6 +136,7 @@ app.use('/api/v1',         notificationsRouter);
 app.use('/api/v1',         onboardingHostRouter);
 app.use('/api/v1',         whatsappHubRouter);
 app.use('/api/v1',         searchRouter);
+app.use('/api/v1',         purgeRouter);
 app.use('/api/v1',         tenancyRouter);
 app.use('/api/v1',         utilitiesRouter);
 app.use('/api/v1',         ocrRouter);

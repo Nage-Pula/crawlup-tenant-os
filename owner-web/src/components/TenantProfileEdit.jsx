@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useMutation, useQuery } from '@tanstack/react-query';
+import { looksLikeNumber, NUMBER_NAME } from '../lib/tenantName.js';
 import { useRefreshMoney } from '../state/useMoney.js';
 import { updateTenant } from '../api/rent.js';
 import { getTenantOnboarding } from '../api/onboarding.js';
@@ -43,12 +44,14 @@ function EditDialog({ tenant, onClose }) {
     onSuccess: async () => { await refresh(); onClose(); },
     onError: (e) => setError(e.message),
   });
+  // A changed name that is only digits is refused (a phone number or an amount typed in the wrong box). An existing bad name only gets a hint.
+  const nameChangedToNumber = form.name.trim() !== tenant.name && looksLikeNumber(form.name);
   const sel = (k, opts, label) => <Field label={label}>{(p) => <select {...p} className="input" value={form[k]} onChange={set(k)}>{opts.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>}</Field>;
   return (
     <Dialog title={`Edit ${tenant.name}`} onClose={onClose} busy={save.isPending}>
-      <form className="stack dlg-body" onSubmit={(e) => { e.preventDefault(); setError(''); save.mutate(); }} noValidate>
+      <form className="stack dlg-body" onSubmit={(e) => { e.preventDefault(); setError(''); if (nameChangedToNumber) { setError(NUMBER_NAME); return; } save.mutate(); }} noValidate>
         {error ? <div className="inline-error" role="alert">{error}</div> : null}
-        <Field label="Full name" value={form.name} onChange={set('name')} maxLength={120} autoComplete="off" />
+        <Field label="Full name" value={form.name} onChange={set('name')} maxLength={120} autoComplete="off" error={nameChangedToNumber ? NUMBER_NAME : undefined} hint={looksLikeNumber(form.name) && !nameChangedToNumber ? 'This name looks like a number. Type the real name, or delete this tenant if it was added by mistake.' : undefined} />
         <Field label="Mobile number (+91)" value={form.phone} onChange={set('phone')} inputMode="tel" autoComplete="off" />
         <Field label="Email" type="email" value={form.email} onChange={set('email')} autoComplete="off" />
         {sel('gender', GENDERS, 'Gender')}

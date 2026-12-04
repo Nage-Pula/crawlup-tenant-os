@@ -24,6 +24,8 @@ import BillFile from '../components/BillFile.jsx';
 import ScanDrop, { LowConfidence, SCAN_DOWN, SCAN_UNREAD } from '../components/ScanDrop.jsx';
 import { PayOnSite } from '../components/UtilitiesTab.jsx';
 import { Dialog, ConfirmDialog } from '../components/Dialog.jsx';
+import DeleteRecordDialog from '../components/DeleteRecord.jsx';
+import { deleteUtilityBill } from '../api/records.js';
 import { ScreenSkeleton } from '../components/Spinner.jsx';
 
 const STATUSES = [
@@ -388,6 +390,17 @@ export function BillPanel({ billId, onGone }) {
         </section>
       ) : null}
 
+      {owner ? (
+        <section className="card stack">
+          <Button variant="ghost" block className="del-btn" onClick={() => setDialog('delete')}><Icon name="trash" size={18} />Delete this bill</Button>
+        </section>
+      ) : null}
+      {dialog === 'delete' ? (
+        <DeleteRecordDialog title="Delete this bill?" confirmLabel="Delete bill" onClose={(done) => { setDialog(null); if (done && onGone) onGone(); }}
+          run={async (reason) => { await deleteUtilityBill(bill.public_id, reason); await refresh(); }}>
+          <p>{bill.status === 'distributed' ? 'The charges it made on the tenants are taken back, even where a tenant already paid: that money becomes advance credit and the amounts due are worked out again straight away. ' : ''}{bill.reading ? 'Its meter reading is removed too, so the month can be entered again. ' : ''}It cannot be undone.{bill.status === 'distributed' ? ' To take the charges back and keep the bill for review, use Undo this bill.' : ''}</p>
+        </DeleteRecordDialog>
+      ) : null}
       {dialog === 'edit' ? <EditBillDialog bill={bill} onCancel={() => setDialog(null)} onSaved={refresh} /> : null}
       {dialog === 'reject' ? (
         <ReasonDialog title="Reject this bill?" label="Why (optional)" hint="Only you and your team see this." confirmLabel="Reject bill" danger onCancel={() => setDialog(null)}

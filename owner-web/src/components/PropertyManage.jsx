@@ -6,6 +6,7 @@ import Card from './Card.jsx';
 import Button from './Button.jsx';
 import Field from './Field.jsx';
 import { ConfirmDialog, NameDialog } from './Dialog.jsx';
+import { DeleteStructureDialog } from './DeleteRecord.jsx';
 import Icon from './Icon.jsx';
 
 function useRefreshProperties() {
@@ -140,17 +141,18 @@ export function PropertyVisibility({ property }) {
         </ConfirmDialog>
       ) : null}
       {step === 'delete' ? (
-        <ConfirmDialog
+        <DeleteStructureDialog
+          kind="property" id={property.public_id} name={property.name}
           title={`Delete ${property.name}?`}
           confirmLabel="Delete property"
-          danger
-          onConfirm={async () => { await deleteProperty(property.public_id); await refresh(); navigate('/home'); }}
-          onCancel={() => setStep(null)}
+          plain={() => deleteProperty(property.public_id)}
+          onDeleted={async () => { await refresh(); navigate('/home'); }}
+          onClose={() => setStep(null)}
           fallback={{ when: (err) => err.status === 409 && /inactive/.test(err.message), label: 'Mark inactive instead', run: hide }}
         >
           <p>This deletes the property with its buildings, floors, units and beds. This can not be undone.</p>
-          <p className="muted" style={{ fontSize: 14 }}>A property where a tenant has ever lived can not be deleted. Mark it inactive instead.</p>
-        </ConfirmDialog>
+          <p className="muted" style={{ fontSize: 14 }}>If a tenant has ever lived here, you are offered to delete it with its tenancies and payments, or to mark it inactive instead.</p>
+        </DeleteStructureDialog>
       ) : null}
     </Card>
   );
@@ -186,10 +188,16 @@ export function InactiveProperties({ properties, owner }) {
         </ConfirmDialog>
       ) : null}
       {confirm && confirm.kind === 'delete' ? (
-        <ConfirmDialog title={`Delete ${confirm.property.name}?`} confirmLabel="Delete property" danger onConfirm={async () => { await deleteProperty(confirm.property.public_id); await refresh(); }} onCancel={() => setConfirm(null)}>
+        <DeleteStructureDialog
+          kind="property" id={confirm.property.public_id} name={confirm.property.name}
+          title={`Delete ${confirm.property.name}?`} confirmLabel="Delete property"
+          plain={() => deleteProperty(confirm.property.public_id)}
+          onDeleted={() => refresh()}
+          onClose={() => setConfirm(null)}
+        >
           <p>This deletes the property with its buildings, floors, units and beds. This can not be undone.</p>
-          <p className="muted" style={{ fontSize: 14 }}>A property where a tenant has ever lived can not be deleted. It stays here, hidden.</p>
-        </ConfirmDialog>
+          <p className="muted" style={{ fontSize: 14 }}>If a tenant has ever lived here, you are offered to delete it with its tenancies and payments. Otherwise it stays here, hidden.</p>
+        </DeleteStructureDialog>
       ) : null}
     </Card>
   );

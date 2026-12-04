@@ -64,8 +64,16 @@ function tenantChanges(before, after, fields) {
   return out;
 }
 
+// A name made only of digits and phone punctuation is almost always a phone number or a rent amount typed in the wrong box.
+// New names and changed names are refused; an existing bad name can still be saved unchanged, edited, or deleted.
+const DIGITS_ONLY = /^[\d\s+().-]+$/;
+function assertNameLooksLikeAName(name) {
+  if (typeof name === 'string' && DIGITS_ONLY.test(name)) throw propError(400, 'name looks like a number, not a name. Did you type a phone number or an amount in the Name box?');
+}
+
 async function createTenant(ownerAccountId, body, ctx) {
   const data = parseBody('tenant', 'create', body);
+  assertNameLooksLikeAName(data.name);
   try {
     return await withTransaction(async (conn) => {
       const columns = Object.keys(data);
@@ -179,6 +187,7 @@ async function updateTenant(ownerAccountId, tenantPublicId, body, ctx) {
     return await withTransaction(async (conn) => {
       const [[before]] = await conn.query('SELECT * FROM `tenant` WHERE `public_id` = ? AND `owner_account_id` = ? LIMIT 1 FOR UPDATE', [publicId, ownerAccountId]);
       if (!before) throw notFound('tenant');
+      if (data.name !== undefined && data.name !== before.name) assertNameLooksLikeAName(data.name);
       const columns = Object.keys(data);
       if (columns.length > 0) {
         await conn.query(

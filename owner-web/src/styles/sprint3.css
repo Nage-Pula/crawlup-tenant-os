@@ -70,3 +70,11 @@
 .wh-hrow { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 10px; }
 .wh textarea.input { min-height: 90px; }
 .wh select.input, .wh .input { max-width: 100%; box-sizing: border-box; }
+
+/* Record deletion: small trash links on rows, the full width delete button, and the list of what a delete removes. */
+.del-link { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 4px; border: 0; background: none; font: inherit; font-size: 14px; font-weight: 600; color: var(--danger, #b42318); cursor: pointer; text-align: left; }
+.del-link:hover { text-decoration: underline; }
+.btn.del-btn { color: var(--danger, #b42318); border-color: currentColor; }
+.pay-row-wrap { display: flex; flex-direction: column; align-items: flex-start; border-bottom: 1px solid var(--line, #e5e7eb); }
+.pay-row-wrap .pay-row { width: 100%; border-bottom: 0; }
+.del-impact { margin: 0; padding-left: 20px; display: grid; gap: 4px; }

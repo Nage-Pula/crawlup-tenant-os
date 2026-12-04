@@ -22,6 +22,7 @@ import RoleLoginShell from '../components/RoleLoginShell.jsx';
 import ScreenBoundary from '../components/ScreenBoundary.jsx';
 import { ScreenSkeleton } from '../components/Spinner.jsx';
 import SettingsPage from './RuntimeSettings.jsx';
+import RecordsDrawer from './RecordsDrawer.jsx';
 import './platform.css';
 
 const when = (iso) => (iso ? new Date(iso).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : '');
@@ -230,6 +231,7 @@ function Accounts() {
   const [status, setStatus] = useState('');
   const [dq, setDq] = useState('');
   const [deleting, setDeleting] = useState(null);
+  const [inspecting, setInspecting] = useState(null);
   useEffect(() => { const t = setTimeout(() => setDq(q.trim()), 300); return () => clearTimeout(t); }, [q]);
   const accounts = useQuery({ queryKey: ['plat-accounts', dq, plan, status], queryFn: () => listAccounts({ q: dq, plan, status, limit: 50 }) });
   const stats = useQuery({ queryKey: ['plat-stats'], queryFn: getStats });
@@ -241,6 +243,7 @@ function Accounts() {
       </div>
       {inviting ? <InviteDialog onClose={() => setInviting(false)} /> : null}
       {deleting ? <DeleteDialog account={deleting} onClose={() => setDeleting(null)} /> : null}
+      {inspecting ? <RecordsDrawer account={inspecting} onClose={() => setInspecting(null)} /> : null}
       {stats.data ? <Kpis s={stats.data} /> : null}
       {stats.data ? (
         <div className="plat-list plat-quick">
@@ -267,6 +270,7 @@ function Accounts() {
                   <td className="num">{a.counts.properties}</td><td className="num">{a.counts.units}</td><td className="num">{a.counts.tenants}</td><td className="num">{a.counts.users}</td>
                   <td className="plat-actions">
                     <Link className="btn ghost plat-mini" to={`/platform/accounts/${a.public_id}`}>Open</Link>
+                    <button type="button" className="btn ghost plat-mini" onClick={() => setInspecting(a)}>Inspect &amp; Manage Records</button>
                     <button type="button" className="plat-mini plat-danger" onClick={() => setDeleting(a)}>Delete Account &amp; All Data</button>
                   </td>
                 </tr>
@@ -460,6 +464,7 @@ function AccountDetail() {
   const [saved, setSaved] = useState(false);
   const [dlg, setDlg] = useState(false);
   const [delDlg, setDelDlg] = useState(false);
+  const [inspect, setInspect] = useState(false);
   useEffect(() => {
     if (!q.data) return;
     const a = q.data.account;
@@ -483,7 +488,10 @@ function AccountDetail() {
       <Link to="/platform" className="btn ghost plat-back">Back to accounts</Link>
       <div className="row between plat-head">
         <h1 style={{ fontSize: 22 }} className="wrap-any">{account.name}</h1>
-        <Button onClick={() => setDlg(true)} disabled={account.status !== 'active'}>View as support</Button>
+        <div className="row" style={{ flexWrap: 'wrap', gap: 10 }}>
+          <Button variant="ghost" onClick={() => setInspect(true)}>Inspect &amp; Manage Records</Button>
+          <Button onClick={() => setDlg(true)} disabled={account.status !== 'active'}>View as support</Button>
+        </div>
       </div>
       <p className="muted">{account.counts.properties} properties, {account.counts.units} units, {account.counts.tenants} tenants, {account.counts.active_tenancies} active tenancies. Created {when(account.created_at)}.</p>
       <div className="plat-cols">
@@ -538,6 +546,7 @@ function AccountDetail() {
         </div>
       </Card>
       {dlg ? <SupportDialog account={account} onClose={() => setDlg(false)} /> : null}
+      {inspect ? <RecordsDrawer account={account} onClose={() => setInspect(false)} /> : null}
       {delDlg ? <DeleteDialog account={account} onClose={() => setDelDlg(false)} /> : null}
     </div>
   );

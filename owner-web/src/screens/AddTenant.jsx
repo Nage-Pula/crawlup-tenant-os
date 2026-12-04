@@ -13,6 +13,7 @@ import Card from '../components/Card.jsx';
 import Button from '../components/Button.jsx';
 import Field from '../components/Field.jsx';
 import Icon from '../components/Icon.jsx';
+import { looksLikeNumber, NUMBER_NAME } from '../lib/tenantName.js';
 import ScanDrop, { LowConfidence, SCAN_DOWN, SCAN_UNREAD } from '../components/ScanDrop.jsx';
 
 const ID_TYPES = [
@@ -87,6 +88,7 @@ export default function AddTenant() {
     e.preventDefault();
     const next = {};
     if (!form.name.trim()) next.name = 'Enter the tenant name.';
+    else if (looksLikeNumber(form.name)) next.name = NUMBER_NAME;
     if (!normalizePhone(form.phone)) next.phone = PHONE_MESSAGE;
     if (form.email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(form.email.trim())) next.email = 'Enter a valid email address or leave it empty.';
     if (form.idType && !/^[A-Za-z0-9]{4}$/.test(form.last4.trim())) next.id_last4 = 'Enter exactly the last 4 characters of the ID.';
@@ -117,7 +119,7 @@ export default function AddTenant() {
               {scanNote ? <p className="inline-note scan-note" role="note" data-testid="scan-note">{scanNote}</p> : null}
               <LowConfidence confidence={scanConf} />
             </div>
-            <Field label="Full name" error={errors.name} value={form.name} onChange={set('name')} autoComplete="off" maxLength={120} />
+            <Field label="Full name" error={errors.name || (looksLikeNumber(form.name) ? NUMBER_NAME : undefined)} value={form.name} onChange={set('name')} autoComplete="off" maxLength={120} />
             <Field label="Mobile number" error={errors.phone}>
               {(p) => (
                 <div className="phone-row">

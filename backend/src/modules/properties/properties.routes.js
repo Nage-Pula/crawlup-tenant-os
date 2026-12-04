@@ -6,8 +6,21 @@ const { requireAuth } = require('../../middleware/requireAuth');
 const { requireRole } = require('../../middleware/requireRole');
 
 const rate = require('../ratecard/ratecard.controller');
+const purge = require('../purge/purge.service');
+const { contextFromRequest } = require('../audit/audit.service');
 
 const router = createRouter();
+
+// DELETE ...?cascade=true removes the property, floor, room or bed together with its tenancies, payments and charges (OWNER only, the
+// staff get 403). Without it the old rule stands: a unit with tenancy history is refused with a 409.
+const cascade = (kind, param) => async (req, res, next) => {
+  if (req.query.cascade !== 'true') return next();
+  if (req.context.role !== 'owner') return res.status(403).json({ error: 'forbidden' });
+  try { return res.json(await purge.hostDelete(req.context.ownerAccountId, kind, req.params[param], req.body, contextFromRequest(req), { cascade: true })); } catch (err) {
+    if (err.status && err.publicMessage) return res.status(err.status).json({ error: err.publicMessage, ...(err.extra || {}) });
+    return next(err);
+  }
+};
 
 router.use(requireAuth, requireRole('owner', 'staff'));
 
@@ -34,7 +47,7 @@ function ownerForStatus(req, res, next) {
   return next();
 }
 router.patch('/properties/:propertyId',                 ownerForStatus, ctrl.updateProperty);
-router.delete('/properties/:propertyId',                requireRole('owner'), ctrl.deleteProperty);
+router.delete('/properties/:propertyId',                requireRole('owner'), cascade('property', 'propertyId'), ctrl.deleteProperty);
 router.post('/properties/:propertyId/buildings',        ctrl.createBuilding);
 router.get('/properties/:propertyId/buildings',         ctrl.listBuildings);
 router.post('/properties/:propertyId/meter-groups',     ctrl.createMeterGroup);
@@ -46,7 +59,7 @@ router.post('/buildings/:buildingId/floors',            ctrl.createFloor);
 router.get('/buildings/:buildingId/floors',             ctrl.listFloors);
 
 router.patch('/floors/:floorId',                        ctrl.updateFloor);
-router.delete('/floors/:floorId',                       ctrl.deleteFloor);
+router.delete('/floors/:floorId',                       cascade('floor', 'floorId'), ctrl.deleteFloor);
 router.post('/floors/:floorId/rooms',                   ctrl.createRoom);
 router.get('/floors/:floorId/rooms',                    ctrl.listRooms);
 
@@ -55,11 +68,11 @@ router.delete('/meter-groups/:meterGroupId',            ctrl.deleteMeterGroup);
 
 router.get('/rooms/:roomId',                            ctrl.getRoom);
 router.patch('/rooms/:roomId',                          ctrl.updateRoom);
-router.delete('/rooms/:roomId',                         ctrl.deleteRoom);
+router.delete('/rooms/:roomId',                         cascade('room', 'roomId'), ctrl.deleteRoom);
 router.post('/rooms/:roomId/beds',                      ctrl.createBed);
 router.get('/rooms/:roomId/beds',                       ctrl.listBeds);
 
 router.patch('/beds/:bedId',                            ctrl.updateBed);
-router.delete('/beds/:bedId',                           ctrl.deleteBed);
+router.delete('/beds/:bedId',                           cascade('bed', 'bedId'), ctrl.deleteBed);
 
 module.exports = router;

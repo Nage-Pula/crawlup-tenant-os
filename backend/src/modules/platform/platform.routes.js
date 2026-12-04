@@ -29,6 +29,18 @@ router.get('/accounts/:accountId', auth.requirePlatformAdmin, handle((req) => sv
 router.patch('/accounts/:accountId', auth.requirePlatformAdmin, handle((req) => svc.updateAccount(req.admin, req.params.accountId, req.body)));
 router.delete('/accounts/:accountId', auth.requirePlatformAdmin, handle((req) => require('./accountPurge.service').deleteAccount(req.admin, req.params.accountId, req.body)));
 router.get('/accounts/:accountId/delete-preview', auth.requirePlatformAdmin, handle((req) => require('./accountPurge.service').preview(req.params.accountId)));
+// Record inspector and granular delete inside ANY subscription (never the whole account). A reason of 5 to 200 characters is required and every
+// delete is written to platform_audit as platform.record_deleted. Same transactional services as the host app, so ledgers stay balanced.
+const purge = require('../purge/purge.service');
+router.get('/accounts/:accountId/records', auth.requirePlatformAdmin, handle((req) => purge.listRecords(req.admin, req.params.accountId, req.query)));
+const platformDel = (path, op, param) => router.delete(path, auth.requirePlatformAdmin, handle((req) => purge.platformDelete(req.admin, req.params.accountId, op, req.params[param], req.body)));
+platformDel('/accounts/:accountId/properties/:propertyId', 'property', 'propertyId');
+platformDel('/accounts/:accountId/units/:unitId', 'room', 'unitId');
+platformDel('/accounts/:accountId/beds/:bedId', 'bed', 'bedId');
+platformDel('/accounts/:accountId/tenants/:tenantId', 'tenant', 'tenantId');
+platformDel('/accounts/:accountId/payments/:paymentId', 'payment', 'paymentId');
+platformDel('/accounts/:accountId/bills/:billId', 'bill', 'billId');
+platformDel('/accounts/:accountId/tickets/:ticketId', 'ticket', 'ticketId');
 router.get('/logs', auth.requirePlatformAdmin, handle((req) => require('./platformLogs.service').listLogs(req.admin, req.query)));
 router.post('/accounts/:accountId/impersonate', auth.requirePlatformAdmin, handle((req) => svc.startImpersonation(req.admin, req.params.accountId, req.body), 201));
 router.get('/audit', auth.requirePlatformAdmin, handle((req) => svc.listAudit(req.admin, req.query)));

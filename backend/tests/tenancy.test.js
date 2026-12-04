@@ -131,9 +131,12 @@ describe('tenants', () => {
     await w.o.post(`/tenancies/${tn.public_id}/end`, { end_date: '2026-03-15' });
   });
 
-  it('there is no way to delete a tenant', async () => {
+  it('only the owner can delete a tenant (the audited record deletion), staff get 403', async () => {
     const t = await makeTenant(w.o);
-    assert.equal((await w.o.del(`/tenants/${t.public_id}`)).status, 404);
+    assert.equal((await w.s.del(`/tenants/${t.public_id}`)).status, 403);
+    assert.equal((await w.o.get(`/tenants/${t.public_id}`)).status, 200);
+    assert.equal((await w.o.del(`/tenants/${t.public_id}`)).status, 200);
+    assert.equal((await w.o.get(`/tenants/${t.public_id}`)).status, 404);
   });
 
   it('shows the current tenancy, dues and credit on the detail', async () => {

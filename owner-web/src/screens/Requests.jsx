@@ -3,6 +3,10 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createTicket, getRequest, listRequests, replyRequest, setRequestStatus } from '../api/requests.js';
 import { listTenants } from '../api/rent.js';
 import { getBlob } from '../api/client.js';
+import { useAuth } from '../state/AuthContext.jsx';
+import Icon from '../components/Icon.jsx';
+import DeleteRecordDialog from '../components/DeleteRecord.jsx';
+import { deleteTicket } from '../api/records.js';
 import { useSelectedProperty } from '../state/useSelectedProperty.js';
 import { formatIstDay, formatIstTime } from '../lib/datetime.js';
 import { PRIORITIES, slaPill } from '../lib/ticket.js';
@@ -119,8 +123,11 @@ function NewTicket({ scope, onDone, onCancel }) {
   );
 }
 
-function Detail({ id, now }) {
+function Detail({ id, now, onGone }) {
   const qc = useQueryClient();
+  const { user } = useAuth();
+  const owner = Boolean(user && user.role === 'owner');
+  const [deleting, setDeleting] = useState(false);
   const query = useQuery({ queryKey: ['request', id], queryFn: () => getRequest(id), refetchInterval: 15000 });
   const [text, setText] = useState('');
   const [note, setNote] = useState('');
@@ -170,6 +177,13 @@ function Detail({ id, now }) {
         ))}
       </ChipRow>
       {error ? <span className="field-error" role="alert">{error}</span> : null}
+      {owner ? <button type="button" className="del-link" onClick={() => setDeleting(true)}><Icon name="trash" size={16} />Delete ticket</button> : null}
+      {deleting ? (
+        <DeleteRecordDialog title={`Delete ticket ${r.ticket_code}?`} confirmLabel="Delete ticket" onClose={(done) => { setDeleting(false); if (done && onGone) onGone(); }}
+          run={async (reason) => { await deleteTicket(id, reason); refresh(); }}>
+          <p>The ticket and its {r.message_count} {r.message_count === 1 ? 'message' : 'messages'} are removed for good, also from the tenant's app. To keep the history, close it instead.</p>
+        </DeleteRecordDialog>
+      ) : null}
     </section>
   );
 }
@@ -201,7 +215,7 @@ export default function Requests() {
             </button>
           ))}
         </div>
-        {openId ? <Detail key={openId} id={openId} now={now} /> : null}
+        {openId ? <Detail key={openId} id={openId} now={now} onGone={() => setOpenId(null)} /> : null}
       </div>
     </AppShell>
   );

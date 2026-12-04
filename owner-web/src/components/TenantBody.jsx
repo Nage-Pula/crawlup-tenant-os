@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { addExtra, addOccupant, archiveTenant, getTenancy, getTenant, removeOccupant, restoreTenant, retryOpeningBalance, sendReminder, stopExtra } from '../api/rent.js';
 import { useAuth } from '../state/AuthContext.jsx';
@@ -10,6 +10,8 @@ import { formatDay, formatMonth } from '../lib/ist.js';
 import { initials } from '../lib/initials.js';
 import { kindLabel, methodLabel, reminderText, whatsappUrl } from '../lib/receipt.js';
 import { isWholeUnit } from '../lib/units.js';
+import DeleteRecordDialog from './DeleteRecord.jsx';
+import { deleteCharge, deletePayment, deleteTenancy, deleteTenant, previewDeleteTenancy, previewDeleteTenant } from '../api/records.js';
 import { gstLabel } from '../lib/propertyConfig.js';
 import { TYPE_LABEL } from '../lib/utilities.js';
 import BillFile from './BillFile.jsx';
@@ -92,7 +94,9 @@ function OpeningPending({ tenancy, canEdit }) {
   );
 }
 
-function Ledger({ tenancy }) {
+function Ledger({ tenancy, owner = false }) {
+  const refresh = useRefreshMoney();
+  const [removing, setRemoving] = useState(null);
   const charges = tenancy.ledger.charges;
   return (
     <Card title="Rent and charges">
@@ -118,16 +122,25 @@ function Ledger({ tenancy }) {
                   <span className="s">{formatPaise(c.outstanding_paise)} left</span>
                 ) : null}
                 {c.kind === 'utility' && c.utility && c.utility.has_file ? <BillFile billId={c.utility.bill_id} label="View the bill" className="small ledger-file" /> : null}
+                {owner && c.kind === 'opening' ? <button type="button" className="del-link" onClick={() => setRemoving(c)}><Icon name="trash" size={16} />Delete charge</button> : null}
               </div>
             </div>
           ))}
         </div>
       )}
+      {removing ? (
+        <DeleteRecordDialog title="Delete this charge?" confirmLabel="Delete charge" onClose={(done) => { setRemoving(null); if (done) refresh(); }}
+          run={async (reason) => { await deleteCharge(removing.public_id, reason); await refresh(); }}>
+          <p>The {formatPaise(removing.amount_paise)} opening balance of {formatMonth(removing.period_start)} is removed. Any payment already put on it goes back to advance credit, and the amount due is worked out again straight away.</p>
+        </DeleteRecordDialog>
+      ) : null}
     </Card>
   );
 }
 
-function Payments({ tenancy }) {
+function Payments({ tenancy, owner = false }) {
+  const refresh = useRefreshMoney();
+  const [removing, setRemoving] = useState(null);
   const list = tenancy.ledger.payments;
   return (
     <Card title="Payments">
@@ -136,19 +149,28 @@ function Payments({ tenancy }) {
       ) : (
         <div className="stack" style={{ gap: 0 }}>
           {list.map((p) => (
-            <Link key={p.public_id} to={`/payments/${p.public_id}`} className="list-row pay-row">
-              <div className="grow">
-                <span className="t">{kindLabel(p.kind)}, receipt {p.receipt_no}</span>
-                <span className="s">{formatDay(p.paid_on)}, {methodLabel(p.method)}</span>
-              </div>
-              <div className="stack" style={{ gap: 4, alignItems: 'flex-end', flex: 'none' }}>
-                <span className="num amt">{formatPaise(p.amount_paise)}</span>
-                {p.status === 'reversed' ? <Badge tone="overdue">Reversed</Badge> : null}
-              </div>
-            </Link>
+            <div key={p.public_id} className="pay-row-wrap">
+              <Link to={`/payments/${p.public_id}`} className="list-row pay-row">
+                <div className="grow">
+                  <span className="t">{kindLabel(p.kind)}, receipt {p.receipt_no}</span>
+                  <span className="s">{formatDay(p.paid_on)}, {methodLabel(p.method)}</span>
+                </div>
+                <div className="stack" style={{ gap: 4, alignItems: 'flex-end', flex: 'none' }}>
+                  <span className="num amt">{formatPaise(p.amount_paise)}</span>
+                  {p.status === 'reversed' ? <Badge tone="overdue">Reversed</Badge> : null}
+                </div>
+              </Link>
+              {owner ? <button type="button" className="del-link" onClick={() => setRemoving(p)}><Icon name="trash" size={16} />Delete / undo payment</button> : null}
+            </div>
           ))}
         </div>
       )}
+      {removing ? (
+        <DeleteRecordDialog title="Delete this payment?" confirmLabel="Delete payment" onClose={(done) => { setRemoving(null); if (done) refresh(); }}
+          run={async (reason) => { await deletePayment(removing.public_id, reason); await refresh(); }}>
+          <p>Receipt {removing.receipt_no} of {formatPaise(removing.amount_paise)} is removed for good. The bills it paid are unpaid again and the amount due is restored straight away. Use this for a payment typed in by mistake. If the money really came and went, reverse it instead and keep the receipt.</p>
+        </DeleteRecordDialog>
+      ) : null}
     </Card>
   );
 }
@@ -308,6 +330,8 @@ export default function TenantBody({ tenantId }) {
   const ty = tenancyQuery.data ? tenancyQuery.data.tenancy : null;
   const upi = useUpi(ty ? ty.property.public_id : null);
   const [archiveError, setArchiveError] = useState('');
+  const navigate = useNavigate();
+  const [removing, setRemoving] = useState(null); // 'tenant' | 'tenancy'
   const archive = useMutation({
     mutationFn: (archived) => (archived ? archiveTenant(tenantId) : restoreTenant(tenantId)),
     onSuccess: async () => { setArchiveError(''); await refresh(); },
@@ -377,8 +401,8 @@ export default function TenantBody({ tenantId }) {
           {open ? <PayLinkCard tenant={tenant} tenancy={ty} owedPaise={owes} /> : null}
 
           <OpeningPending tenancy={ty} canEdit />
-          <Ledger tenancy={ty} />
-          <Payments tenancy={ty} />
+          <Ledger tenancy={ty} owner={owner} />
+          <Payments tenancy={ty} owner={owner} />
           {isWholeUnit({ rent_basis: ty.unit.rent_basis }) && open ? <Occupants tenancy={ty} canEdit /> : null}
           {open ? <Extras tenancy={ty} canEdit /> : null}
         </>
@@ -397,7 +421,23 @@ export default function TenantBody({ tenantId }) {
           ) : (
             <Button variant="ghost" onClick={() => archive.mutate(false)} disabled={archive.isPending}>Restore tenant</Button>
           )}
+          {ty ? <Button variant="ghost" className="del-btn" onClick={() => setRemoving('tenancy')}><Icon name="trash" size={18} />Delete this tenancy</Button> : null}
+          <Button variant="ghost" className="del-btn" onClick={() => setRemoving('tenant')}><Icon name="trash" size={18} />Delete tenant</Button>
         </div>
+      ) : null}
+      {removing === 'tenant' ? (
+        <DeleteRecordDialog title={`Delete ${tenant.name}?`} confirmLabel="Delete tenant" previewKey={['tenant', tenantId]} loadPreview={() => previewDeleteTenant(tenantId)}
+          onClose={(done) => { setRemoving(null); if (done) navigate('/tenants', { replace: true }); }}
+          run={async (reason) => { await deleteTenant(tenantId, reason); await refresh(); }}>
+          <p>This removes the tenant for good, with everything below. The flat, room or bed becomes vacant again and the tenant app login is switched off. It cannot be undone. To keep the history, archive the tenant instead.</p>
+        </DeleteRecordDialog>
+      ) : null}
+      {removing === 'tenancy' && ty ? (
+        <DeleteRecordDialog title="Delete this tenancy?" confirmLabel="Delete tenancy" previewKey={['tenancy', ty.public_id]} loadPreview={() => previewDeleteTenancy(ty.public_id)}
+          onClose={(done) => { setRemoving(null); if (done) refresh(); }}
+          run={async (reason) => { await deleteTenancy(ty.public_id, reason); await refresh(); }}>
+          <p>This removes the tenancy of {tenant.name} with its rent, payments and tickets, and the unit becomes vacant. The tenant stays on your list. It cannot be undone.</p>
+        </DeleteRecordDialog>
       ) : null}
     </div>
   );

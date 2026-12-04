@@ -17,6 +17,8 @@ import Icon from '../components/Icon.jsx';
 import EmptyState from '../components/EmptyState.jsx';
 import ErrorState from '../components/ErrorState.jsx';
 import { ScreenSkeleton } from '../components/Spinner.jsx';
+import DeleteRecordDialog from '../components/DeleteRecord.jsx';
+import { deletePayment } from '../api/records.js';
 
 const WHAT_CHANGES = {
   rent: 'The bills this payment paid become unpaid again, and any advance it made is taken back. The receipt stays on the books, marked Reversed.',
@@ -28,6 +30,7 @@ const WHAT_CHANGES = {
 export default function Receipt() {
   const { id } = useParams();
   const navigate = useNavigate();
+  const [deleting, setDeleting] = useState(false);
   const { user } = useAuth();
   const owner = Boolean(user && user.role === 'owner');
   const refresh = useRefreshMoney();
@@ -140,6 +143,14 @@ export default function Receipt() {
           ) : (
             <Button variant="danger" onClick={() => setReversing(true)}>Reverse this payment</Button>
           )
+        ) : null}
+
+        {owner ? <Button variant="ghost" className="del-btn" onClick={() => setDeleting(true)}><Icon name="trash" size={18} />Delete / undo payment</Button> : null}
+        {deleting ? (
+          <DeleteRecordDialog title="Delete this payment?" confirmLabel="Delete payment" onClose={(done) => { setDeleting(false); if (done) navigate(-1); }}
+            run={async (why) => { await deletePayment(id, why); await refresh(); }}>
+            <p>Receipt {p.receipt_no} of {formatPaise(p.amount_paise)} is removed for good and the amount due is restored straight away. Use this for a payment recorded by mistake. If the money really came and was returned, reverse it instead so the receipt stays on the books.</p>
+          </DeleteRecordDialog>
         ) : null}
       </div>
     </AppShell>

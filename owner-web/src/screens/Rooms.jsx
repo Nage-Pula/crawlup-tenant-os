@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-do
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { addBuilding, addFloor, deleteBuilding, deleteFloor, deleteRoom, updateBed, updateBuilding, updateFloor, updateRoom } from '../api/properties.js';
 import { ActionSheet, ConfirmDialog, Dialog, NameDialog } from '../components/Dialog.jsx';
+import { DeleteStructureDialog } from '../components/DeleteRecord.jsx';
 import { useSelectedProperty } from '../state/useSelectedProperty.js';
 import { formatPaise } from '../lib/money.js';
 import { flatDetailsText } from '../lib/terms.js';
@@ -135,17 +136,18 @@ function UnitManage({ room, propertyId, bedBased }) {
         </ConfirmDialog>
       ) : null}
       {step === 'delete' ? (
-        <ConfirmDialog
+        <DeleteStructureDialog
+          kind="room" id={room.public_id} name={label}
           title={`Delete ${label}?`}
           confirmLabel="Delete"
-          danger
-          onConfirm={async () => { await deleteRoom(room.public_id); await refresh(); }}
-          onCancel={() => setStep(null)}
+          plain={() => deleteRoom(room.public_id)}
+          onDeleted={() => refresh()}
+          onClose={() => setStep(null)}
           fallback={inactive ? null : { when: (err) => err.status === 409 && /inactive/.test(err.message), label: 'Mark inactive instead', run: () => setStatus('inactive') }}
         >
           <p>This deletes {label}{bedBased ? ` and its ${bedCount} ${bedCount === 1 ? (room.rent_basis === 'per_desk' ? 'desk' : 'bed') : (room.rent_basis === 'per_desk' ? 'desks' : 'beds')}` : ''}. This can not be undone.</p>
-          <p className="muted" style={{ fontSize: 14 }}>A unit that has ever had a tenant can not be deleted. Mark it inactive instead.</p>
-        </ConfirmDialog>
+          <p className="muted" style={{ fontSize: 14 }}>If a tenant has ever lived here, the owner is offered to delete it with its tenancies and payments, or to mark it inactive instead.</p>
+        </DeleteStructureDialog>
       ) : null}
     </>
   );
@@ -336,10 +338,11 @@ function FloorManage({ building, buildings, floor, propertyId, onPickBuilding, o
         <NameDialog title="Rename building" label="Building name" initial={building.name} onCancel={close} onSubmit={async (v) => { await updateBuilding(building.public_id, { name: v }); await refresh(); }} />
       ) : null}
       {step === 'deleteFloor' && floor ? (
-        <ConfirmDialog title={`Delete floor ${floor.label}?`} confirmLabel="Delete floor" danger onCancel={close} onConfirm={async () => { await deleteFloor(floor.public_id); await refresh(); onFloorGone(); }}>
+        <DeleteStructureDialog kind="floor" id={floor.public_id} name={`floor ${floor.label}`} title={`Delete floor ${floor.label}?`} confirmLabel="Delete floor" onClose={close}
+          plain={() => deleteFloor(floor.public_id)} onDeleted={async () => { await refresh(); onFloorGone(); }}>
           <p>This deletes the floor{unitsOnFloor > 0 ? ` and its ${unitsOnFloor} ${unitsOnFloor === 1 ? 'unit' : 'units'}` : ''}. This can not be undone.</p>
-          <p className="muted" style={{ fontSize: 14 }}>A floor where a tenant has ever lived can not be deleted. Mark its units inactive instead.</p>
-        </ConfirmDialog>
+          <p className="muted" style={{ fontSize: 14 }}>If a tenant has ever lived on this floor, the owner is offered to delete it with the tenancies and payments, or you can mark its units inactive instead.</p>
+        </DeleteStructureDialog>
       ) : null}
       {step === 'deleteBuilding' && building ? (
         <ConfirmDialog title={`Delete building ${building.name}?`} confirmLabel="Delete building" danger onCancel={close} onConfirm={async () => { await deleteBuilding(building.public_id); await refresh(); onBuildingGone(); }}>

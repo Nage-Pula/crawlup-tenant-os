@@ -6,6 +6,9 @@ import { approveSubmission, fetchScreenshot, listSubmissions, rejectSubmission }
 import { scanPayment } from '../api/ocr.js';
 import { useSelectedProperty } from '../state/useSelectedProperty.js';
 import { useRefreshMoney } from '../state/useMoney.js';
+import { useAuth } from '../state/AuthContext.jsx';
+import DeleteRecordDialog from '../components/DeleteRecord.jsx';
+import { deleteSubmission } from '../api/records.js';
 import { formatPaise, paiseToInput, parseRupees } from '../lib/money.js';
 import { formatIstDay, formatIstTime } from '../lib/datetime.js';
 import AppShell from '../components/AppShell.jsx';
@@ -205,6 +208,10 @@ function Decide({ sub }) {
 
 function SubmissionCard({ sub, showProperty }) {
   const waiting = sub.status === 'pending_verification';
+  const { user } = useAuth();
+  const owner = Boolean(user && user.role === 'owner');
+  const refresh = useRefreshMoney();
+  const [deleting, setDeleting] = useState(false);
   return (
     <Card className="verify-card">
       <div className="stack">
@@ -236,6 +243,13 @@ function SubmissionCard({ sub, showProperty }) {
             {sub.reject_reason ? <span className="wrap-any" style={{ fontSize: 14 }}>{sub.reject_reason}</span> : null}
           </div>
         )}
+        {owner ? <button type="button" className="del-link" onClick={() => setDeleting(true)}><Icon name="trash" size={16} />{sub.status === 'verified' ? 'Delete claim and undo payment' : 'Delete claim'}</button> : null}
+        {deleting ? (
+          <DeleteRecordDialog title="Delete this payment claim?" confirmLabel="Delete claim" onClose={(done) => { setDeleting(false); if (done) refresh(); }}
+            run={async (reason) => { await deleteSubmission(sub.public_id, reason); await refresh(); }}>
+            <p>{sub.status === 'verified' ? `The payment it made (${formatPaise(sub.amount_paise)}) is removed with it and the amount due is restored straight away.` : 'The claim is removed from the list. No money changes.'} It cannot be undone.</p>
+          </DeleteRecordDialog>
+        ) : null}
       </div>
     </Card>
   );
