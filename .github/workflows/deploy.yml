@@ -57,7 +57,9 @@ jobs:
             tests/room_bus.test.js \
             tests/sprint1.test.js \
             tests/sprint2.test.js \
-            tests/sprint3.test.js
+            tests/sprint3.test.js \
+            tests/no_store.test.js \
+            tests/rate_limits.test.js
       - name: Owner web build
         working-directory: owner-web
         run: |
