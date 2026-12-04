@@ -140,6 +140,7 @@ describe('the database and the trail', () => {
     webhook_event: 'one row per delivered provider event so a redelivery is ignored, never returned (used by brick P2)',
     system_runtime_setting: 'the settings vault, one row per setting key (the key is the identity), served only to platform admins as a masked list',
     rent_reminder_log: 'one row per tenancy and IST day (unique on both), the idempotency record of the reminder job, never returned',
+    rent_reminder_slot: 'one row per tenancy, due date and reminder slot (unique on the three), the idempotency record of the reminder schedule and when the tenant wrote back, never returned',
     whatsapp_last_inbound: 'when each phone last wrote to the business number (the phone is the key), only read by the ticket alert code to pick free text over a template',
     room_asset_event: 'a line of the compact hand off history of a shared item, returned only inside the item (latest 5)',
     room_member_status: 'one row per roommate (keyed by room and tenant), returned only as their coarse status inside the room',

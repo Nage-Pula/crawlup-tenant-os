@@ -315,7 +315,7 @@ Each timer starts `crawlup-job@<job>.service`, which runs `node src/jobs/run.js 
 | `import_cleanup` | daily 22:15 | 03:45 | removes draft imports older than 7 days |
 | `px_cleanup` | daily 03:45 | 09:15 | prunes product analytics rows older than 180 days |
 | `utility_fixed_bills` | daily 18:50 | 00:20 | makes each month's fixed utility bill once |
-| `rent_reminders` | daily 03:30 | **09:00** | WhatsApp rent reminders (no catch up after downtime, by design) |
+| `rent_reminders` | **hourly, minute 35 UTC** | hourly | Automatic rent reminders from each host's schedule (Account > Rent reminders). Must run hourly, not daily. No catch up after downtime, by design |
 | `db_backup` | daily 20:30 | 02:00 | **optional**, see below |
 
 - [ ] (on the server) Install the service (its three placeholders are filled in here) and the seven timers, enable and start them:

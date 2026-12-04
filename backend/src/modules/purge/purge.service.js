@@ -230,6 +230,7 @@ async function purgeTenancyRows(conn, owner, t, keys) {
   await conn.query('DELETE m FROM `tenant_request_message` m JOIN `tenant_request` q ON q.id = m.request_id WHERE q.`tenancy_id` = ? AND q.`owner_account_id` = ?', [tid, owner]);
   await conn.query('DELETE FROM `tenant_request` WHERE `tenancy_id` = ? AND `owner_account_id` = ?', [tid, owner]);
   await conn.query('DELETE FROM `rent_reminder_log` WHERE `tenancy_id` = ?', [tid]);
+  await conn.query('DELETE FROM `rent_reminder_slot` WHERE `tenancy_id` = ?', [tid]);
   await conn.query('DELETE FROM `tenancy` WHERE `id` = ? AND `owner_account_id` = ?', [tid, owner]);
   // The unit is free again. A whole unit is vacant by having no tenancy; a bed also has a stored status, set back unless someone else holds it.
   if (t.bed_id) {

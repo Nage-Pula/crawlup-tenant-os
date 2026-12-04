@@ -9,6 +9,8 @@ const API = '/api/v1';
 
 after(f.closeAll);
 
+const DEFAULT_REMINDERS = { enabled: true, pre_days: [3, 1], due_count: 4, after_daily: false };
+
 describe('the shared VPA rule', () => {
   const fail = (message) => new Error(message);
   it('trims, accepts name@bank up to 100 characters, and clears on null or empty', () => {
@@ -58,7 +60,7 @@ describe('account me: read and change the default UPI details', () => {
   it('the owner gets the basics plus both UPI fields, null until set', async () => {
     const res = await get();
     assert.equal(res.status, 200);
-    assert.deepEqual(res.body, { account: { public_id: owner.accountPublicId, name: 'Upi Co', plan: 'trial', status: 'active', default_upi_vpa: null, payee_name: null, allow_tenant_edit: false } });
+    assert.deepEqual(res.body, { account: { public_id: owner.accountPublicId, name: 'Upi Co', plan: 'trial', status: 'active', default_upi_vpa: null, payee_name: null, allow_tenant_edit: false, reminders: DEFAULT_REMINDERS } });
   });
 
   it('staff and tenants get the basics only, never the UPI fields', async () => {
@@ -78,7 +80,7 @@ describe('account me: read and change the default UPI details', () => {
   it('PATCH stores trimmed values, returns the account and GET agrees', async () => {
     const res = await patch({ default_upi_vpa: '  rent.owner@okicici ', payee_name: '  Sri Lakshmi PG  ' });
     assert.equal(res.status, 200);
-    assert.deepEqual(res.body, { account: { public_id: owner.accountPublicId, name: 'Upi Co', plan: 'trial', status: 'active', default_upi_vpa: 'rent.owner@okicici', payee_name: 'Sri Lakshmi PG', allow_tenant_edit: false } });
+    assert.deepEqual(res.body, { account: { public_id: owner.accountPublicId, name: 'Upi Co', plan: 'trial', status: 'active', default_upi_vpa: 'rent.owner@okicici', payee_name: 'Sri Lakshmi PG', allow_tenant_edit: false, reminders: DEFAULT_REMINDERS } });
     assert.deepEqual((await get()).body, res.body);
     const one = await patch({ payee_name: 'Only The Payee' });
     assert.equal(one.body.account.default_upi_vpa, 'rent.owner@okicici', 'a field that is not sent stays');
@@ -175,5 +177,16 @@ describe('account me: read and change the default UPI details', () => {
     const activity = await f.http().get(`${API}/activity?limit=100`).set(headers);
     assert.ok(!JSON.stringify(activity.body).includes('audit.secret'));
     assert.ok(activity.body.items.some((i) => i.action === 'account.update' && i.entity_type === 'owner_account'));
+  });
+
+  it('the owner sets the days before, the count in the 72 hours and the daily nudge, and bad values are refused', async () => {
+    const ok = await patch({ reminder_pre_days: [5, 2], reminder_due_count: 6, reminder_after_daily: true, reminder_enabled: true });
+    assert.equal(ok.status, 200, JSON.stringify(ok.body));
+    assert.deepEqual(ok.body.account.reminders, { enabled: true, pre_days: [5, 2], due_count: 6, after_daily: true });
+    assert.deepEqual((await patch({ reminder_pre_days: [] })).body.account.reminders.pre_days, []);
+    for (const bad of [{ reminder_pre_days: [1, 3] }, { reminder_pre_days: [3, 3] }, { reminder_pre_days: [0] }, { reminder_pre_days: [31] }, { reminder_pre_days: [4, 3, 2, 1] }, { reminder_pre_days: '3,1' }, { reminder_due_count: 7 }, { reminder_due_count: -1 }, { reminder_due_count: 2.5 }, { reminder_enabled: 'yes' }]) {
+      assert.equal((await patch(bad)).status, 400, JSON.stringify(bad));
+    }
+    await patch({ reminder_pre_days: [3, 1], reminder_due_count: 4, reminder_after_daily: false });
   });
 });

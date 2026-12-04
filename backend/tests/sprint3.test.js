@@ -597,15 +597,15 @@ describe('Payment link button: bill details from the Tenant Services number, UPI
     await closeWindow(phone);
     const before = (await w.o.post(`/tenancies/${ten.public_id}/pay-requests`, {}));
     assert.equal(before.body.sent, false); assert.equal(before.body.reason, 'no_template');
-    process.env.WHATSAPP_PAY_REQUEST_TEMPLATE_NAME = 'crawlup_pay_request_v1';
+    process.env.WHATSAPP_PAY_REQUEST_TEMPLATE_NAME = 'crawlup_pay_request_v2';
     let payload;
     try {
       wire = [];
       const r = must(await w.o.post(`/tenancies/${ten.public_id}/pay-requests`, { amount_paise: 250000 }), 200).body;
       assert.equal(r.sent, true); assert.equal(r.mode, 'template');
       const tpl = sentTo(phone)[0];
-      assert.equal(tpl.template.name, 'crawlup_pay_request_v1');
-      assert.equal(tpl.template.components[0].parameters.length, 4);
+      assert.equal(tpl.template.name, 'crawlup_pay_request_v2');
+      assert.equal(tpl.template.components[0].parameters.length, 5);
       const q = tpl.template.components.find((c) => c.sub_type === 'quick_reply');
       payload = q.parameters[0].payload;
       assert.match(payload, /^payreq:/);
@@ -613,7 +613,7 @@ describe('Payment link button: bill details from the Tenant Services number, UPI
     } finally { delete process.env.WHATSAPP_PAY_REQUEST_TEMPLATE_NAME; }
     const out = await tap({ type: 'button', button: { text: 'Please Pay', payload } });
     assert.equal(out.length, 1);
-    assert.match(out[0].interactive.body.text, /Pay Rs 2500\.00/);
+    assert.match(out[0].interactive.body.text, /pay Rs 2500\.00/);
     assert.match(out[0].interactive.body.text, /rent\.owner@okicici/);
     // the same words typed by a stranger get nothing
     wire = [];

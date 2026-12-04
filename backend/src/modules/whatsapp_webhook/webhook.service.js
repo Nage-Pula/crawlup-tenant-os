@@ -9,6 +9,7 @@ const pool = require('../../db/pool');
 const bot = require('../whatsapp_bot/bot.service');
 const access = require('../tenantapp/access.service');
 const payRequest = require('../tenantapp/payRequest.service');
+const reminderSchedule = require('../tenancy/reminderSchedule.service');
 
 const STATUSES = ['sent', 'delivered', 'read', 'failed', 'deleted', 'warning'];
 
@@ -93,7 +94,7 @@ function processPayload(body) {
         const value = change && change.value;
         if (!value || typeof value !== 'object') continue;
         for (const s of (Array.isArray(value.statuses) ? value.statuses : [])) if (s && typeof s === 'object') logStatus(s);
-        for (const m of (Array.isArray(value.messages) ? value.messages : [])) { logInbound(m); work.push(noteInbound(m).then(() => access.handleLoginDetailsTap(m)).then((handled) => (handled ? true : payRequest.handlePayTap(m))).then((handled) => (handled ? undefined : bot.handleInbound(m)))); }
+        for (const m of (Array.isArray(value.messages) ? value.messages : [])) { logInbound(m); work.push(noteInbound(m).then(() => reminderSchedule.noteTenantReply(m)).then(() => access.handleLoginDetailsTap(m)).then((handled) => (handled ? true : payRequest.handlePayTap(m))).then((handled) => (handled ? undefined : bot.handleInbound(m)))); }
       }
     }
   } catch (err) {

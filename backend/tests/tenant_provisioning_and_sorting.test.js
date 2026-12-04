@@ -212,7 +212,7 @@ describe('WhatsApp system template sync', () => {
   it('is owner only, submits the two UTILITY templates once with their buttons, saves their names, and is safe to press again', async () => {
     assert.equal((await w.s.post('/whatsapp/sync-system-templates', {})).status, 403);
     const first = must(await w.o.post('/whatsapp/sync-system-templates', {}), 200).body;
-    assert.deepEqual(first.results.map((r) => [r.name, r.existed]), [['crawlup_residency_portal_v2', false], ['crawlup_pay_request_v1', false], ['crawlup_rent_due_v1', false]]);
+    assert.deepEqual(first.results.map((r) => [r.name, r.existed]), [['crawlup_residency_portal_v2', false], ['crawlup_pay_request_v2', false], ['crawlup_rent_due_v1', false]]);
     const posts = metaCalls.filter((c) => c.method === 'POST');
     assert.equal(posts.length, 3);
     const invite = posts.find((p) => p.body.name === 'crawlup_residency_portal_v2').body;

@@ -153,12 +153,12 @@ function sendRentDueTemplate(phoneE164, d, ctx) {
   return sendUtility('whatsapp.rent_due_send_failed', name, phoneE164, [d.tenantName, d.amountFormatted, d.unitLabel, d.propertyName], ctx, d.payToken);
 }
 
-// crawlup_pay_request_v1 (UTILITY, quick reply "Please Pay", no UPI id in it): {{1}} name, {{2}} amount, {{3}} unit, {{4}} property. The tap comes back with
+// crawlup_pay_request_v2 (UTILITY, quick reply "Please Pay", no UPI id in it): {{1}} name, {{2}} one friendly lead sentence, {{3}} amount, {{4}} unit, {{5}} property. The tap comes back with
 // `payload`, and the webhook then answers with the UPI id and the pay page. { skipped: 'no_template' } until the Sync button has registered it.
 function sendPayRequestTemplate(phoneE164, d, ctx) {
   const name = String(WHATSAPP.payRequestTemplate || '').trim();
   if (!name) return Promise.resolve({ sent: false, skipped: 'no_template' });
-  return sendUtility('whatsapp.pay_request_send_failed', name, phoneE164, [d.tenantName, d.amountFormatted, d.unitLabel, d.propertyName], ctx, null, d.payload);
+  return sendUtility('whatsapp.pay_request_send_failed', name, phoneE164, [d.tenantName, String(d.lead || 'Your rent is pending.').replace(/\s+/g, ' ').slice(0, 150), d.amountFormatted, d.unitLabel, d.propertyName], ctx, null, d.payload);
 }
 
 // A host's own template (WhatsApp hub). values go in the order the template's {{1}}, {{2}} ... expect; lang is the language it was approved in.

@@ -33,7 +33,7 @@ const ACCOUNT_TABLES = [
   'utility_charge_link', 'utility_bill', 'meter_reading', 'utility_account',
   'payment_submission', 'pay_link', 'payment_allocation', 'payment_reversal', 'payment',
   'vacate_notice', 'tenancy_deposit_deduction', 'rent_charge', 'tenancy_rent_change', 'tenancy_extra', 'tenancy_occupant', 'tenancy', 'tenant', 'receipt_counter',
-  'sharing_rent', 'recurring_charge_default', 'rent_reminder_log', 'property_config',
+  'sharing_rent', 'recurring_charge_default', 'rent_reminder_slot', 'rent_reminder_log', 'property_config',
   'bed', 'room', 'meter_group', 'floor', 'building', 'property',
   'px_analytics_event', 'activity_log', 'system_event_log', 'owner_registration', 'user',
 ];

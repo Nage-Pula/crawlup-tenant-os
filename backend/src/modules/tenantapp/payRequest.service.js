@@ -61,18 +61,43 @@ async function send(owner, tenancyPublicId, ctx, req) {
   if (amount <= 0) return { sent: false, reason: 'nothing_due', message: 'Nothing is due for this tenant. Enter an amount to ask for one.' };
 
   const sendCtx = req || { ownerAccountId: owner };
-  const unit = unitLabel(t.room_name, t.bed_label);
-  const payload = `${PREFIX}${publicId}:${amount}`;
-  let r = { sent: false }; let mode = 'template';
-  if (await require('./ticket.service').inWindow(t.tenant_phone)) {
-    const text = [`Hi ${firstName(t.tenant_name)}, here are your bill details for ${unit}, ${t.property_name}:`, '', ...billLines(open, total, amount), '', 'Tap Please Pay to get the payment details.'].join('\n');
-    r = await sendBotReplyButton(t.tenant_phone, { body: text, buttonId: payload, buttonTitle: 'Please Pay' }, sendCtx);
-    if (r.sent) mode = 'free';
-  }
-  if (!r.sent) r = await sendPayRequestTemplate(t.tenant_phone, { tenantName: t.tenant_name, amountFormatted: (amount / 100).toFixed(2), unitLabel: unit, propertyName: t.property_name, payload }, sendCtx);
-  if (!r.sent) return { sent: false, reason: r.skipped === 'no_template' ? 'no_template' : 'send_failed', message: r.skipped === 'no_template' ? 'The tenant is outside the 24 hour window and the Please Pay template is not registered yet. Press Sync in the WhatsApp hub, or share the link yourself.' : 'WhatsApp could not send it just now. Try again.' };
+  const r = await deliver(t, { amount, open, total, lead: 'Your host has sent you your bill details.', sendCtx, slotKey: `m${Math.floor(Date.now() / 1000).toString(36)}` });
+  if (!r.sent) return { sent: false, reason: r.reason, message: r.reason === 'no_template' ? 'The tenant is outside the 24 hour window and the Please Pay template is not registered yet. Press Sync in the WhatsApp hub, or share the link yourself.' : 'WhatsApp could not send it just now. Try again.' };
   await pool.query('UPDATE `tenancy` SET `last_reminded_at` = UTC_TIMESTAMP() WHERE `id` = ? AND `owner_account_id` = ?', [t.id, owner]);
-  return { sent: true, mode, amount_paise: amount, message: 'Sent on WhatsApp from the CrawlUP Tenant Services number.' };
+  return { sent: true, mode: r.mode, amount_paise: amount, message: 'Sent on WhatsApp from the CrawlUP Tenant Services number.' };
+}
+
+// One bill message to a tenant (t is a TENANCY_SELECT row): inside the 24 hour window a free message with a Please Pay reply button, outside it the
+// approved quick reply template. `lead` is the one friendly sentence that opens it (the schedule makes it softer or firmer). When slotKey is given the send
+// is written to rent_reminder_slot, so a reply from the tenant can be told to the host. Resolves { sent, mode, reason? }; never throws.
+async function deliver(t, { amount, open, total, lead, sendCtx, slotKey = null, dueOverride = null }) {
+  try {
+    const unit = unitLabel(t.room_name, t.bed_label);
+    const first = firstName(t.tenant_name);
+    const payload = `${PREFIX}${t.public_id}:${amount}`;
+    let r = { sent: false }; let mode = 'template';
+    if (await require('./ticket.service').inWindow(t.tenant_phone)) {
+      const text = [
+        `Hi ${first}, hope you are doing well \u{1F642} ${lead}`, '',
+        `Here are your bill details for ${unit}, ${t.property_name}:`, ...billLines(open, total, amount), '',
+        'Tap Please Pay and we will share the payment details right here. Thank you!',
+      ].join('\n');
+      r = await sendBotReplyButton(t.tenant_phone, { body: text, buttonId: payload, buttonTitle: 'Please Pay' }, sendCtx);
+      if (r.sent) mode = 'free';
+    }
+    if (!r.sent) r = await sendPayRequestTemplate(t.tenant_phone, { tenantName: t.tenant_name, lead, amountFormatted: (amount / 100).toFixed(2), unitLabel: unit, propertyName: t.property_name, payload }, sendCtx);
+    if (slotKey) {
+      const due = dueOverride || (open.length > 0 ? String(open[0].due_date instanceof Date ? open[0].due_date.toISOString() : open[0].due_date).slice(0, 10) : new Date().toISOString().slice(0, 10));
+      await pool.query(
+        'INSERT INTO `rent_reminder_slot` (`owner_account_id`, `tenancy_id`, `due_date`, `slot_key`, `status`, `mode`, `sent_at`) VALUES (?, ?, ?, ?, ?, ?, UTC_TIMESTAMP()) ON DUPLICATE KEY UPDATE `status` = VALUES(`status`), `mode` = VALUES(`mode`), `sent_at` = UTC_TIMESTAMP()',
+        [t.owner_account_id, t.id, due, slotKey, r.sent ? 'sent' : 'failed', r.sent ? mode : null]
+      ).catch(() => {});
+    }
+    if (!r.sent) return { sent: false, reason: r.skipped === 'no_template' ? 'no_template' : 'send_failed' };
+    return { sent: true, mode };
+  } catch (_e) {
+    return { sent: false, reason: 'send_failed' };
+  }
 }
 
 const isPayTap = (m) => {
@@ -116,10 +141,10 @@ async function handlePayTap(m) {
     let url = null;
     try { url = await require('../payments_p1/payLinks.service').createBotPayLink(t.owner_account_id, t.id, amount); } catch (_e) { url = null; }
     const text = [
-      `Pay Rs ${rs(amount)} for ${unit}, ${t.property_name}.`, '',
+      `Thank you, ${firstName(t.tenant_name)}! Here is how to pay Rs ${rs(amount)} for ${unit}, ${t.property_name}.`, '',
       `UPI ID: ${upi.vpa}`, upi.payee ? `Name: ${upi.payee}` : null, '',
       url ? 'Tap the button to pay with GPay, PhonePe or Paytm, or scan the QR on that page.' : 'Pay to the UPI id above with any UPI app.',
-      'After paying, send the payment screenshot here and we will tell your host.',
+      'Once you have paid, please send the payment screenshot here and we will let your host know. Thank you for being on time!',
     ].filter((x) => x !== null).join('\n');
     let r = { sent: false };
     if (url) r = await sendBotCtaUrl(phone, { body: text, buttonText: `Pay Rs ${Math.ceil(amount / 100)}`.slice(0, 20), url }, ctx);
@@ -130,4 +155,4 @@ async function handlePayTap(m) {
   return true;
 }
 
-module.exports = { send, handlePayTap, isPayTap, rupees, istToday };
+module.exports = { send, deliver, billLines, handlePayTap, isPayTap, firstName, rupees, istToday };

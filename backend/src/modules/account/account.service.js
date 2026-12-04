@@ -12,10 +12,31 @@ function accountError(status, message) {
   return err;
 }
 
-// Strict field map: only these two fields can change, everything else (name, plan, status, ids) is a 400.
+// Strict field map: only these fields can change, everything else (name, plan, status, ids) is a 400.
 // A trimmed empty string or null clears the value.
 const OWNER_FIELDS = {
   allow_tenant_edit: (val, name) => {
+    if (typeof val !== 'boolean') throw accountError(400, `${name} must be true or false`);
+    return val ? 1 : 0;
+  },
+  reminder_enabled: (val, name) => {
+    if (typeof val !== 'boolean') throw accountError(400, `${name} must be true or false`);
+    return val ? 1 : 0;
+  },
+  // Up to three whole days before the due date (1 to 30), each smaller than the one before: [3, 1] is "3 days before, then 1 day before". [] is none.
+  reminder_pre_days: (val, name) => {
+    if (!Array.isArray(val) || val.length > 3) throw accountError(400, `${name} must be a list of at most 3 whole numbers of days`);
+    for (let i = 0; i < val.length; i += 1) {
+      if (!Number.isInteger(val[i]) || val[i] < 1 || val[i] > 30) throw accountError(400, `${name} days must be whole numbers from 1 to 30`);
+      if (i > 0 && val[i] >= val[i - 1]) throw accountError(400, `${name} must go from the most days before the due date to the fewest`);
+    }
+    return val.join(',');
+  },
+  reminder_due_count: (val, name) => {
+    if (!Number.isInteger(val) || val < 0 || val > 6) throw accountError(400, `${name} must be a whole number from 0 to 6`);
+    return val;
+  },
+  reminder_after_daily: (val, name) => {
     if (typeof val !== 'boolean') throw accountError(400, `${name} must be true or false`);
     return val ? 1 : 0;
   },
@@ -32,7 +53,7 @@ const OWNER_FIELDS = {
 
 async function loadAccount(ownerAccountId) {
   const [[row]] = await pool.query(
-    'SELECT `public_id`, `name`, `plan`, `status`, `default_upi_vpa`, `payee_name`, `allow_tenant_edit` FROM `owner_account` WHERE `id` = ? LIMIT 1',
+    'SELECT `public_id`, `name`, `plan`, `status`, `default_upi_vpa`, `payee_name`, `allow_tenant_edit`, `reminder_enabled`, `reminder_pre_days`, `reminder_due_count`, `reminder_after_daily` FROM `owner_account` WHERE `id` = ? LIMIT 1',
     [ownerAccountId]
   );
   return row || null;
@@ -45,6 +66,12 @@ function serialize(row, role) {
     out.default_upi_vpa = row.default_upi_vpa || null;
     out.payee_name = row.payee_name || null;
     out.allow_tenant_edit = Boolean(row.allow_tenant_edit);
+    out.reminders = {
+      enabled: Boolean(row.reminder_enabled),
+      pre_days: String(row.reminder_pre_days || '').split(',').filter(Boolean).map(Number),
+      due_count: Number(row.reminder_due_count),
+      after_daily: Boolean(row.reminder_after_daily),
+    };
   }
   return out;
 }

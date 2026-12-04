@@ -112,6 +112,74 @@ function TenantEditCard() {
   );
 }
 
+// Owner only. The automatic rent reminders: which days before the due date, how many messages in the 72 hours that start on the due date, and an optional
+// daily nudge after that. Each goes from the CrawlUP Tenant Services number with a Please Pay button; if the tenant writes back, you are told here (the bell)
+// and on WhatsApp, and the automatic reminders pause for a day.
+const PRE_CHOICES = [1, 2, 3, 4, 5, 7, 10, 15];
+const DUE_TIMES = { 1: ['Due date 9:00 am'], 2: ['Due date 9:00 am', 'Next day 9:00 am'], 3: ['Due date 9:00 am', 'Next day 9:00 am', 'Day after 9:00 am'],
+  4: ['Due date 9:00 am', 'Due date 6:00 pm', 'Next day 12:00 noon', 'Day after 12:00 noon'],
+  5: ['Due date 9:00 am', 'Due date 6:00 pm', 'Next day 9:00 am', 'Next day 6:00 pm', 'Day after 12:00 noon'],
+  6: ['Due date 9:00 am', 'Due date 6:00 pm', 'Next day 9:00 am', 'Next day 6:00 pm', 'Day after 9:00 am', 'Day after 6:00 pm'] };
+
+function RemindersCard() {
+  const queryClient = useQueryClient();
+  const query = useQuery({ queryKey: ['account'], queryFn: getAccount });
+  const [draft, setDraft] = useState(null);
+  const [error, setError] = useState('');
+  const [saved, setSaved] = useState(false);
+  const mutation = useMutation({
+    mutationFn: (r) => updateAccount({ reminder_enabled: r.enabled, reminder_pre_days: r.pre_days, reminder_due_count: r.due_count, reminder_after_daily: r.after_daily }),
+    onSuccess: async () => { setError(''); setSaved(true); setDraft(null); await queryClient.invalidateQueries({ queryKey: ['account'] }); },
+    onError: (err) => { setSaved(false); setError(err.message); },
+  });
+  if (!query.data || !query.data.account.reminders) return null;
+  const r = draft || query.data.account.reminders;
+  const change = (patch) => { setSaved(false); setDraft({ ...r, ...patch }); };
+  // Three slots, each "days before" or none. Kept as a list that always goes from most days to fewest.
+  const slot = (i) => (r.pre_days[i] === undefined ? '' : String(r.pre_days[i]));
+  function setSlot(i, value) {
+    const next = [0, 1, 2].map((k) => (k === i ? (value === '' ? null : Number(value)) : (r.pre_days[k] === undefined ? null : r.pre_days[k]))).filter((x) => x !== null);
+    change({ pre_days: [...new Set(next)].sort((a, b) => b - a) });
+  }
+  const lines = [...r.pre_days.map((d) => `${d} ${d === 1 ? 'day' : 'days'} before the due date, 9:00 am`), ...(DUE_TIMES[r.due_count] || [])];
+  return (
+    <Card title="Rent reminders">
+      <div className="stack">
+        <Switch label="Send rent reminders automatically" hint="From the CrawlUP Tenant Services number, with a Please Pay button. Your UPI id is shared only when the tenant taps it." checked={r.enabled} disabled={mutation.isPending} onChange={(v) => change({ enabled: v })} />
+        {r.enabled ? (
+          <>
+            {[0, 1, 2].map((i) => (
+              <div key={i} className="field">
+                <label className="group-label" htmlFor={`rem-pre-${i}`}>{['1st', '2nd', '3rd'][i]} reminder, before the due date</label>
+                <select id={`rem-pre-${i}`} className="select" value={slot(i)} onChange={(e) => setSlot(i, e.target.value)}>
+                  <option value="">{i === 0 ? 'No reminder before the due date' : 'None'}</option>
+                  {PRE_CHOICES.map((d) => <option key={d} value={d}>{d} {d === 1 ? 'day' : 'days'} before</option>)}
+                </select>
+              </div>
+            ))}
+            <div className="field">
+              <label className="group-label" htmlFor="rem-due">Messages in the 72 hours from the due date</label>
+              <select id="rem-due" className="select" value={r.due_count} onChange={(e) => change({ due_count: Number(e.target.value) })}>
+                {[0, 1, 2, 3, 4, 5, 6].map((c) => <option key={c} value={c}>{c === 0 ? 'None' : `${c} ${c === 1 ? 'message' : 'messages'}`}</option>)}
+              </select>
+              <span className="muted" style={{ fontSize: 14 }}>They are spread over the three days at daytime hours only, never at night.</span>
+            </div>
+            <Switch label="Keep reminding once a day after that" hint="One message a day at 9:00 am until the rent is paid." checked={r.after_daily} disabled={mutation.isPending} onChange={(v) => change({ after_daily: v })} />
+            <div>
+              <span className="group-label">Your schedule for each due date</span>
+              {lines.length === 0 ? <p className="muted">No reminders are scheduled.</p> : <ol style={{ margin: '6px 0 0', paddingLeft: 20 }}>{lines.map((l, i) => <li key={i}>{l}</li>)}</ol>}
+            </div>
+            <p className="muted" style={{ fontSize: 14 }}>If a tenant writes back, you see it in the bell and on WhatsApp, and their reminders pause for a day so you can talk to them.</p>
+          </>
+        ) : <p className="muted">Reminders are off. Tenants are only reminded when you press Remind or Send on WhatsApp.</p>}
+        {error ? <div className="inline-error" role="alert">{error}</div> : null}
+        {saved ? <p className="saved-note" role="status">Saved. The reminder job uses this from its next run.</p> : null}
+        <Button onClick={() => mutation.mutate(r)} disabled={mutation.isPending || !draft}>{mutation.isPending ? 'Saving' : 'Save reminders'}</Button>
+      </div>
+    </Card>
+  );
+}
+
 function PasswordCard({ hasPassword, done, setDone }) {
   const queryClient = useQueryClient();
   const { replaceToken } = useAuth();
@@ -250,6 +318,7 @@ export default function Account() {
       <div className="stack account-wrap">
         <Profile me={me} accountName={accountName} />
         {owner ? <UpiCard /> : null}
+        {owner ? <RemindersCard /> : null}
         {owner ? <TenantEditCard /> : null}
         <PasswordCard key={me.has_password ? 'change' : 'set'} hasPassword={Boolean(me.has_password)} done={notice} setDone={setNotice} />
         {owner ? (
