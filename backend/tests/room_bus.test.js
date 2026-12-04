@@ -130,7 +130,11 @@ describe('financial privacy', () => {
     assert.equal(sub.status, 201, JSON.stringify(sub.body));
     must(await pay(w.o, tnRavi.public_id, { amount_paise: 1234500, reference: 'UTR4455667788' }), 201);
     const asSam = JSON.stringify(await home(samTok));
-    for (const secret of ['1234500', '12345', '12,345', '210987654321', '4321', '4455667788', '700000']) assert.ok(!asSam.includes(secret), `Sam must not see ${secret}`);
+    // Short digit strings (4321, 12345) can appear by chance inside a UUID or a timestamp's milliseconds, which made this test flaky on CI. Ids and timestamps are
+    // removed before the short secrets are looked for; the long ones are checked on the raw payload.
+    const noise = asSam.replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, '').replace(/\d{4}-\d{2}-\d{2}T[\d:.]+Z?/g, '').replace(/"[0-9a-f]{16,}"/gi, '');
+    for (const secret of ['1234500', '210987654321', '4455667788']) assert.ok(!asSam.includes(secret), `Sam must not see ${secret}`);
+    for (const secret of ['12345', '12,345', '4321', '700000']) assert.ok(!noise.includes(secret), `Sam must not see ${secret}`);
     assert.ok(!/utr|upi|rent_paise|amount_paise/i.test(asSam.replace(/total_paise/g, '')), 'no payment field names in the room payload');
     const asOwnerView = JSON.stringify(must(await w.o.get(`/room-bus/rooms/${roomId}`), 200).body);
     assert.ok(!asOwnerView.includes('210987654321'), 'the host room card carries no UTR either');

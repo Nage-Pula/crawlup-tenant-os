@@ -51,8 +51,21 @@ function htaccessPlugin(base) {
   };
 }
 
+
+// Guard: crawlup.in and www.crawlup.in are the static company site, never an API. A build pointed there ships an app whose every call is blocked by CORS
+// (this happened with VITE_API_BASE_URL=https://crawlup.in). Use the same origin https://tenant.crawlup.in or https://api.crawlup.in. deploy/aws/deploy.sh sets the right values.
+function assertApiBase(mode, value) {
+  if (mode !== 'production' || !value) return;
+  let host = '';
+  try { host = new URL(value).hostname.toLowerCase(); } catch { throw new Error('VITE_API_BASE_URL is not a valid URL: ' + value); }
+  if (host === 'crawlup.in' || host === 'www.crawlup.in') {
+    throw new Error('VITE_API_BASE_URL=' + value + ' is the company site, not the API. Use https://tenant.crawlup.in (same origin) or https://api.crawlup.in. Build stopped.');
+  }
+}
+
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '');
+  assertApiBase(mode, env.VITE_API_BASE_URL);
   const base = normalizeBase(env.VITE_BASE_PATH);
   return {
     base,
