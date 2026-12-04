@@ -1,0 +1,12 @@
+# Ticket SLA nudges: every 15 minutes. The job decides per ticket whether its priority interval (1h / 3h / 6h) has passed, so a missed run only delays a nudge.
+[Unit]
+Description=CrawlUP sla_notifier, every 15 minutes
+
+[Timer]
+OnCalendar=*:0/15
+Persistent=false
+AccuracySec=1min
+Unit=crawlup-job@sla_notifier.service
+
+[Install]
+WantedBy=timers.target

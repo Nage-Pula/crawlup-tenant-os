@@ -1,0 +1,111 @@
+/* Phase 2 upcoming vacancies, Phase 3 scan sub-meter, Phase 4 monthly statement.
+   Mobile first: everything wraps (min-width 0, wrapping flex), nothing has a fixed width above 320px, so there is no sideways scroll from 320px up. */
+
+/* ---- Vacating soon badge (Rooms) ---- */
+.bed { position: relative; }
+.vacating-badge {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  padding: 3px 10px;
+  border-radius: var(--radius-pill);
+  background: var(--amber-100);
+  color: var(--amber-text);
+  border: 1px solid #e8b64a;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.3;
+  white-space: normal;
+}
+.vacating-badge.compact {
+  position: absolute;
+  top: -8px;
+  right: -6px;
+  padding: 1px 6px;
+  font-size: 10px;
+  line-height: 1.2;
+  white-space: nowrap;
+  box-shadow: 0 1px 3px rgba(15, 42, 107, 0.18);
+}
+
+/* ---- Upcoming vacancies widget ---- */
+.vac-card { min-width: 0; }
+.vac-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-bottom: 12px; }
+.vac-tab {
+  display: flex; flex-direction: column; align-items: center; gap: 2px;
+  min-height: var(--tap); padding: 8px 4px;
+  border: 1px solid var(--line-strong); border-radius: var(--radius-md);
+  background: var(--card-bg); color: var(--ink); cursor: pointer; font: inherit;
+}
+.vac-tab.active { background: var(--btn-bg); border-color: var(--blue-600); color: #fff; }
+.vac-tab-n { font-size: 20px; font-weight: 700; line-height: 1.1; }
+.vac-tab-l { font-size: 12px; line-height: 1.2; text-align: center; }
+.vac-risk { margin: 0 0 8px; display: flex; flex-wrap: wrap; gap: 6px; align-items: baseline; }
+.vac-risk strong { font-size: 18px; color: var(--orange-text); }
+.vac-empty { margin: 4px 0 0; }
+.vac-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.vac-row {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; align-items: start;
+  padding: 10px 12px; border: 1px solid var(--line); border-left: 4px solid var(--blue-300); border-radius: var(--radius-md); background: #fff;
+}
+.vac-row.hot { border-left-color: var(--red); }
+.vac-row.warm { border-left-color: var(--amber); }
+.vac-main { display: flex; flex-direction: column; gap: 1px; min-width: 0; font-size: 14px; }
+.vac-main strong { font-size: 15px; }
+.vac-side { display: flex; flex-direction: column; align-items: flex-end; gap: 1px; font-size: 13px; text-align: right; }
+.vac-when { font-weight: 700; }
+.vac-when.hot { color: var(--red-text); }
+.vac-when.warm { color: var(--amber-text); }
+.vac-when.calm { color: var(--blue-700); }
+.vac-rent { font-weight: 600; }
+.vac-foot { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; border-top: 1px solid var(--sep); padding-top: 6px; }
+.vac-status { font-size: 12px; font-weight: 600; color: var(--muted); }
+.vac-status.confirmed { color: var(--green-text); }
+.vac-status.relisted { color: var(--blue-700); }
+.vac-actions { display: flex; flex-wrap: wrap; gap: 2px 12px; }
+.vac-link { min-height: 32px; padding: 0; border: 0; background: none; color: var(--blue-700); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; text-decoration: underline; }
+.vac-link.danger { color: var(--red-text); }
+.vac-link:disabled { opacity: 0.5; cursor: default; }
+.vac-share { margin-top: 12px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; width: 100%; background: linear-gradient(135deg, #1e7f4f 0%, #25a768 100%); text-decoration: none; }
+
+/* ---- Scan sub-meter ---- */
+.scan-read { margin: 0; padding: 10px 12px; border-radius: var(--radius-md); background: var(--green-100); color: var(--green-text); overflow-wrap: anywhere; }
+.scan-read.low { background: var(--amber-100); color: var(--amber-text); }
+.split-mode { border: 0; margin: 0; padding: 0; display: grid; gap: 4px; min-width: 0; }
+.radio-row { display: flex; align-items: center; gap: 10px; min-height: var(--tap); }
+.radio-row input { width: 20px; height: 20px; flex: none; }
+
+/* ---- Monthly statement ---- */
+.stmt-page { min-width: 0; }
+.stmt-filters { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.stmt-actions { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; margin-top: 12px; }
+.stmt-actions .btn { width: 100%; justify-content: center; }
+.stmt-kpis { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.stmt-kpis .kpi { min-width: 0; }
+.stmt-kpis .kpi .value { font-size: 18px; overflow-wrap: anywhere; }
+.stmt-kpis .kpi.strong { grid-column: 1 / -1; background: var(--hero-bg); }
+.stmt-kpis .kpi.strong .value, .stmt-kpis .kpi.strong .label { color: #fff; }
+.stmt-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.stmt-row { border: 1px solid var(--line); border-radius: var(--radius-md); padding: 12px; background: #fff; min-width: 0; }
+.stmt-name { display: block; margin-bottom: 8px; font-size: 16px; }
+.stmt-dl { margin: 0; display: grid; gap: 6px; }
+.stmt-dl > div { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; border-bottom: 1px solid var(--sep); padding-bottom: 4px; min-width: 0; }
+.stmt-dl dt { color: var(--muted); font-size: 14px; min-width: 0; }
+.stmt-dl dd { margin: 0; font-weight: 600; text-align: right; overflow-wrap: anywhere; }
+.stmt-dl .strong dt, .stmt-dl .strong dd { color: var(--ink); font-weight: 700; }
+.stmt-notes { margin: 12px 0 0; padding-left: 18px; display: grid; gap: 4px; font-size: 13px; }
+.rep-card.stmt-link { text-decoration: none; color: inherit; margin-bottom: 14px; align-items: center; }
+
+@media (min-width: 600px) {
+  .stmt-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .stmt-actions { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .stmt-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .stmt-kpis .kpi.strong { grid-column: auto; }
+}
+@media (min-width: 1024px) {
+  .stmt-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .vac-share { width: auto; }
+}
+@media (min-width: 1440px) {
+  .stmt-kpis .kpi .value { font-size: 22px; }
+}

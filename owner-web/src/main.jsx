@@ -9,6 +9,8 @@ import { loadPx } from './lib/px.js';
 import { initDebug } from './lib/debug.js';
 import './styles/tokens.css';
 import './styles/base.css';
+import './styles/vacancy-meter-statement.css';
+import './styles/tickets.css';
 
 loadPx();
 initDebug();

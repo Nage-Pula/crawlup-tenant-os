@@ -13,5 +13,6 @@ export const setSelfEdit = (tenantId, allowed) => put(`/tenants/${tenantId}/self
 export const listRequests = (params) => get(`/requests${qs(params)}`);
 export const countRequests = () => get('/requests/count');
 export const getRequest = (id) => get(`/requests/${id}`);
-export const replyRequest = (id, text) => post(`/requests/${id}/reply`, { text });
+export const replyRequest = (id, text) => post(`/requests/${id}/messages`, { text });
+export const createTicket = (body) => post('/requests', body);
 export const setRequestStatus = (id, status, note) => post(`/requests/${id}/status`, { status, ...(note ? { note } : {}) });

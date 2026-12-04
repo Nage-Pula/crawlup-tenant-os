@@ -19,6 +19,8 @@ const teamRouter       = require('./modules/team/team.routes');
 const utilitiesRouter  = require('./modules/utilities/utilities.routes');
 const ocrRouter        = require('./modules/ocr/ocr.routes');
 const importsRouter    = require('./modules/imports/imports.routes');
+const vacanciesRouter  = require('./modules/vacancies/vacancies.routes');
+const reportsRouter    = require('./modules/reports/reports.routes');
 const { host: tenantAppHostRouter, mine: tenantMeRouter } = require('./modules/tenantapp/tenantapp.routes');
 const platformRouter   = require('./modules/platform/platform.routes');
 const { createPublicRouter } = require('./modules/payments_p1/public.routes');
@@ -119,6 +121,8 @@ app.use('/api/v1',         tenancyRouter);
 app.use('/api/v1',         utilitiesRouter);
 app.use('/api/v1',         ocrRouter);
 app.use('/api/v1',         importsRouter);
+app.use('/api/v1',         vacanciesRouter);
+app.use('/api/v1',         reportsRouter);
 app.use('/api/v1',         propertiesRouter);
 
 app.use(notFound);

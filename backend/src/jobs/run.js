@@ -14,6 +14,8 @@ const JOBS = {
   utility_fixed_bills: { module: './utility_fixed_bills', timeLimitSeconds: 300 },
   import_cleanup:      { module: './import_cleanup',      timeLimitSeconds: 120 },
   px_cleanup:          { module: './px_cleanup',          timeLimitSeconds: 120 },
+  monthly_statement:   { module: './monthly_statement',   timeLimitSeconds: 600 },
+  sla_notifier:        { module: './sla_notifier',        timeLimitSeconds: 300 },
 };
 
 function line(fields) {

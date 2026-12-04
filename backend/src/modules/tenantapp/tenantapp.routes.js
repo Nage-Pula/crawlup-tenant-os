@@ -45,6 +45,9 @@ host.get('/requests/count',                   staffOk, wrap((req) => requests.ho
 host.get('/requests/:requestId',              staffOk, wrap((req) => requests.hostGet(req.context.ownerAccountId, req.params.requestId)));
 host.get('/requests/:requestId/photo',        staffOk, sendFile((req) => requests.hostPhoto(req.context.ownerAccountId, req.params.requestId)));
 host.post('/requests/:requestId/reply',       staffOk, wrap((req, ctx) => requests.hostReply(req.context.ownerAccountId, req.params.requestId, req.body, ctx)));
+host.post('/requests',                        staffOk, wrap((req, ctx) => requests.hostCreate(req.context.ownerAccountId, req.body, ctx), 201));
+// The in app chat of a ticket. Same as /reply (kept for the older screen): a message here costs nothing, the tenant gets at most one WhatsApp nudge per 30 minutes.
+host.post('/requests/:requestId/messages',    staffOk, wrap((req, ctx) => requests.hostReply(req.context.ownerAccountId, req.params.requestId, req.body, ctx)));
 host.post('/requests/:requestId/status',      staffOk, wrap((req, ctx) => requests.hostStatus(req.context.ownerAccountId, req.params.requestId, req.body, ctx)));
 
 // Tenant side. Mounted at /api/v1/me. Every route: a signed in tenant, then the guard that finds THEIR tenant row.

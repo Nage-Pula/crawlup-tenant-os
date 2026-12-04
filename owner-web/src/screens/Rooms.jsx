@@ -10,6 +10,8 @@ import { gstLabel } from '../lib/propertyConfig.js';
 import { groupsOfRooms, isWholeUnit, unitWord } from '../lib/units.js';
 import AppShell from '../components/AppShell.jsx';
 import PageHeader from '../components/PageHeader.jsx';
+import VacatingBadge from '../components/VacatingBadge.jsx';
+import { useUpcomingVacancies } from '../state/useUpcomingVacancies.js';
 import UsageMeter from '../components/UsageMeter.jsx';
 import Card from '../components/Card.jsx';
 import Chip from '../components/Chip.jsx';
@@ -151,6 +153,8 @@ function UnitCard({ room, meterGroupName, propertyId }) {
   const sqft = room.rent_basis === 'per_sqft';
   const monthly = room.monthly_rent_paise != null ? room.monthly_rent_paise : room.base_rent_paise;
   const showOccupants = room.unit_category === 'flat' || room.unit_category === 'house' || room.unit_category === 'cabin';
+  const { byUnit } = useUpcomingVacancies();
+  const leaving = byUnit.get(room.public_id);
   return (
     <Card className={`room-card flat-card${room.status === 'inactive' ? ' is-inactive' : ''}`} as="article">
       <div className="row between" style={{ alignItems: 'flex-start' }}>
@@ -169,6 +173,7 @@ function UnitCard({ room, meterGroupName, propertyId }) {
       </div>
       <div className="flat-meta">
         <span className={`occ-chip ${occ.tone}`}>{occ.text}</span>
+        <VacatingBadge vacancy={leaving} />
         {room.gst && room.gst.enabled ? <span className="occ-chip gst">GST {gstLabel(room.gst.rate_bps)}</span> : null}
         {showOccupants ? <span className="muted" style={{ fontSize: 14 }}>Up to {room.capacity} {room.capacity === 1 ? 'occupant' : 'occupants'}</span> : null}
       </div>
@@ -222,6 +227,7 @@ function AddFloorForm({ buildingId, nextSort, propertyId, onDone }) {
 function BedRoomCard({ room, meterGroupName, propertyId }) {
   const desk = room.rent_basis === 'per_desk';
   const thing = desk ? 'Desk' : 'Bed';
+  const { byBed } = useUpcomingVacancies();
   return (
     <Card className={`room-card${room.status === 'inactive' ? ' is-inactive' : ''}`} as="article">
       <div className="row between" style={{ alignItems: 'flex-start' }}>
@@ -248,11 +254,13 @@ function BedRoomCard({ room, meterGroupName, propertyId }) {
         ) : (
           room.beds.map((bed) => {
             const taken = bed.status === 'occupied' && bed.tenant;
-            const label = `${thing} ${bed.label}, ${BED_STATE_LABEL[bed.status] || bed.status}${taken ? `, ${bed.tenant.name}` : ''}`;
+            const leaving = byBed.get(bed.public_id);
+            const label = `${thing} ${bed.label}, ${BED_STATE_LABEL[bed.status] || bed.status}${taken ? `, ${bed.tenant.name}` : ''}${leaving ? ', vacating soon' : ''}`;
             const chip = (
               <>
                 <span className="bl">{thing} {bed.label}</span>
                 <span className="bs">{BED_SHORT[bed.status] || bed.status}</span>
+                {leaving ? <VacatingBadge vacancy={leaving} compact /> : null}
               </>
             );
             // A taken bed opens its tenant, a free or held one starts an assignment. A bed's status is never set by hand to occupied.
@@ -379,6 +387,9 @@ export default function Rooms() {
       actions={
         isAll ? null : (
           <>
+            <Link to="/meters/scan" className="icon-btn" aria-label="Scan sub-meter" title="Scan sub-meter">
+              <Icon name="camera" />
+            </Link>
             <Link to="/properties/settings" className="icon-btn" aria-label="Property settings">
               <Icon name="settings" />
             </Link>

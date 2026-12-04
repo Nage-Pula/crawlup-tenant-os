@@ -7,6 +7,7 @@ const { requireRole } = require('../../middleware/requireRole');
 const { contextFromRequest } = require('../audit/audit.service');
 const accounts = require('./accounts.service');
 const bills = require('./bills.service');
+const submeter = require('./submeter.service');
 
 const router = createRouter();
 
@@ -46,6 +47,10 @@ router.get('/utility-accounts/:utilityAccountId/readings',      staffOk, handle(
 router.post('/utility-accounts/:utilityAccountId/readings',     staffOk, withFile('photo'), handle((a, req, ctx) => bills.recordReading(a, req.params.utilityAccountId, req.body, req.file, ctx), 201));
 router.get('/utility-accounts/:utilityAccountId/pay-link',      staffOk, handle((a, req) => accounts.payLink(a, req.params.utilityAccountId)));
 router.get('/utility-accounts/:utilityAccountId/split-preview', staffOk, handle((a, req) => bills.splitPreview(a, req.params.utilityAccountId, req.query)));
+
+// Phase 3 smart sub meter: scan a meter photo, then post the bill. These two literal paths do not clash with any ":id" route above or below.
+router.post('/utilities/submeter/scan', staffOk, withFile('photo'), handle((a, req, ctx) => submeter.scan(a, req.body, req.file, ctx)));
+router.post('/utilities/submeter/bill', staffOk, handle((a, req, ctx) => submeter.bill(a, req.body, ctx)));
 
 // "count" must stay above ":utilityBillId".
 router.get('/utility-bills',                                staffOk, handle((a, req) => bills.listBills(a, req.query)));

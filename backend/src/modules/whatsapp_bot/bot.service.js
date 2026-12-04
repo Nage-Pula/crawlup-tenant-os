@@ -15,6 +15,7 @@ const { withTransaction } = require('../../db/tx');
 const sender = require('../auth/whatsapp.sender');
 const ocrClient = require('../ocr/ocrClient');
 const media = require('./media');
+const tickets = require('../tenantapp/ticket.service');
 const pub = require('../payments_p1/public.service');
 const { resolveUpi } = require('../payments_p1/upi');
 const { logSystemEvent } = require('../syslog/systemLog.service');
@@ -174,13 +175,14 @@ async function createComplaint(t, text) {
   if (body.length > MAX_COMPLAINT_CHARS) { await reply(t, `That is a bit long. Please keep it under ${MAX_COMPLAINT_CHARS} characters and send it again.`); return; }
   const publicId = newPublicId();
   let full = false;
+  let ticketId = null;
+  let ticketCode = null;
   await withTransaction(async (conn) => {
     const [[open]] = await conn.query("SELECT COUNT(*) AS cnt FROM `tenant_request` WHERE `tenancy_id` = ? AND `owner_account_id` = ? AND `status` IN ('open','in_progress')", [t.tenancy_id, t.owner_account_id]);
     if (n(open.cnt) >= MAX_OPEN_REQUESTS) { full = true; return; }
-    const [ins] = await conn.query(
-      "INSERT INTO `tenant_request` (`public_id`, `owner_account_id`, `property_id`, `tenancy_id`, `tenant_id`, `type`, `body`, `status`, `last_updated_by`) VALUES (?, ?, ?, ?, ?, 'complaint', ?, 'open', 'tenant')",
-      [publicId, t.owner_account_id, t.property_id, t.tenancy_id, t.tenant_id, body]
-    );
+    const made = await tickets.insertTicket(conn, { publicId, owner: t.owner_account_id, propertyId: t.property_id, tenancyId: t.tenancy_id, tenantId: t.tenant_id, type: 'complaint', summary: body.split('\n')[0].slice(0, 120), description: body, by: 'tenant' });
+    ticketId = made.id; ticketCode = made.ticketCode;
+    const ins = { insertId: made.id };
     await conn.query(
       "INSERT INTO `tenant_request_message` (`public_id`, `owner_account_id`, `request_id`, `author_role`, `author_user_id`, `kind`, `body`) VALUES (?, ?, ?, 'tenant', ?, 'message', ?)",
       [newPublicId(), t.owner_account_id, ins.insertId, t.user_id || null, body]
@@ -196,7 +198,8 @@ async function createComplaint(t, text) {
     record(t, 'complaint_refused', 'tried to raise a complaint but has too many open requests', { level: 'warn' });
     return;
   }
-  await reply(t, `Thank you. Your complaint is noted (ref ${publicId.slice(0, 8)}). Your host will look at it. Send HI for the menu.`);
+  tickets.background(tickets.notifyHost(ticketId));
+  await reply(t, `Thank you. Your complaint is noted (ref ${ticketCode}). Your host will look at it. Send HI for the menu.`);
   record(t, 'complaint', 'raised a complaint', { metadata: { request_public_id: publicId } });
 }
 

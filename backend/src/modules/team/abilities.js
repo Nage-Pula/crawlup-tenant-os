@@ -10,8 +10,10 @@ const STAFF_CAN = Object.freeze([
   { text: 'Assign a tenant to a unit or bed', routes: ['POST /tenancies'] },
   { text: 'Record rent payments and share receipts', routes: ['POST /tenancies/:tenancyId/payments'] },
   { text: 'Approve or reject payment claims (UTR) from tenants', routes: ['POST /payment-submissions/:submissionId/approve', 'POST /payment-submissions/:submissionId/reject'] },
-  { text: 'Answer tenant requests (reply and change the status)', routes: ['POST /requests/:requestId/reply', 'POST /requests/:requestId/status'] },
+  { text: 'Raise and answer tenant tickets (reply and change the status)', routes: ['POST /requests', 'POST /requests/:requestId/reply', 'POST /requests/:requestId/messages', 'POST /requests/:requestId/status'] },
   { text: 'Enter meter readings and bills, and add a utility bill to the tenants', routes: ['POST /utility-accounts/:utilityAccountId/readings', 'POST /utility-bills', 'POST /utility-bills/:utilityBillId/distribute'] },
+  { text: 'Scan a sub-meter photo and bill the tenants of the room', routes: ['POST /utilities/submeter/scan', 'POST /utilities/submeter/bill'] },
+  { text: 'Add or change a move out notice (confirm, relist, cancel)', routes: ['POST /vacancies', 'PATCH /vacancies/:vacancyId'] },
   { text: 'Edit units, floors and beds, mark a unit inactive, hold a bed', routes: ['POST /floors/:floorId/rooms', 'PATCH /floors/:floorId', 'PATCH /rooms/:roomId', 'PATCH /beds/:bedId'] },
 ]);
 
@@ -29,6 +31,7 @@ const STAFF_CANNOT = Object.freeze([
   { text: 'Change how utilities are charged, or undo a utility bill that was added', routes: ['PATCH /properties/:propertyId/utilities', 'POST /properties/:propertyId/utility-bills/generate-fixed', 'POST /utility-bills/:utilityBillId/reverse'] },
   { text: 'Add, deactivate or delete a property', routes: ['POST /properties', 'DELETE /properties/:propertyId'] },
   { text: 'Import tenants, rooms and beds from a file, and undo an import', routes: ['POST /imports', 'PATCH /imports/:importId/mapping', 'POST /imports/:importId/commit', 'POST /imports/:importId/reverse', 'POST /structure-imports', 'PATCH /structure-imports/:importId/mapping', 'POST /structure-imports/:importId/commit'] },
+  { text: 'See the Monthly statement (the CA PDF and CSV) and send it on WhatsApp', routes: ['GET /reports/monthly-statement', 'POST /reports/monthly-statement/send-whatsapp'] },
   { text: 'Manage the team', routes: ['GET /staff', 'POST /staff', 'PATCH /staff/:staffId', 'POST /staff/:staffId/authenticator'] },
 ]);
 

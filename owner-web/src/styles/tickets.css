@@ -1,0 +1,57 @@
+/* ---- Tickets (Requests): creation card, ticket cards, SLA pill, chat thread. Phone first, two panes from 900px. ---- */
+.tk-layout { display: grid; gap: 16px; min-width: 0; }
+@media (min-width: 900px) { .tk-layout.has-detail { grid-template-columns: minmax(300px, 5fr) minmax(0, 7fr); align-items: start; } }
+.tk-list { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+
+.tk-new { border-radius: var(--radius-card); padding: 2px; background: var(--hero-bg); box-shadow: var(--shadow-hero); min-width: 0; }
+.tk-new-inner { background: #fff; border-radius: calc(var(--radius-card) - 2px); padding: 16px; display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.tk-new h2 { margin: 0; font-size: 18px; }
+.tk-new textarea.input { min-height: 96px; resize: vertical; }
+.tk-counter { font-size: 12px; color: var(--muted); text-align: right; }
+
+.tk-prio { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; border: 0; padding: 0; margin: 0; min-width: 0; }
+.tk-prio legend { font-size: 14px; font-weight: 600; color: var(--label); padding: 0 0 6px; }
+.tk-prio label { position: relative; display: flex; flex-direction: column; gap: 2px; min-height: var(--tap); padding: 10px 12px; border: 1.5px solid var(--line-strong); border-radius: var(--radius-md); background: #fff; cursor: pointer; min-width: 0; }
+.tk-prio input { position: absolute; opacity: 0; inset: 0; cursor: pointer; }
+.tk-prio label strong { font-size: 14px; }
+.tk-prio label span { font-size: 12px; color: var(--muted); }
+.tk-prio label:has(input:checked) { border-color: var(--blue-600); background: var(--blue-50); box-shadow: 0 0 0 2px var(--blue-200); }
+.tk-prio label.p1:has(input:checked) { border-color: var(--red); background: var(--red-100); box-shadow: 0 0 0 2px #f4b6b2; }
+.tk-prio label.p3:has(input:checked) { border-color: var(--green); background: var(--green-100); box-shadow: 0 0 0 2px #a9dcc2; }
+.tk-prio label:has(input:focus-visible) { outline: 3px solid var(--blue-500); outline-offset: 2px; }
+
+.tk-card { text-align: left; width: 100%; display: flex; flex-direction: column; gap: 8px; padding: 14px; border: 1px solid var(--line); border-left: 4px solid var(--blue-300); border-radius: var(--radius-md); background: #fff; font: inherit; color: var(--ink); cursor: pointer; min-width: 0; }
+.tk-card[aria-pressed="true"] { border-color: var(--blue-600); box-shadow: 0 0 0 2px var(--blue-200); }
+.tk-card.p1 { border-left-color: var(--red); }
+.tk-card.p2 { border-left-color: var(--amber); }
+.tk-card.p3 { border-left-color: var(--green); }
+.tk-top { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; min-width: 0; }
+.tk-code { display: inline-flex; align-items: center; padding: 3px 10px; border-radius: var(--radius-pill); background: var(--btn-bg); color: #fff; font-size: 12px; font-weight: 700; letter-spacing: 0.04em; white-space: nowrap; }
+.tk-prio-tag { display: inline-flex; padding: 3px 8px; border-radius: var(--radius-pill); font-size: 12px; font-weight: 700; background: var(--blue-100); color: var(--blue-700); white-space: nowrap; }
+.tk-prio-tag.p1 { background: var(--red-100); color: var(--red-text); }
+.tk-prio-tag.p2 { background: var(--amber-100); color: var(--amber-text); }
+.tk-prio-tag.p3 { background: var(--green-100); color: var(--green-text); }
+.tk-summary { display: block; margin: 0; font-size: 16px; font-weight: 700; line-height: 1.3; overflow-wrap: anywhere; }
+.tk-desc { margin: 0; color: var(--muted); font-size: 14px; line-height: 1.4; overflow-wrap: anywhere; white-space: pre-wrap; }
+.tk-card .tk-desc { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.tk-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; min-width: 0; }
+.tk-chip { display: inline-flex; align-items: center; max-width: 100%; padding: 3px 10px; border-radius: var(--radius-pill); background: var(--sky); color: var(--ink); font-size: 13px; overflow-wrap: anywhere; }
+.tk-sla { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: var(--radius-pill); font-size: 12px; font-weight: 700; white-space: nowrap; }
+.tk-sla::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+.tk-sla.ok { background: var(--green-100); color: var(--green-text); }
+.tk-sla.soon { background: var(--amber-100); color: var(--amber-text); }
+.tk-sla.late { background: #ffe1e6; color: #a1123a; }
+.tk-sla.done { background: var(--sep); color: var(--muted); }
+.tk-status { font-size: 12px; font-weight: 600; color: var(--muted); }
+.tk-count { margin-left: auto; font-size: 12px; color: var(--muted); }
+
+.tk-detail { display: flex; flex-direction: column; gap: 14px; padding: 16px; border: 1px solid var(--line); border-radius: var(--radius-card); background: var(--card-bg); min-width: 0; }
+.tk-chat { display: flex; flex-direction: column; gap: 8px; max-height: 420px; overflow-y: auto; padding: 4px 2px; min-width: 0; }
+.tk-msg { max-width: 85%; padding: 8px 12px; border-radius: 16px; background: #fff; border: 1px solid var(--line); overflow-wrap: anywhere; white-space: pre-wrap; align-self: flex-start; }
+.tk-msg.mine { align-self: flex-end; background: var(--btn-bg); color: #fff; border-color: transparent; }
+.tk-msg.sys { align-self: center; max-width: 100%; background: transparent; border: 0; color: var(--muted); font-size: 13px; text-align: center; padding: 2px; }
+.tk-msg small { display: block; margin-top: 2px; font-size: 11px; opacity: 0.75; }
+.tk-compose { display: flex; gap: 8px; align-items: flex-end; min-width: 0; }
+.tk-compose textarea.input { flex: 1 1 auto; min-width: 0; min-height: 44px; resize: vertical; }
+.tk-note { font-size: 12px; color: var(--muted); margin: 0; }
+.bot-warn { color: var(--red-text); }

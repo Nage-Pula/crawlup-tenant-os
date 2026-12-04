@@ -21,6 +21,7 @@ import Icon from '../components/Icon.jsx';
 import ErrorState from '../components/ErrorState.jsx';
 import PropertyTypeBadge from '../components/PropertyTypeBadge.jsx';
 import PropertySwitcher from '../components/PropertySwitcher.jsx';
+import UpcomingVacancies from '../components/UpcomingVacancies.jsx';
 import EmptyState from '../components/EmptyState.jsx';
 import { ScreenSkeleton, SkeletonBlock } from '../components/Spinner.jsx';
 import Donut from '../charts/Donut.jsx';
@@ -364,6 +365,8 @@ export default function Dashboard() {
         {pending || failed ? null : <VerifyTile count={verifyCount} />}
         {pending || failed ? null : <VerifyTile count={billCount} to="/bills" label="Bills to review" icon="bill" say="to review" />}
 
+        {pending || failed ? null : <UpcomingVacancies />}
+
         {nothingYet}
         {propertyList}
 
@@ -426,6 +429,7 @@ export default function Dashboard() {
           )}
           <VerifyTile count={verifyCount} />
           <VerifyTile count={billCount} to="/bills" label="Bills to review" icon="bill" say="to review" />
+          <UpcomingVacancies />
           {nothingYet}
         </>
       )}

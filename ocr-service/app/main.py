@@ -92,3 +92,10 @@ async def extract_document(file: UploadFile = File(...)):
     buf, kind = await _read(file, allow_pdf=True)
     lines, oc = _ocr(buf, kind, "document")
     return extractors.extract_document(lines, oc)
+
+
+@app.post("/extract/meter", dependencies=[Depends(require_key)])
+async def extract_meter(file: UploadFile = File(...)):
+    buf, kind = await _read(file, allow_pdf=False)
+    lines, oc = _ocr(buf, kind, "meter")
+    return extractors.extract_meter(lines, oc)

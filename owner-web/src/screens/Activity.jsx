@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
-import { useInfiniteQuery } from '@tanstack/react-query';
+import { Link, useSearchParams } from 'react-router-dom';
+import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
+import { getWhatsAppBot } from '../api/whatsappBot.js';
 import { listActivity } from '../api/rent.js';
 import { useAuth } from '../state/AuthContext.jsx';
 import { useSelectedProperty } from '../state/useSelectedProperty.js';
@@ -24,6 +25,7 @@ const CATEGORIES = [
   { key: 'payments', label: 'Payments and verification' },
   { key: 'property', label: 'Property and units' },
   { key: 'auth', label: 'Auth and security' },
+  { key: 'whatsapp', label: 'WhatsApp bot' },
 ];
 const RANGES = [{ key: 'all', label: 'Any time' }, { key: 'today', label: 'Today' }, { key: 'week', label: 'Last 7 days' }, { key: 'month', label: 'This month' }, { key: 'custom', label: 'Custom' }];
 
@@ -43,10 +45,48 @@ function useDebounced(value, ms = 300) {
   return v;
 }
 
+// What the tenant bot did, with a link to the screen where the owner acts on it. Payment screenshots wait in Payments (Verify), complaints are tickets in
+// Requests, move out dates show in Upcoming vacancies on the home screen.
+const BOT_LINKS = [
+  { test: /^(receipt|pay_info)/, to: '/verify', text: 'Open Payments' },
+  { test: /^complaint/, to: '/requests', text: 'Open Requests' },
+  { test: /^vacate/, to: '/home', text: 'Open Upcoming vacancies' },
+];
+const botLink = (action) => BOT_LINKS.find((l) => l.test.test(action));
+
+function BotFeed() {
+  const query = useQuery({ queryKey: ['whatsapp-bot'], queryFn: getWhatsAppBot, refetchInterval: 30000, retry: false });
+  if (query.isPending) return <ScreenSkeleton />;
+  if (query.isError) return <ErrorState error={query.error} onRetry={() => query.refetch()} />;
+  const rows = query.data.activity;
+  if (rows.length === 0) return <EmptyState icon="message" title="No bot activity yet" text={query.data.enabled ? 'When a tenant uses the WhatsApp bot, it shows here.' : 'The WhatsApp tenant bot is off. Turn it on in Integrations.'} />;
+  return (
+    <div className="list-card">
+      {rows.map((a) => {
+        const link = botLink(a.action);
+        return (
+          <div className="list-row" key={a.public_id} style={{ alignItems: 'flex-start', padding: '12px 0' }}>
+            <span className="ico-circle" aria-hidden="true"><Icon name="message" size={18} /></span>
+            <div className="grow">
+              <span className={`t wrap-any${a.level === 'error' || a.level === 'warn' ? ' bot-warn' : ''}`}>{a.label}</span>
+              <span className="s wrap-any">{a.message}</span>
+              {link ? <Link className="tap-link" to={link.to}>{link.text}</Link> : null}
+            </div>
+            <span className="s" style={{ paddingTop: 2, flex: 'none', fontSize: 12, color: 'var(--muted)' }}>{formatIstDay(a.at)} {formatIstTime(a.at)}</span>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 export const ENTITY_ICON = { payment: 'wallet', tenant: 'users', tenancy: 'tenants', property: 'building', property_config: 'settings', room: 'rooms', bed: 'bed', floor: 'rooms', building: 'building', meter_group: 'activity', account: 'users', user: 'users' };
 
 export default function Activity() {
-  const [category, setCategory] = useState('');
+  const [params, setParams] = useSearchParams();
+  const [category, setCategoryState] = useState(CATEGORIES.some((c) => c.key && c.key === params.get('category')) ? params.get('category') : '');
+  const setCategory = (key) => { setCategoryState(key); setParams(key ? { category: key } : {}, { replace: true }); };
+  const bot = category === 'whatsapp';
   const [range, setRange] = useState('all');
   const [custom, setCustom] = useState({ from: '', to: '' });
   const [search, setSearch] = useState('');
@@ -61,7 +101,7 @@ export default function Activity() {
     queryFn: ({ pageParam }) => listActivity({ limit: 25, category, q, from: dates.from, to: dates.to, property_id: scope && scope !== 'all' ? scope : undefined, before: pageParam }),
     initialPageParam: undefined,
     getNextPageParam: (last) => last.next_cursor || undefined,
-    enabled: Boolean(scope) && owner,
+    enabled: Boolean(scope) && owner && !bot,
   });
 
   const items = query.data ? query.data.pages.flatMap((p) => p.items) : [];
@@ -85,17 +125,17 @@ export default function Activity() {
       <div className="act-layout">
         <div className="act-main">
           <div className="act-filters">
-            <div className="search-row">
+            {bot ? null : <div className="search-row">
               <Icon name="search" size={18} />
               <input className="input" type="search" aria-label="Search the activity" placeholder="Search what happened or who did it" maxLength={60} value={search} onChange={(e) => setSearch(e.target.value)} autoComplete="off" />
-            </div>
+            </div>}
             <ChipRow role="group" aria-label="Category">
               {CATEGORIES.map((f) => <Chip key={f.label} active={category === f.key} onClick={() => setCategory(f.key)}>{f.label}</Chip>)}
             </ChipRow>
-            <ChipRow role="group" aria-label="Date range">
+            {bot ? null : <ChipRow role="group" aria-label="Date range">
               {RANGES.map((r) => <Chip key={r.key} active={range === r.key} onClick={() => setRange(r.key)}>{r.label}</Chip>)}
-            </ChipRow>
-            {range === 'custom' ? (
+            </ChipRow>}
+            {!bot && range === 'custom' ? (
               <div className="act-dates">
                 <div className="field"><label htmlFor="act-from">From</label><input id="act-from" className="input" type="date" max={custom.to || undefined} value={custom.from} onChange={(e) => setCustom({ ...custom, from: e.target.value })} /></div>
                 <div className="field"><label htmlFor="act-to">To</label><input id="act-to" className="input" type="date" min={custom.from || undefined} value={custom.to} onChange={(e) => setCustom({ ...custom, to: e.target.value })} /></div>
@@ -103,7 +143,9 @@ export default function Activity() {
             ) : null}
           </div>
 
-          {query.isPending ? (
+          {bot ? (
+            <BotFeed />
+          ) : query.isPending ? (
             <ScreenSkeleton />
           ) : query.isError ? (
             <ErrorState error={query.error} onRetry={() => query.refetch()} />
@@ -130,7 +172,7 @@ export default function Activity() {
               </section>
             ))
           )}
-          {query.hasNextPage ? (
+          {!bot && query.hasNextPage ? (
             <Button variant="ghost" block disabled={query.isFetchingNextPage} onClick={() => query.fetchNextPage()}>{query.isFetchingNextPage ? 'Loading' : 'Show older'}</Button>
           ) : null}
           <Link to="/rent" className="tap-link">Go to Rent</Link>

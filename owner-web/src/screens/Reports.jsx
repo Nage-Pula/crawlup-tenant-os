@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
+import { useAuth } from '../state/AuthContext.jsx';
 import { mockRentMonth } from '../mock/rent.js';
 import { mockReports } from '../mock/reports.js';
 import { formatPaise } from '../lib/money.js';
@@ -19,6 +21,7 @@ const RANGES = ['Last 12 months', 'This year', 'Custom range'];
 export default function Reports() {
   const [range, setRange] = useState(RANGES[0]);
   const wide = useMediaQuery('(min-width: 768px)');
+  const { user } = useAuth();
   const rate = Math.round((mockRentMonth.collected_paise / mockRentMonth.expected_paise) * 100);
 
   const kpis = [
@@ -37,6 +40,17 @@ export default function Reports() {
   return (
     <AppShell>
       <PageHeader eyebrow="Rent and occupancy over time" title="Reports" actions={<SampleDataTag />} />
+
+      {user && user.role === 'owner' ? (
+        <Link to="/reports/statement" className="rep-card stmt-link" data-testid="statement-link">
+          <span className="rep-icon" aria-hidden="true"><Icon name="report" size={22} /></span>
+          <div className="grow">
+            <h3>Monthly Statement &amp; CA Export</h3>
+            <p className="muted">Rent collected, dues, expenses, deposits and net income by property. Download the CA PDF or CSV, or send it on WhatsApp.</p>
+          </div>
+          <Icon name="chevronRight" size={20} />
+        </Link>
+      ) : null}
 
       <div className="toolbar">
         <ChipRow role="group" aria-label="Report range">

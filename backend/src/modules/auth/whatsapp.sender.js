@@ -109,6 +109,31 @@ function sendTenantLoginLink(phoneE164, d, ctx) {
   return sendUtility('whatsapp.login_link_send_failed', WHATSAPP.loginLinkTemplate, phoneE164, [d.firstName, d.appUrl], ctx);
 }
 
+// Sub meter bill notice to a tenant: {{1}} tenant, {{2}} amount, {{3}} unit, {{4}} property, {{5}} month, {{6}} units used. The template name comes from
+// WHATSAPP_UTILITY_BILL_TEMPLATE_NAME (an environment setting); until the template is approved and named, nothing is sent and { skipped: 'no_template' } says so.
+function sendUtilityBillNotice(phoneE164, d, ctx) {
+  const name = String(process.env.WHATSAPP_UTILITY_BILL_TEMPLATE_NAME || '').trim();
+  if (!name) return Promise.resolve({ sent: false, skipped: 'no_template' });
+  return sendUtility('whatsapp.utility_bill_send_failed', name, phoneE164, [d.tenantName, d.amountFormatted, d.unitLabel, d.propertyName, d.period, d.units], ctx);
+}
+
+// One ticket alert as a utility template with a single body value (the whole line). WHATSAPP_TICKET_TEMPLATE_NAME names it; until it is approved and named
+// nothing is sent and { skipped: 'no_template' } says so. Only used outside the 24 hour window: inside it the line goes free form (sendBotText).
+function sendTicketAlert(phoneE164, text, ctx) {
+  const name = String(process.env.WHATSAPP_TICKET_TEMPLATE_NAME || '').trim();
+  if (!name) return Promise.resolve({ sent: false, skipped: 'no_template' });
+  return sendUtility('whatsapp.ticket_send_failed', name, phoneE164, [text], ctx);
+}
+
+// Monthly statement to the owner: {{1}} month, {{2}} rent collected, {{3}} pending dues, {{4}} expenses, {{5}} net operating income, {{6}} deposits held.
+// With WHATSAPP_MONTHLY_STATEMENT_TEMPLATE_NAME set it goes as that template (works any time). Without it the summary goes as a plain message, which
+// WhatsApp only delivers inside the 24 hour window the owner's own last message opened; outside it Meta refuses and { sent: false } comes back.
+async function sendMonthlyStatement(phoneE164, d, ctx) {
+  const name = String(process.env.WHATSAPP_MONTHLY_STATEMENT_TEMPLATE_NAME || '').trim();
+  if (name) return sendUtility('whatsapp.statement_send_failed', name, phoneE164, [d.month, d.rentCollected, d.pendingDues, d.expenses, d.noi, d.depositsHeld], ctx);
+  return sendSession('whatsapp.statement_send_failed', { messaging_product: 'whatsapp', to: toDigits(phoneE164), type: 'text', text: { body: String(d.text).slice(0, 4000), preview_url: false } }, ctx);
+}
+
 // Free form replies for the tenant bot. They only work inside the 24 hour window that the tenant's own message opens, which is the only
 // time the bot ever sends. Never throws: a Meta failure is logged and { sent: false } comes back.
 async function sendSession(code, payload, ctx) {
@@ -146,4 +171,4 @@ function whatsappConfigured() {
   return Boolean(WHATSAPP.accessToken && WHATSAPP.phoneNumberId);
 }
 
-module.exports = { sendBotText, sendBotMenu, sendTenantLoginLink, whatsappConfigured, sendWhatsAppOtp, sendRentDueReminder, sendPaymentReceiptConfirmation, buildPayload, bodyTemplate };
+module.exports = { sendBotText, sendBotMenu, sendTenantLoginLink, whatsappConfigured, sendWhatsAppOtp, sendRentDueReminder, sendPaymentReceiptConfirmation, sendUtilityBillNotice, sendTicketAlert, sendMonthlyStatement, buildPayload, bodyTemplate };

@@ -370,3 +370,73 @@ def extract_document(lines, ocr_conf=0.9):
     blocks = [mask_ids(re.sub(r"\s+", " ", b)) for b in blocks if b]
     text = "\n\n".join(blocks)
     return {"text": text, "blocks": blocks, "confidence": {"overall": round(0.85 * (ocr_conf if ocr_conf is not None else 0.9), 3)}}
+
+
+# ---------------------------------------------------------------- electricity sub meter
+
+METER_UNIT_HINT = re.compile(r"k\s*w\s*h|units?\b|energy|total\s*kwh", re.IGNORECASE)
+# Lines whose numbers are never the reading: the meter constant (imp/kWh), serial and meter numbers, ratings, dates.
+METER_SKIP_LINE = re.compile(r"imp\s*/|rev\s*/|imp\b|rev\b|serial|sl\.?\s*no|s\.?\s*no\b|msn|m\.?\s*no\b|volt|\d\s*v\b|\d\s*a\b|hz\b|class|year|mfg|manufactur|phase|\bct\b|\bpt\b|multiplier|mf\b", re.IGNORECASE)
+METER_TOKEN = re.compile(r"(?<![\d.,])(\d{1,8})(?:[.,](\d{1,3}))?(?![\d])")
+# What an OCR engine mistakes for a digit inside a line that is only a number.
+_DIGITISH = str.maketrans({"O": "0", "o": "0", "D": "0", "Q": "0", "l": "1", "I": "1", "|": "1", "S": "5", "B": "8", "Z": "2"})
+
+
+def _meter_clean(line: str) -> str:
+    """A line that is only digits, spaces, a dot and look alike letters is read as a number ('O1234.5' -> '01234.5', '0 1 2 3 4' -> '01234')."""
+    core = re.sub(r"k\s*w\s*h|units?", "", line, flags=re.IGNORECASE).strip()
+    if core and re.fullmatch(r"[0-9OoDQlI|SBZ .,]{3,}", core) and sum(ch.isdigit() for ch in core.translate(_DIGITISH)) >= 3:
+        fixed = core.translate(_DIGITISH)
+        if re.fullmatch(r"\d(?: \d)+(?:[.,]\d)?", fixed):  # analog dials read digit by digit
+            fixed = fixed.replace(" ", "")
+        return fixed
+    return line
+
+
+def extract_meter(lines, ocr_conf=0.9):
+    """The kWh reading shown on a digital or analog sub meter. Whole units: a decimal digit (the red dial) is read but dropped.
+
+    Scores every number in the picture: a kWh/units label on the line, 4 to 7 digits and one decimal digit all raise it; the meter constant,
+    serial numbers, ratings and years are left out. Returns reading_kwh=None when nothing plausible is there, and the top candidates so the
+    person can check. confidence is the OCR confidence, lowered when two candidates are equally likely."""
+    cands = []
+    for idx, raw in enumerate(lines or []):
+        line = _meter_clean(str(raw).strip())
+        if not line or METER_SKIP_LINE.search(line):
+            continue
+        hinted = bool(METER_UNIT_HINT.search(line))
+        for m in METER_TOKEN.finditer(line):
+            whole, dec = m.group(1), m.group(2)
+            digits = len(whole)
+            if digits > 8:
+                continue
+            score = 0.0
+            if hinted:
+                score += 3
+            if 4 <= digits <= 7:
+                score += 2
+            elif digits == 3 or digits == 8:
+                score += 1
+            if dec is not None and len(dec) == 1:
+                score += 1
+            if digits == 4 and not hinted and 1900 <= int(whole) <= 2100 and dec is None:
+                score -= 3  # most likely a year
+            if digits <= 2 and not hinted:
+                score -= 2
+            if score <= 0:
+                continue
+            cands.append({"value": int(whole), "raw": m.group(0).replace(",", "."), "score": score, "line": idx})
+    if not cands:
+        return {"reading_kwh": None, "reading_raw": None, "confidence": 0.0, "ocr_confidence": round(float(ocr_conf), 3), "candidates": []}
+    cands.sort(key=lambda c: (-c["score"], -len(str(c["value"])), c["line"]))
+    best = cands[0]
+    ambiguous = len(cands) > 1 and cands[1]["score"] == best["score"] and cands[1]["value"] != best["value"]
+    conf = float(ocr_conf) * (0.85 if ambiguous else 1.0)
+    conf = round(max(0.0, min(1.0, conf * min(1.0, 0.6 + best["score"] / 10))), 3)
+    return {
+        "reading_kwh": best["value"],
+        "reading_raw": best["raw"],
+        "confidence": conf,
+        "ocr_confidence": round(float(ocr_conf), 3),
+        "candidates": [{"value": c["value"], "raw": c["raw"]} for c in cands[:3]],
+    }

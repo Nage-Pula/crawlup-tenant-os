@@ -183,7 +183,7 @@ export default function MeterReading() {
   const wanted = params.get('account');
   const chosen = meters.find((m) => m.public_id === wanted) || (meters.length === 1 ? meters[0] : null);
 
-  const header = <PageHeader eyebrow="Submeter" title="Meter reading" />;
+  const header = <PageHeader eyebrow="Submeter" title="Meter reading" actions={<Link to="/meters/scan" className="icon-btn" aria-label="Scan sub-meter photo" title="Scan sub-meter photo"><Icon name="camera" /></Link>} />;
   if (propertiesQuery.isPending) return <AppShell>{header}<ScreenSkeleton /></AppShell>;
 
   return (

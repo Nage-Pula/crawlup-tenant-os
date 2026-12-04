@@ -16,6 +16,7 @@ const { UUID } = require('../../middleware/requestId');
 const { getStorage, configured } = require('../../storage');
 const { sniffImage, MAX_SCREENSHOT_BYTES } = require('../payments_p1/public.service');
 const { selectedTenancy } = require('./guard');
+const tickets = require('./ticket.service');
 
 const TYPES = ['maintenance', 'complaint', 'question', 'other'];
 const STATUSES = ['open', 'in_progress', 'resolved', 'closed'];
@@ -34,6 +35,18 @@ function onlyKeys(body, allowed) {
 }
 const bodyOf = (b) => (b && typeof b === 'object' && !Array.isArray(b) ? b : {});
 
+// A ticket has a short summary (the heading) and an optional description below it. The old one field form (text) still works: it becomes the description,
+// and its first line (up to 120 characters) the summary.
+function heading(body) {
+  if (body.summary === undefined && body.text !== undefined) {
+    const t = text(body.text, 'text');
+    return { summary: t.split('\n')[0].slice(0, 120), description: t };
+  }
+  const summary = text(body.summary, 'summary', 120);
+  const description = body.description === undefined || body.description === null || body.description === '' ? null : text(body.description, 'description');
+  return { summary, description };
+}
+
 const SELECT = `
   SELECT q.*, p.public_id AS property_public_id, p.name AS property_name, ty.public_id AS tenancy_public_id,
          te.public_id AS tenant_public_id, te.name AS tenant_name, r.name AS room_name, b.label AS bed_label,
@@ -47,7 +60,8 @@ const SELECT = `
 
 function view(r, { host = false } = {}) {
   return {
-    public_id: r.public_id, type: r.type, body: r.body, status: r.status, has_photo: Boolean(r.photo_key), last_updated_by: r.last_updated_by,
+    public_id: r.public_id, ticket_code: r.ticket_code, type: r.type, summary: r.summary || r.body.slice(0, 120), description: r.description, body: r.body,
+    priority: r.priority, sla: tickets.slaView(r), status: r.status, has_photo: Boolean(r.photo_key), last_updated_by: r.last_updated_by,
     created_at: iso(r.created_at), updated_at: iso(r.updated_at), message_count: n(r.message_count),
     property: { public_id: r.property_public_id, name: r.property_name },
     unit_label: unitLabel(r.room_name, r.bed_label),
@@ -82,9 +96,11 @@ async function ownRow(req, publicId, db = pool) {
 async function tenantCreate(req, file) {
   const { row: ty } = await selectedTenancy(req);
   const body = bodyOf(req.body);
-  onlyKeys(body, ['type', 'text']);
+  onlyKeys(body, ['type', 'text', 'summary', 'description', 'priority']);
   if (!TYPES.includes(body.type)) throw propError(400, `type must be one of: ${TYPES.join(', ')}`);
-  const message = text(body.text, 'text');
+  const { summary, description } = heading(body);
+  const message = description || summary;
+  const priority = tickets.normPriority(body.priority);
   if (ty.status !== 'active') throw propError(409, 'this tenancy has ended, a new request can not be sent');
   let ext = null;
   if (file) {
@@ -95,17 +111,16 @@ async function tenantCreate(req, file) {
   }
   const a = req.tenant.accountId;
   let key = null;
+  let ticketId = null;
   const publicId = newPublicId();
   try {
     if (ext) key = await getStorage().put(file.buffer, ext);
     await withTransaction(async (conn) => {
       const [[open]] = await conn.query("SELECT COUNT(*) AS cnt FROM `tenant_request` WHERE `tenancy_id` = ? AND `owner_account_id` = ? AND `status` IN ('open','in_progress')", [ty.id, a]);
       if (n(open.cnt) >= MAX_OPEN) throw propError(429, 'you have many open requests already, please wait for your host to answer');
-      const [ins] = await conn.query(
-        "INSERT INTO `tenant_request` (`public_id`, `owner_account_id`, `property_id`, `tenancy_id`, `tenant_id`, `type`, `body`, `photo_key`, `status`, `last_updated_by`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'open', 'tenant')",
-        [publicId, a, ty.property_id, ty.id, req.tenant.id, body.type, message, key]
-      );
-      await addMessage(conn, a, ins.insertId, 'tenant', req.context.userId, 'message', message);
+      const made = await tickets.insertTicket(conn, { publicId, owner: a, propertyId: ty.property_id, tenancyId: ty.id, tenantId: req.tenant.id, type: body.type, summary, description, photoKey: key, priority, by: 'tenant' });
+      ticketId = made.id;
+      await addMessage(conn, a, made.id, 'tenant', req.context.userId, 'message', message);
       await audit.recordStrict({ ...audit.contextFromRequest(req), ownerAccountId: a }, {
         action: ACTIONS.TENANT_REQUEST_CREATE, entityType: 'tenant_request', entityPublicId: publicId, propertyPublicId: ty.property_public_id,
         summary: `A tenant sent a ${body.type} request${key ? ' with a photo' : ''}`,
@@ -115,6 +130,7 @@ async function tenantCreate(req, file) {
     if (key) await getStorage().delete(key).catch(() => {});
     throw err;
   }
+  tickets.background(tickets.notifyHost(ticketId));
   return getOwn(req, publicId);
 }
 
@@ -140,7 +156,10 @@ async function tenantReply(req) {
     await addMessage(conn, req.tenant.accountId, r.id, 'tenant', req.context.userId, 'message', message);
     // A follow up on a resolved request reopens it.
     await conn.query("UPDATE `tenant_request` SET `last_updated_by` = 'tenant', `status` = IF(`status` = 'resolved', 'open', `status`) WHERE `id` = ? AND `owner_account_id` = ?", [r.id, req.tenant.accountId]);
+    // A reopened ticket starts a fresh SLA clock.
+    if (r.status === 'resolved') await conn.query('UPDATE `tenant_request` SET `sla_due_at` = ?, `sla_breached_at` = NULL, `last_notified_at` = NULL WHERE `id` = ?', [tickets.slaDueAt(r.priority), r.id]);
   });
+  tickets.background(tickets.notifyHost(r.id));
   return getOwn(req, r.public_id);
 }
 
@@ -205,6 +224,7 @@ async function hostReply(owner, publicId, body, ctx) {
     await conn.query("UPDATE `tenant_request` SET `last_updated_by` = ?, `status` = IF(`status` = 'open', 'in_progress', `status`) WHERE `id` = ? AND `owner_account_id` = ?", [ctx.actorRole === 'staff' ? 'staff' : 'owner', r.id, owner]);
     await audit.recordStrict(ctx, { action: ACTIONS.TENANT_REQUEST_REPLY, entityType: 'tenant_request', entityPublicId: r.public_id, propertyPublicId: r.property_public_id, summary: 'Replied to a tenant request' }, conn);
   });
+  tickets.background(tickets.notifyTenant(r.id));
   return hostGet(owner, r.public_id);
 }
 
@@ -220,6 +240,10 @@ async function hostStatus(owner, publicId, body, ctx) {
     await withTransaction(async (conn) => {
       const role = ctx.actorRole === 'staff' ? 'staff' : 'owner';
       await conn.query('UPDATE `tenant_request` SET `status` = ?, `last_updated_by` = ? WHERE `id` = ? AND `owner_account_id` = ?', [input.status, role, r.id, owner]);
+      // Back to open or in progress from resolved or closed: a fresh SLA clock.
+      if (!tickets.OPEN_STATUSES.includes(r.status) && tickets.OPEN_STATUSES.includes(input.status)) {
+        await conn.query('UPDATE `tenant_request` SET `sla_due_at` = ?, `sla_breached_at` = NULL, `last_notified_at` = NULL WHERE `id` = ?', [tickets.slaDueAt(r.priority), r.id]);
+      }
       await addMessage(conn, owner, r.id, role, ctx.actorUserId, 'status', `${STATUS_TEXT[input.status]}${note ? `: ${note}` : ''}`);
       await audit.recordStrict(ctx, {
         action: ACTIONS.TENANT_REQUEST_STATUS, entityType: 'tenant_request', entityPublicId: r.public_id, propertyPublicId: r.property_public_id,
@@ -230,6 +254,37 @@ async function hostStatus(owner, publicId, body, ctx) {
   return hostGet(owner, r.public_id);
 }
 
+// The host raises a ticket for a tenant (a call, a visit, something seen on a round). Same fields as the tenant form plus the tenancy it is for.
+async function hostCreate(owner, body, ctx) {
+  const input = bodyOf(body);
+  onlyKeys(input, ['tenancy_id', 'type', 'summary', 'description', 'priority']);
+  if (typeof input.tenancy_id !== 'string' || !UUID.test(input.tenancy_id)) throw propError(400, 'tenancy_id is invalid');
+  const type = input.type === undefined ? 'maintenance' : input.type;
+  if (!TYPES.includes(type)) throw propError(400, `type must be one of: ${TYPES.join(', ')}`);
+  const { summary, description } = heading({ summary: input.summary, description: input.description });
+  const priority = tickets.normPriority(input.priority);
+  const [[ty]] = await pool.query(
+    `SELECT ty.id, ty.status, ty.property_id, ty.tenant_id, p.public_id AS property_public_id FROM \`tenancy\` ty
+       JOIN \`property\` p ON p.id = ty.property_id AND p.owner_account_id = ty.owner_account_id WHERE ty.public_id = ? AND ty.owner_account_id = ? LIMIT 1`,
+    [input.tenancy_id.toLowerCase(), owner]
+  );
+  if (!ty) throw notFound('tenancy');
+  if (ty.status !== 'active') throw propError(409, 'this tenancy has ended, a new ticket can not be raised');
+  const role = ctx.actorRole === 'staff' ? 'staff' : 'owner';
+  const publicId = newPublicId();
+  let ticketId = null;
+  await withTransaction(async (conn) => {
+    const [[open]] = await conn.query("SELECT COUNT(*) AS cnt FROM `tenant_request` WHERE `tenancy_id` = ? AND `owner_account_id` = ? AND `status` IN ('open','in_progress')", [ty.id, owner]);
+    if (n(open.cnt) >= MAX_OPEN) throw propError(429, 'this tenancy has many open tickets already');
+    const made = await tickets.insertTicket(conn, { publicId, owner, propertyId: ty.property_id, tenancyId: ty.id, tenantId: ty.tenant_id, type, summary, description, priority, by: role });
+    ticketId = made.id;
+    await addMessage(conn, owner, made.id, role, ctx.actorUserId, 'message', description || summary);
+    await audit.recordStrict(ctx, { action: ACTIONS.TENANT_REQUEST_CREATE, entityType: 'tenant_request', entityPublicId: publicId, propertyPublicId: ty.property_public_id, summary: `The host raised a ${type} ticket for a tenant` }, conn);
+  });
+  tickets.background(tickets.notifyTenant(ticketId));
+  return hostGet(owner, publicId);
+}
+
 const hostPhoto = async (owner, publicId) => openPhoto(owner, await hostRow(owner, publicId));
 
-module.exports = { tenantCreate, tenantList, getOwn, tenantReply, tenantPhoto, hostList, hostCount, hostGet, hostReply, hostStatus, hostPhoto, TYPES, STATUSES };
+module.exports = { tenantCreate, tenantList, getOwn, tenantReply, tenantPhoto, hostList, hostCount, hostGet, hostReply, hostCreate, hostStatus, hostPhoto, TYPES, STATUSES };

@@ -158,3 +158,35 @@ def test_payment_upi_id_is_read_and_an_email_is_not():
     assert r["upi_id"] == "rent.owner@okicici"
     assert x.extract_payment(["mail a.b@gmail.com", "Rs 5"], 0.9)["upi_id"] is None
     assert x.extract_payment(["blurry", "text"], 0.4)["upi_id"] is None
+
+
+# ---- electricity sub meter
+
+@pytest.mark.parametrize("lines,kwh", [
+    (["kWh", "01234.5"], 1234),
+    (["00456", "kWh"], 456),
+    (["O1234.5 kWh"], 1234),
+    (["0 1 2 3 4"], 1234),
+    (["Energy 5678.9 kWh", "3200 imp/kWh", "Sl No 20230123456", "230V 50Hz"], 5678),
+    (["Year 2023", "Class 1.0", "12345 kWh", "MSN 556677"], 12345),
+])
+def test_meter_reading(lines, kwh):
+    r = x.extract_meter(lines, 0.95)
+    assert r["reading_kwh"] == kwh and isinstance(r["reading_kwh"], int)
+    assert 0 < r["confidence"] <= 1
+
+
+def test_meter_ignores_constant_and_serial_only():
+    r = x.extract_meter(["3200 imp/kWh", "Sl No 20230123456", "230V 50Hz"], 0.9)
+    assert r["reading_kwh"] is None and r["confidence"] == 0.0 and r["candidates"] == []
+
+
+def test_meter_unreadable():
+    assert x.extract_meter(["blurry", "text"], 0.3)["reading_kwh"] is None
+    assert x.extract_meter([], 0.0)["reading_kwh"] is None
+
+
+def test_meter_ambiguous_lowers_confidence():
+    clear = x.extract_meter(["01234 kWh"], 0.9)
+    unsure = x.extract_meter(["01234 kWh", "05678 kWh"], 0.9)
+    assert unsure["confidence"] < clear["confidence"]

@@ -141,7 +141,7 @@ describe('Raise Complaint', () => {
     await pick('bot_complaint');
     assert.equal((await sessionOf()).current_step, 'awaiting_complaint');
     await say('The tap in my bathroom is leaking since morning');
-    assert.match(last().text, /complaint is noted \(ref [0-9a-f]{8}\)/);
+    assert.match(last().text, /complaint is noted \(ref TKT-\d{4,}\)/);
     assert.equal(await sessionOf(), undefined);
 
     const list = await w.o.get('/requests');

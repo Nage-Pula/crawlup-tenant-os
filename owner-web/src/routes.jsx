@@ -34,6 +34,8 @@ import Team from './screens/Team.jsx';
 import Bills from './screens/Bills.jsx';
 import Requests from './screens/Requests.jsx';
 import MeterReading from './screens/MeterReading.jsx';
+import ScanMeter from './screens/ScanMeter.jsx';
+import MonthlyStatement from './screens/MonthlyStatement.jsx';
 import Integrations from './screens/Integrations.jsx';
 import SystemLogs from './screens/SystemLogs.jsx';
 import Account from './screens/Account.jsx';
@@ -217,9 +219,11 @@ export default function AppRoutes() {
           <Route path="/verify" element={<Verify />} />
           <Route path="/requests" element={<Requests />} />
           <Route path="/reports" element={<Reports />} />
+          <Route path="/reports/statement" element={<OwnerOnly><MonthlyStatement /></OwnerOnly>} />
           <Route path="/bills" element={<Bills />} />
           <Route path="/bills/:id" element={<Bills />} />
           <Route path="/meters" element={<MeterReading />} />
+          <Route path="/meters/scan" element={<ScanMeter />} />
           <Route path="/system-logs" element={<OwnerOnly><SystemLogs /></OwnerOnly>} />
           <Route path="/integrations" element={<OwnerOnly><Integrations /></OwnerOnly>} />
         </Route>

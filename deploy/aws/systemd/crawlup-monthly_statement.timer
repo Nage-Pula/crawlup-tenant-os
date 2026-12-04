@@ -1,0 +1,13 @@
+# WhatsApp monthly statement for the month that just ended: the 1st of every month, 08:00 IST = 02:30 UTC. One send per owner account per month (statement_send_log).
+# Persistent=false on purpose: after downtime it must not fire late at night; the job can be started by hand (systemctl start crawlup-job@monthly_statement.service) and is safe to run twice.
+[Unit]
+Description=CrawlUP monthly_statement, 1st of the month 08:00 IST (02:30 UTC)
+
+[Timer]
+OnCalendar=*-*-01 02:30:00 UTC
+Persistent=false
+AccuracySec=1min
+Unit=crawlup-job@monthly_statement.service
+
+[Install]
+WantedBy=timers.target

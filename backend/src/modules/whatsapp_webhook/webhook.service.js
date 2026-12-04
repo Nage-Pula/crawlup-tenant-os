@@ -5,6 +5,7 @@
 const crypto = require('crypto');
 const { WHATSAPP } = require('../../config/env');
 const { logSystemEvent } = require('../syslog/systemLog.service');
+const pool = require('../../db/pool');
 const bot = require('../whatsapp_bot/bot.service');
 
 const STATUSES = ['sent', 'delivered', 'read', 'failed', 'deleted', 'warning'];
@@ -62,6 +63,16 @@ function logStatus(s) {
   });
 }
 
+// The 24 hour free messaging window: a phone that wrote to the business number can be answered with free form text for the next 24 hours.
+// Ticket alerts read this table to choose free text over a paid template. Best effort: a failure here never touches the webhook.
+async function noteInbound(m) {
+  try {
+    const phone = String((m && m.from) || '').replace(/\D/g, '').slice(0, 20);
+    if (!phone) return;
+    await pool.query('INSERT INTO `whatsapp_last_inbound` (`phone`, `last_inbound_at`) VALUES (?, ?) ON DUPLICATE KEY UPDATE `last_inbound_at` = VALUES(`last_inbound_at`)', [phone, new Date()]);
+  } catch (_e) { /* ignored */ }
+}
+
 function logInbound(m) {
   logSystemEvent(null, {
     source: 'whatsapp', level: 'info', code: 'whatsapp.inbound',
@@ -80,7 +91,7 @@ function processPayload(body) {
         const value = change && change.value;
         if (!value || typeof value !== 'object') continue;
         for (const s of (Array.isArray(value.statuses) ? value.statuses : [])) if (s && typeof s === 'object') logStatus(s);
-        for (const m of (Array.isArray(value.messages) ? value.messages : [])) { logInbound(m); work.push(bot.handleInbound(m)); }
+        for (const m of (Array.isArray(value.messages) ? value.messages : [])) { logInbound(m); work.push(noteInbound(m).then(() => bot.handleInbound(m))); }
       }
     }
   } catch (err) {

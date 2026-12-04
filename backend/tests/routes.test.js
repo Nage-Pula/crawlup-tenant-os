@@ -150,8 +150,9 @@ describe('ids in paths, bodies and queries', () => {
     const meterAccount = util.body.utility_accounts.find((u) => u.utility_type === 'electricity').public_id;
     const govt = util.body.utility_accounts.find((u) => u.utility_type === 'water').public_id;
     const utilityBill = must(await oa.post(`/utility-accounts/${meterAccount}/readings`, { period_ym: '2026-03', curr_reading: 50, prev_reading: 0 })).body.bill.public_id;
+    const vacancy = must(await oa.post('/vacancies', { tenancy_id: tenancy.public_id, planned_date: '2026-03-25' })).body.vacancy.public_id;
     ids = {
-      utilityAccountId: meterAccount, govtAccountId: govt, utilityBillId: utilityBill,
+      vacancyId: vacancy, utilityAccountId: meterAccount, govtAccountId: govt, utilityBillId: utilityBill,
       submissionId: sub.public_id, staffId: a.staff.userPublicId, recurringChargeId: recurring,
       propertyId: a.pg.propertyId, buildingId: a.pg.buildingId, floorId: a.pg.floorId, meterGroupId: meter, roomId: a.pg.roomId, bedId: a.pg.bedA,
       tenantId: tenant.public_id, tenancyId: tenancy.public_id, occupantId: occupant, extraId: extra, paymentId: payment, flat2Id: a.apt.flat2Id,

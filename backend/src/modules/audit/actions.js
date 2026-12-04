@@ -112,6 +112,10 @@ const ACTIONS = Object.freeze({
   TENANT_REQUEST_STATUS:   'tenant_request.status',
   // Phase 1 WhatsApp bot: a move out date a tenant gave in the chat. The date is a plain date, never the chat text.
   TENANCY_VACATE_NOTICE:   'tenancy.vacate_notice',
+  // Phase 2 vacancy predictor: the owner enters or changes a move out notice (confirm, relist, cancel). Phase 3: a sub meter scan billed to the tenants of a room.
+  VACANCY_CREATE:          'vacancy.create',
+  VACANCY_UPDATE:          'vacancy.update',
+  SUBMETER_BILLED:         'submeter.billed',
 });
 
 // Reserved for a later brick. Do not use until the feature exists.

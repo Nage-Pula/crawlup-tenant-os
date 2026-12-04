@@ -24,7 +24,7 @@ def test_health_open():
 
 
 def test_key_required_on_every_route():
-    for route in ["payment", "id-card", "bill", "document"]:
+    for route in ["payment", "id-card", "bill", "document", "meter"]:
         assert client.post(f"/extract/{route}", files={"file": ("a.png", png(), "image/png")}).status_code == 401
         assert client.post(f"/extract/{route}", headers={"X-Internal-API-Key": "wrong"}, files={"file": ("a.png", png(), "image/png")}).status_code == 401
 
@@ -53,3 +53,10 @@ def test_full_pipeline_with_stubbed_engine(monkeypatch):
 def test_no_engine_is_503(monkeypatch):
     monkeypatch.setattr(engine, "available", lambda: False)
     assert client.post("/extract/bill", headers=H, files={"file": ("a.png", png(), "image/png")}).status_code == 503
+
+
+def test_meter_route_with_stubbed_engine(monkeypatch):
+    monkeypatch.setattr(engine, "available", lambda: True)
+    monkeypatch.setattr(engine, "read_lines", lambda g: [("kWh", 0.9), ("01234.5", 0.92)])
+    r = client.post("/extract/meter", headers=H, files={"file": ("m.png", png(), "image/png")})
+    assert r.status_code == 200 and r.json()["reading_kwh"] == 1234
