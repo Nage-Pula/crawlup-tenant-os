@@ -22,6 +22,7 @@ import RoleLoginShell from '../components/RoleLoginShell.jsx';
 import ScreenBoundary from '../components/ScreenBoundary.jsx';
 import { ScreenSkeleton } from '../components/Spinner.jsx';
 import SettingsPage from './RuntimeSettings.jsx';
+import TemplatesPage from './Templates.jsx';
 import RecordsDrawer from './RecordsDrawer.jsx';
 import './platform.css';
 
@@ -35,6 +36,7 @@ const PLAT_NAV = [
   { to: '/platform/users', label: 'People', icon: 'user' },
   { to: '/platform/leads', label: 'Leads', icon: 'message' },
   { to: '/platform/product', label: 'Product', icon: 'activity' },
+  { to: '/platform/templates', label: 'Message templates', icon: 'message' },
   { to: '/platform/settings', label: 'Settings', icon: 'settings' },
   { to: '/platform/logs', label: 'Logs', icon: 'alert' },
   { to: '/platform/audit', label: 'Audit', icon: 'report' },
@@ -761,6 +763,7 @@ export default function PlatformApp() {
         <Route path="users" element={<UsersPage />} />
         <Route path="leads" element={<LeadsPage />} />
         <Route path="product" element={<Suspense fallback={<div className="card" aria-busy="true" />}><ProductHealth /></Suspense>} />
+        <Route path="templates" element={<TemplatesPage />} />
         <Route path="settings" element={<SettingsPage />} />
         <Route path="logs" element={<LogsPage />} />
         <Route path="audit" element={<AuditPage />} />

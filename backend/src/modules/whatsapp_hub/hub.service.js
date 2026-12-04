@@ -478,61 +478,7 @@ async function itemForTenant(owner, propertyId, roomId, publicId) {
   return r || null;
 }
 
-// ---- the two system templates (platform wide, not per host) ----
-// crawlup_residency_portal_v2 (quick reply, no credentials) and crawlup_rent_due_v1 (never touched). One click registers them with Meta (UTILITY, en) and saves their names into the runtime settings so the
-// senders use them. Safe to press again: a template Meta already has is only re-read (status), never submitted twice.
-// Meta requires a URL button's {{1}} to be the LAST thing in the URL, so the button URL is ".../pay/{{1}}" and the value sent is "<token>?intent=1".
-const SYSTEM_TEMPLATES = Object.freeze([
-  {
-    name: 'crawlup_residency_portal_v2', setting: 'WHATSAPP_INVITE_TEMPLATE_NAME',
-    text: 'Hello {{1}}, your residency record for {{2}} has been registered by your property host. Tap below to receive your resident portal link and sign-in details.',
-    examples: ['Asha', 'Pooja Sree Mansion - Flat 201'],
-    buttons: () => [{ type: 'QUICK_REPLY', text: 'Get Login Details' }],
-  },
-  {
-    name: 'crawlup_pay_request_v2', setting: 'WHATSAPP_PAY_REQUEST_TEMPLATE_NAME',
-    text: 'Hi {{1}}, hope you are doing well. {{2}} Your rent of Rs. {{3}} for {{4}} ({{5}}) is pending. Tap below and we will share the payment details right here.',
-    examples: ['Asha', 'Just a friendly reminder that your rent is due tomorrow.', '5,000', 'Room 302', 'Sree Mansion'],
-    buttons: () => [{ type: 'QUICK_REPLY', text: 'Please Pay' }],
-  },
-  {
-    name: 'crawlup_rent_due_v1', setting: 'WHATSAPP_RENT_DUE_TEMPLATE_NAME',
-    text: 'Hello {{1}}, a gentle reminder that rent/dues of Rs. {{2}} for {{3}} ({{4}}) is pending. Tap below to pay securely via UPI.',
-    examples: ['Asha', '5,000', 'Room 302', 'Sree Mansion'],
-    buttons: () => { const o = require('../../utils/appUrls').tenantOrigin(); return [{ type: 'URL', text: 'Pay Dues', url: `${o}/pay/{{1}}`, example: [`${o}/pay/abc123token?intent=1`] }]; },
-  },
-]);
-
-async function syncSystemTemplates(ctx) {
-  if (!meta.ready()) throw propError(409, 'WhatsApp is not set up on this server (access token and WABA id are missing in Platform > Settings)');
-  const runtime = require('../../config/runtimeSettings');
-  const lang = require('../../config/env').WHATSAPP.templateLang || 'en';
-  const results = [];
-  const toSave = {};
-  // The rejected first invite is dropped from Meta (best effort, a failure never stops the sync).
-  try { if (await meta.status('crawlup_tenant_invite_v1')) await meta.remove('crawlup_tenant_invite_v1'); } catch (_e) { /* ignored */ }
-  for (const t of SYSTEM_TEMPLATES) {
-    try {
-      let existing = await meta.status(t.name);
-      let created = false;
-      if (!existing) {
-        const made = await meta.submit({ name: t.name, language: lang, category: 'UTILITY', text: t.text, examples: t.examples, buttons: t.buttons() });
-        existing = { id: made.id, status: made.status, reason: null };
-        created = true;
-      }
-      // A rejected template is not usable: keep the sender on its fallback and say why.
-      if (existing.status !== 'REJECTED') toSave[t.setting] = t.name;
-      results.push({ name: t.name, status: existing.status, existed: !created, reason: existing.reason || null });
-    } catch (err) {
-      results.push({ name: t.name, status: 'ERROR', existed: false, error: err && err.publicMessage ? err.publicMessage : 'Could not reach Meta' });
-    }
-  }
-  if (Object.keys(toSave).length > 0) await runtime.save(toSave, null);
-  await audit.record(ctx, { action: ACTIONS.WHATSAPP_TEMPLATE, entityType: 'whatsapp_template', entityPublicId: null, summary: `Synced the CrawlUP system WhatsApp templates (${results.map((r) => `${r.name}: ${r.status}`).join(', ')})` });
-  return { results };
-}
-
 module.exports = {
-  syncSystemTemplates, SYSTEM_TEMPLATES, VARIABLES, status, listTemplates, createTemplate, updateTemplate, deleteTemplate, submitToMeta, syncTemplate, syncAll,
+  VARIABLES, status, listTemplates, createTemplate, updateTemplate, deleteTemplate, submitToMeta, syncTemplate, syncAll,
   preview, send, history, listItems, createItem, updateItem, deleteItem, itemsForTenant, itemForTenant, render, cleanBody,
 };

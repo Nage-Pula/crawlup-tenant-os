@@ -49,6 +49,16 @@ export const getRuntimeSettings = () => call('GET', '/runtime-settings');
 export const saveRuntimeSettings = (settings) => call('PUT', '/runtime-settings', { settings });
 export const revealRuntimeSetting = (key) => call('GET', `/runtime-settings/${encodeURIComponent(key)}/reveal`);
 export const testRuntimeSetting = (target) => call('POST', '/runtime-settings/test', { target });
+export const listMessageTemplates = () => call('GET', '/message-templates');
+export const createMessageTemplate = (body) => call('POST', '/message-templates', body);
+export const renameMessageTemplate = (id, label) => call('PATCH', `/message-templates/${id}`, { label });
+export const deleteMessageTemplate = (id) => call('DELETE', `/message-templates/${id}`);
+export const saveTemplateDraft = (id, body) => call('PUT', `/message-templates/${id}/draft`, body);
+export const submitTemplateVersion = (id, versionId) => call('POST', `/message-templates/${id}/versions/${versionId}/submit`, {});
+export const syncTemplateVersion = (id, versionId) => call('POST', `/message-templates/${id}/versions/${versionId}/sync`, {});
+export const activateTemplateVersion = (id, versionId) => call('POST', `/message-templates/${id}/versions/${versionId}/activate`, {});
+export const deleteTemplateVersion = (id, versionId) => call('DELETE', `/message-templates/${id}/versions/${versionId}`);
+export const syncAllMessageTemplates = () => call('POST', '/message-templates/sync-all', {});
 export const getStats = () => call('GET', '/stats');
 export const startSupport = (id, reason) => call('POST', `/accounts/${id}/impersonate`, { reason });
 // Ends a support session with the support token itself (the Exit button).

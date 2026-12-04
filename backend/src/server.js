@@ -12,6 +12,8 @@ const runtime = require('./config/runtimeSettings');
 const server = require('http').createServer(app);
 runtime.load()
   .then(() => require('./observability/sentry').configure())
+  // The live message templates (Platform > Message templates), read once here, then refreshed every 30 seconds. A failure leaves the old settings in charge.
+  .then(() => require('./modules/message_templates/registry').load())
   .catch((err) => console.error(`runtime settings not loaded (${err && (err.code || err.name)}), using .env values`))
   .finally(() => { if (HOST) server.listen(PORT, HOST, onListen); else server.listen(PORT, onListen); });
 

@@ -74,6 +74,20 @@ router.post('/runtime-settings/test', auth.requirePlatformAdmin, handle(async (r
   await pa.recordSoft(null, { adminId: req.admin.id, action: pa.ACTIONS.SETTINGS_TESTED, meta: { target, ok: r.ok } });
   return r;
 }));
+// Message templates (Platform > Message templates): write, submit, check and activate the WhatsApp templates of every hook. Wording is not secret; the audit holds ids only.
+const mt = require('../message_templates/messageTemplates.service');
+const tplAudit = (req, action, meta) => pa.recordSoft(null, { adminId: req.admin.id, action: pa.ACTIONS[action], meta });
+router.get('/message-templates', auth.requirePlatformAdmin, handle(async (req) => { await tplAudit(req, 'TEMPLATES_VIEWED'); return mt.list(); }));
+router.post('/message-templates', auth.requirePlatformAdmin, handle(async (req) => { const r = await mt.create(req.body); await tplAudit(req, 'TEMPLATE_CREATED', { template: r.template.public_id, hook: r.template.hook_key }); return r; }, 201));
+router.post('/message-templates/sync-all', auth.requirePlatformAdmin, handle(async (req) => { const r = await mt.syncAll(); await tplAudit(req, 'TEMPLATE_SYNCED', { all: true, checked: r.checked, found: r.found }); return r; }));
+router.get('/message-templates/:templateId', auth.requirePlatformAdmin, handle((req) => mt.get(req.params.templateId)));
+router.patch('/message-templates/:templateId', auth.requirePlatformAdmin, handle(async (req) => { const r = await mt.rename(req.params.templateId, req.body); await tplAudit(req, 'TEMPLATE_UPDATED', { template: req.params.templateId, renamed: true }); return r; }));
+router.delete('/message-templates/:templateId', auth.requirePlatformAdmin, handle(async (req) => { const r = await mt.removeTemplate(req.params.templateId); await tplAudit(req, 'TEMPLATE_DELETED', { template: req.params.templateId }); return r; }));
+router.put('/message-templates/:templateId/draft', auth.requirePlatformAdmin, handle(async (req) => { const r = await mt.saveDraft(req.params.templateId, req.body); await tplAudit(req, 'TEMPLATE_UPDATED', { template: req.params.templateId, hook: r.template.hook_key }); return r; }));
+router.post('/message-templates/:templateId/versions/:versionId/submit', auth.requirePlatformAdmin, handle(async (req) => { const r = await mt.submit(req.params.templateId, req.params.versionId); await tplAudit(req, 'TEMPLATE_SUBMITTED', { template: req.params.templateId, hook: r.template.hook_key }); return r; }));
+router.post('/message-templates/:templateId/versions/:versionId/sync', auth.requirePlatformAdmin, handle(async (req) => { const r = await mt.sync(req.params.templateId, req.params.versionId); await tplAudit(req, 'TEMPLATE_SYNCED', { template: req.params.templateId }); return r; }));
+router.post('/message-templates/:templateId/versions/:versionId/activate', auth.requirePlatformAdmin, handle(async (req) => { const r = await mt.activate(req.params.templateId, req.params.versionId); await tplAudit(req, 'TEMPLATE_ACTIVATED', { template: req.params.templateId, hook: r.template.hook_key }); return r; }));
+router.delete('/message-templates/:templateId/versions/:versionId', auth.requirePlatformAdmin, handle(async (req) => { const r = await mt.removeVersion(req.params.templateId, req.params.versionId); await tplAudit(req, 'TEMPLATE_DELETED', { template: req.params.templateId, version: req.params.versionId }); return r; }));
 router.get('/stats', auth.requirePlatformAdmin, handle((req) => svc.stats(req.admin)));
 
 // Ends a session. Accepts the support token itself (the Exit button) or a platform token with the session id.

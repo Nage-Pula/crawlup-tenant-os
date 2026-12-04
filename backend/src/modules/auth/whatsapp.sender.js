@@ -7,6 +7,7 @@
 const config = require('../../config/env');
 const { WHATSAPP } = config;
 const { logSystemEvent } = require('../syslog/systemLog.service');
+const templates = require('../message_templates/registry');
 
 // Meta error codes that mean "this number cannot receive it": 131026 not on WhatsApp or undeliverable, 131030 not on the allowed list (test mode),
 // 131021 sender and recipient are the same number.
@@ -26,7 +27,7 @@ function buildPayload(phoneE164, code, { withValidity = true } = {}) {
     ...(withValidity ? { message_validity_period: OTP_VALIDITY_SECONDS } : {}),
     template: {
       name: WHATSAPP.otpTemplate,
-      language: { code: WHATSAPP.otpLang },
+      language: { code: templates.pick('otp').lang || WHATSAPP.otpLang },
       components: [
         { type: 'body', parameters: [{ type: 'text', text: code }] },
         { type: 'button', sub_type: 'url', index: '0', parameters: [{ type: 'text', text: code }] },
@@ -98,12 +99,20 @@ const bodyTemplate = (phoneE164, name, values, lang = WHATSAPP.templateLang, url
   },
 });
 
+// One send for a hook (message_templates/hooks.js): the template name, language and variable order come from the live approved template of the hook
+// (Platform > Message templates) or, until there is one, from the old setting and the order the code always used. `named` holds the values by variable name.
+function sendHook(code, hookKey, phoneE164, named, ctx, { urlSuffix = null, payload = null } = {}) {
+  const p = templates.pick(hookKey);
+  if (!p.name) return Promise.resolve({ sent: false, skipped: 'no_template' });
+  return sendUtility(code, p.name, phoneE164, p.order.map((k) => (named[k] !== undefined ? named[k] : '')), ctx, urlSuffix, payload, p.lang);
+}
+
 // Utility templates never throw: a Meta failure is logged to system_event_log (source 'whatsapp') and { sent: false } comes back,
 // so the host's request carries on. ctx is the Express req or { ownerAccountId }.
-async function sendUtility(code, templateName, phoneE164, values, ctx, urlSuffix = null, quickReplyPayload = null) {
+async function sendUtility(code, templateName, phoneE164, values, ctx, urlSuffix = null, quickReplyPayload = null, lang = undefined) {
   if (!WHATSAPP.accessToken || !WHATSAPP.phoneNumberId) return { sent: false, skipped: 'not_configured' };
   try {
-    await postPayload(bodyTemplate(phoneE164, templateName, values, undefined, urlSuffix, quickReplyPayload));
+    await postPayload(bodyTemplate(phoneE164, templateName, values, lang || undefined, urlSuffix, quickReplyPayload));
     return { sent: true };
   } catch (err) {
     logSystemEvent(ctx, { source: 'whatsapp', level: 'error', code, status: 502, message: String(err && err.message).slice(0, 300), metadata: { template: templateName } });
@@ -113,52 +122,44 @@ async function sendUtility(code, templateName, phoneE164, values, ctx, urlSuffix
 
 // {{1}} tenant, {{2}} amount, {{3}} unit, {{4}} property, {{5}} due date, {{6}} owner UPI id.
 function sendRentDueReminder(phoneE164, d, ctx) {
-  return sendUtility('whatsapp.reminder_send_failed', WHATSAPP.reminderTemplate, phoneE164,
-    [d.tenantName, d.amountFormatted, d.unitLabel, d.propertyName, d.dueDate, d.ownerUpiId], ctx);
+  return sendHook('whatsapp.reminder_send_failed', 'rent_reminder', phoneE164,
+    { tenant_name: d.tenantName, amount: d.amountFormatted, unit: d.unitLabel, property: d.propertyName, due_date: d.dueDate, upi_id: d.ownerUpiId }, ctx);
 }
 
 // {{1}} tenant, {{2}} amount, {{3}} UTR, {{4}} property, {{5}} receipt number.
 function sendPaymentReceiptConfirmation(phoneE164, d, ctx) {
-  return sendUtility('whatsapp.receipt_send_failed', WHATSAPP.receiptTemplate, phoneE164,
-    [d.tenantName, d.amountFormatted, d.utrNumber, d.propertyName, d.receiptNumber], ctx);
+  return sendHook('whatsapp.receipt_send_failed', 'receipt_confirmation', phoneE164,
+    { tenant_name: d.tenantName, amount: d.amountFormatted, utr: d.utrNumber, property: d.propertyName, receipt_number: d.receiptNumber }, ctx);
 }
 
 // {{1}} tenant first name, {{2}} the tenant app link. Never carries a password: the owner shares that separately.
 function sendTenantLoginLink(phoneE164, d, ctx) {
-  return sendUtility('whatsapp.login_link_send_failed', WHATSAPP.loginLinkTemplate, phoneE164, [d.firstName, d.appUrl], ctx);
+  return sendHook('whatsapp.login_link_send_failed', 'login_link', phoneE164, { first_name: d.firstName, app_link: d.appUrl }, ctx);
 }
 
 // First time activation: {{1}} first name, {{2}} app link, {{3}} the starting password. Needs WHATSAPP_LOGIN_PASSWORD_TEMPLATE_NAME (approved). Without it
 // { sent: false, skipped: 'no_template' } says so and the caller falls back to the plain link. The password is never logged.
 function sendTenantLoginWithPassword(phoneE164, d, ctx) {
-  const name = String(WHATSAPP.loginPasswordTemplate || '').trim();
-  if (!name) return Promise.resolve({ sent: false, skipped: 'no_template' });
-  return sendUtility('whatsapp.login_link_send_failed', name, phoneE164, [d.firstName, d.appUrl, d.password], ctx);
+  return sendHook('whatsapp.login_link_send_failed', 'login_password', phoneE164, { first_name: d.firstName, app_link: d.appUrl, password: d.password }, ctx);
 }
 
 // crawlup_residency_portal_v2 (UTILITY, quick reply "Get Login Details", no credentials): {{1}} first name, {{2}} property and unit.
 // The tenant's tap opens the 24 hour window and the webhook answers with the link and password. Returns { sent: false, skipped: 'no_template' } until the
 // Sync button in the WhatsApp hub has registered it.
 function sendTenantInviteTemplate(phoneE164, d, ctx) {
-  const name = String(WHATSAPP.inviteTemplate || '').trim();
-  if (!name) return Promise.resolve({ sent: false, skipped: 'no_template' });
-  return sendUtility('whatsapp.invite_send_failed', name, phoneE164, [d.firstName, d.propertyName], ctx);
+  return sendHook('whatsapp.invite_send_failed', 'tenant_invite', phoneE164, { tenant_name: d.firstName, property_unit: d.propertyName }, ctx);
 }
 
 // crawlup_rent_due_v1 (dynamic "Pay Dues" button, https://tenant.crawlup.in/pay/{{1}}?intent=1): {{1}} name, {{2}} amount, {{3}} unit, {{4}} property.
 // payToken is the pay link token that replaces the button's {{1}}.
 function sendRentDueTemplate(phoneE164, d, ctx) {
-  const name = String(WHATSAPP.rentDueTemplate || '').trim();
-  if (!name) return Promise.resolve({ sent: false, skipped: 'no_template' });
-  return sendUtility('whatsapp.rent_due_send_failed', name, phoneE164, [d.tenantName, d.amountFormatted, d.unitLabel, d.propertyName], ctx, d.payToken);
+  return sendHook('whatsapp.rent_due_send_failed', 'rent_due', phoneE164, { tenant_name: d.tenantName, amount: d.amountFormatted, unit: d.unitLabel, property: d.propertyName }, ctx, { urlSuffix: d.payToken });
 }
 
 // crawlup_pay_request_v2 (UTILITY, quick reply "Please Pay", no UPI id in it): {{1}} name, {{2}} one friendly lead sentence, {{3}} amount, {{4}} unit, {{5}} property. The tap comes back with
 // `payload`, and the webhook then answers with the UPI id and the pay page. { skipped: 'no_template' } until the Sync button has registered it.
 function sendPayRequestTemplate(phoneE164, d, ctx) {
-  const name = String(WHATSAPP.payRequestTemplate || '').trim();
-  if (!name) return Promise.resolve({ sent: false, skipped: 'no_template' });
-  return sendUtility('whatsapp.pay_request_send_failed', name, phoneE164, [d.tenantName, String(d.lead || 'Your rent is pending.').replace(/\s+/g, ' ').slice(0, 150), d.amountFormatted, d.unitLabel, d.propertyName], ctx, null, d.payload);
+  return sendHook('whatsapp.pay_request_send_failed', 'pay_request', phoneE164, { tenant_name: d.tenantName, lead: String(d.lead || 'Your rent is pending.').replace(/\s+/g, ' ').slice(0, 150), amount: d.amountFormatted, unit: d.unitLabel, property: d.propertyName }, ctx, { payload: d.payload });
 }
 
 // A host's own template (WhatsApp hub). values go in the order the template's {{1}}, {{2}} ... expect; lang is the language it was approved in.
@@ -176,33 +177,26 @@ async function sendCustomTemplate(phoneE164, d, ctx) {
 // Sub meter bill notice to a tenant: {{1}} tenant, {{2}} amount, {{3}} unit, {{4}} property, {{5}} month, {{6}} units used. The template name comes from
 // WHATSAPP_UTILITY_BILL_TEMPLATE_NAME (an environment setting); until the template is approved and named, nothing is sent and { skipped: 'no_template' } says so.
 function sendUtilityBillNotice(phoneE164, d, ctx) {
-  const name = String(process.env.WHATSAPP_UTILITY_BILL_TEMPLATE_NAME || '').trim();
-  if (!name) return Promise.resolve({ sent: false, skipped: 'no_template' });
-  return sendUtility('whatsapp.utility_bill_send_failed', name, phoneE164, [d.tenantName, d.amountFormatted, d.unitLabel, d.propertyName, d.period, d.units], ctx);
+  return sendHook('whatsapp.utility_bill_send_failed', 'utility_bill', phoneE164, { tenant_name: d.tenantName, amount: d.amountFormatted, unit: d.unitLabel, property: d.propertyName, period: d.period, units: d.units }, ctx);
 }
 
 // One ticket alert as a utility template with a single body value (the whole line). WHATSAPP_TICKET_TEMPLATE_NAME names it; until it is approved and named
 // nothing is sent and { skipped: 'no_template' } says so. Only used outside the 24 hour window: inside it the line goes free form (sendBotText).
 function sendTicketAlert(phoneE164, text, ctx) {
-  const name = String(process.env.WHATSAPP_TICKET_TEMPLATE_NAME || '').trim();
-  if (!name) return Promise.resolve({ sent: false, skipped: 'no_template' });
-  return sendUtility('whatsapp.ticket_send_failed', name, phoneE164, [text], ctx);
+  return sendHook('whatsapp.ticket_send_failed', 'ticket_alert', phoneE164, { message: text }, ctx);
 }
 
 // A critical room alert (locked out, missing key, emergency) as a utility template with one body value, for recipients whose 24 hour window has lapsed.
 // WHATSAPP_ROOM_ALERT_TEMPLATE_NAME names it; until it is approved and named nothing is sent and { skipped: 'no_template' } says so.
 function sendRoomAlert(phoneE164, text, ctx) {
-  const name = String(process.env.WHATSAPP_ROOM_ALERT_TEMPLATE_NAME || '').trim();
-  if (!name) return Promise.resolve({ sent: false, skipped: 'no_template' });
-  return sendUtility('whatsapp.room_alert_send_failed', name, phoneE164, [text], ctx);
+  return sendHook('whatsapp.room_alert_send_failed', 'room_alert', phoneE164, { message: text }, ctx);
 }
 
 // Monthly statement to the owner: {{1}} month, {{2}} rent collected, {{3}} pending dues, {{4}} expenses, {{5}} net operating income, {{6}} deposits held.
 // With WHATSAPP_MONTHLY_STATEMENT_TEMPLATE_NAME set it goes as that template (works any time). Without it the summary goes as a plain message, which
 // WhatsApp only delivers inside the 24 hour window the owner's own last message opened; outside it Meta refuses and { sent: false } comes back.
 async function sendMonthlyStatement(phoneE164, d, ctx) {
-  const name = String(process.env.WHATSAPP_MONTHLY_STATEMENT_TEMPLATE_NAME || '').trim();
-  if (name) return sendUtility('whatsapp.statement_send_failed', name, phoneE164, [d.month, d.rentCollected, d.pendingDues, d.expenses, d.noi, d.depositsHeld], ctx);
+  if (templates.nameFor('monthly_statement')) return sendHook('whatsapp.statement_send_failed', 'monthly_statement', phoneE164, { month: d.month, rent_collected: d.rentCollected, pending_dues: d.pendingDues, expenses: d.expenses, net_income: d.noi, deposits_held: d.depositsHeld }, ctx);
   return sendSession('whatsapp.statement_send_failed', { messaging_product: 'whatsapp', to: toDigits(phoneE164), type: 'text', text: { body: String(d.text).slice(0, 4000), preview_url: false } }, ctx);
 }
 

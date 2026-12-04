@@ -62,6 +62,8 @@ if (IS_DEV) {
 
 // Lazy, because runtimeSettings loads the DB pool and the pool requires this file.
 const rt = () => require('./runtimeSettings');
+// The template names come from Platform > Message templates (the live approved template of a hook), else from the old runtime setting.
+const reg = () => require('../modules/message_templates/registry');
 let tenantAppUrlOverride; // only set by tests
 
 module.exports = {
@@ -95,15 +97,15 @@ module.exports = {
   WHATSAPP: {
     get phoneNumberId() { return rt().get('WHATSAPP_PHONE_NUMBER_ID'); },
     get accessToken() { return rt().get('WHATSAPP_ACCESS_TOKEN'); },
-    get otpTemplate() { return rt().get('WHATSAPP_OTP_TEMPLATE_NAME'); },
+    get otpTemplate() { return reg().nameFor('otp'); },
     get wabaId() { return rt().get('WHATSAPP_WABA_ID'); },
-    get reminderTemplate() { return rt().get('WHATSAPP_REMINDER_TEMPLATE_NAME'); },
-    get receiptTemplate() { return rt().get('WHATSAPP_RECEIPT_TEMPLATE_NAME'); },
-    get loginLinkTemplate() { return rt().get('WHATSAPP_LOGIN_LINK_TEMPLATE_NAME'); },
-    get loginPasswordTemplate() { return rt().get('WHATSAPP_LOGIN_PASSWORD_TEMPLATE_NAME'); },
-    get inviteTemplate() { return rt().get('WHATSAPP_INVITE_TEMPLATE_NAME'); },
-    get rentDueTemplate() { return rt().get('WHATSAPP_RENT_DUE_TEMPLATE_NAME'); },
-    get payRequestTemplate() { return rt().get('WHATSAPP_PAY_REQUEST_TEMPLATE_NAME'); },
+    get reminderTemplate() { return reg().nameFor('rent_reminder'); },
+    get receiptTemplate() { return reg().nameFor('receipt_confirmation'); },
+    get loginLinkTemplate() { return reg().nameFor('login_link'); },
+    get loginPasswordTemplate() { return reg().nameFor('login_password'); },
+    get inviteTemplate() { return reg().nameFor('tenant_invite'); },
+    get rentDueTemplate() { return reg().nameFor('rent_due'); },
+    get payRequestTemplate() { return reg().nameFor('pay_request'); },
     get verifyToken() { return rt().get('WHATSAPP_VERIFY_TOKEN'); },
     get appSecret() { return rt().get('WHATSAPP_APP_SECRET'); },
     // Not in the vault: rarely changed.

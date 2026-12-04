@@ -21,7 +21,6 @@ const wrap = (fn, status = 200) => async (req, res, next) => {
 host.get('/whatsapp/status',                             ownerOnly, wrap((req, ctx, o) => hub.status(o)));
 host.get('/whatsapp/templates',                          ownerOnly, wrap((req, ctx, o) => hub.listTemplates(o)));
 host.post('/whatsapp/templates',                         ownerOnly, wrap((req, ctx, o) => hub.createTemplate(o, req.body, ctx), 201));
-host.post('/whatsapp/sync-system-templates',              ownerOnly, wrap((req, ctx) => hub.syncSystemTemplates(ctx)));
 host.post('/whatsapp/templates/sync',                    ownerOnly, wrap((req, ctx, o) => hub.syncAll(o)));
 host.patch('/whatsapp/templates/:templateId',            ownerOnly, wrap((req, ctx, o) => hub.updateTemplate(o, req.params.templateId, req.body, ctx)));
 host.delete('/whatsapp/templates/:templateId',           ownerOnly, wrap((req, ctx, o) => hub.deleteTemplate(o, req.params.templateId, ctx)));
