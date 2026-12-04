@@ -779,7 +779,7 @@ describe('renter registration', () => {
       assert.equal(noPassword.status, 400);
       const weak = await post('/signup/confirm', { setup_token: token, method: 'whatsapp', code, google_ticket: g, password: 'short' });
       assert.equal(weak.status, 400);
-      const done = await post('/signup/confirm', { setup_token: token, method: 'whatsapp', code, password: 'My-Own-Password-1' });
+      const done = await post('/signup/confirm', { setup_token: token, method: 'whatsapp', code, google_ticket: g, password: 'My-Own-Password-1' });
       assert.equal(done.status, 200, JSON.stringify(done.body));
       assert.equal(done.body.user.role, 'tenant');
       assert.equal(done.body.next, 'done');
@@ -793,7 +793,7 @@ describe('renter registration', () => {
       assert.ok(login.body.token);
       assert.equal(wa.calls.length, 1, 'and signing in costs nothing');
       const [[row]] = await f.fx.query("SELECT `google_email`, `signup_pending`, `phone_verified_at`, `whatsapp_status` FROM `user` WHERE `phone` = ? AND `role` = 'tenant'", [t.phone]);
-      assert.equal(row.google_email, null, 'Google was skipped, and a renter can link it later');
+      assert.equal(row.google_email, 'priya@example.com');
       assert.equal(Number(row.signup_pending), 0);
       assert.ok(row.phone_verified_at);
       assert.equal(row.whatsapp_status, 'ok');
@@ -822,7 +822,7 @@ describe('renter registration', () => {
       assert.ok(sent.body.account_label.startsWith('No Whatsapp'), 'a renter is named by their own name');
       const a = await appCode(sent.body.secret);
       const g = (await post('/google/verify', { credential: gToken() })).body.google_ticket;
-      const done = await a.run(() => post('/signup/confirm', { setup_token: start.body.setup_token, method: 'authenticator', code: a.code, google_ticket: g, password: 'Tenant-Own-Pass-2' }));
+      const done = await a.run(() => post('/signup/confirm', { setup_token: start.body.setup_token, method: 'authenticator', code: a.code, password: 'Tenant-Own-Pass-2' }));
       assert.equal(done.status, 200, JSON.stringify(done.body));
       assert.equal((await userRow((await f.fx.query("SELECT `id` FROM `user` WHERE `phone` = ? AND `role` = 'tenant'", [t2.phone]))[0][0].id)).two_factor_method, null, 'a renter has no second step');
       const rec = await post('/forgot-password/start', { phone: t2.phone, audience: 'tenant' });
