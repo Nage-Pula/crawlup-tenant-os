@@ -462,7 +462,7 @@ async function distribute(owner, billPublicId, body, ctx) {
     }
   }
   const todayDate = today();
-  return withTransaction(async (conn) => {
+  const result = await withTransaction(async (conn) => {
     const bill = await findBill(owner, billPublicId, conn, true);
     if (bill.status !== 'to_review') throw propError(409, bill.status === 'distributed' ? 'this bill is already added to the tenants' : 'a rejected bill can not be added');
     const account = await findAccount(owner, bill.account_public_id, conn, true);
@@ -509,6 +509,9 @@ async function distribute(owner, billPublicId, body, ctx) {
       note,
     };
   });
+  // A bill of a room's own meter gets one line (with the room scoreboard) in that room's feed. Best effort, in app, free.
+  require('../room_bus/roomBus.service').onBillDistributed(owner, billPublicId);
+  return result;
 }
 
 // POST /utility-bills/:id/reverse (owner). Takes the charges back, only when none of them has been paid in any part.

@@ -280,4 +280,20 @@ module.exports = [
   { method: 'POST', path: `${P}/reports/monthly-statement/send-whatsapp`, roles: OWNER, bodyIds: ['propertyId'], body: () => ({}) },
   { method: 'POST', path: `${P}/ocr/scan-document`, roles: OS, bodyIds: ['tenancy_id'], body: (ids) => ({ tenancy_id: ids.tenancyId }) },
   { method: 'GET', path: `${P}/tenancies/:tenancyId/document-text`, roles: OS },
+
+  // Phase 5 Room Bus. Host: owner and staff read, the owner changes (assets, megaphone, settings). Tenant: an open tenancy only. Tested in tests/room_bus.test.js.
+  { method: 'GET', path: `${P}/room-bus/settings`, roles: OS },
+  { method: 'PUT', path: `${P}/room-bus/settings`, roles: OWNER, body: () => ({ critical_to_owner: false }) },
+  { method: 'GET', path: `${P}/room-bus/rooms/:roomId`, roles: OS },
+  { method: 'POST', path: `${P}/room-bus/rooms/:roomId/assets`, roles: OWNER, body: () => ({ label: 'Iron' }) },
+  { method: 'PATCH', path: `${P}/room-bus/assets/:assetId`, roles: OWNER, body: () => ({ label: 'Iron box' }) },
+  { method: 'POST', path: `${P}/room-bus/broadcast`, roles: OWNER, bodyIds: ['property_id'], body: (ids) => ({ scope: 'all', property_id: ids.propertyId, body: 'Water off at 10 am' }) },
+  { method: 'PATCH', path: `${P}/room-bus/posts/:postId`, roles: OWNER, body: () => ({ pinned: false }) },
+  { method: 'DELETE', path: `${P}/room-bus/posts/:postId`, roles: OWNER },
+  { method: 'GET', path: `${P}/me/room`, roles: TENANT },
+  { method: 'PUT', path: `${P}/me/room/status`, roles: TENANT, body: () => ({ status: 'at_room' }) },
+  { method: 'POST', path: `${P}/me/room/assets/:assetId/handoff`, roles: TENANT, body: () => ({ preset: 'took_key' }) },
+  { method: 'POST', path: `${P}/me/room/messages`, roles: TENANT, body: () => ({ body: 'hi' }) },
+  { method: 'POST', path: `${P}/me/room/pings`, roles: TENANT, body: () => ({ message: 'locked out' }) },
+  { method: 'POST', path: `${P}/me/room/seen`, roles: TENANT, body: () => ({}) },
 ];

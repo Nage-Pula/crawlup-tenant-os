@@ -33,6 +33,7 @@ import PropertySettings from './screens/PropertySettings.jsx';
 import Team from './screens/Team.jsx';
 import Bills from './screens/Bills.jsx';
 import Requests from './screens/Requests.jsx';
+import Megaphone from './screens/Megaphone.jsx';
 import MeterReading from './screens/MeterReading.jsx';
 import ScanMeter from './screens/ScanMeter.jsx';
 import MonthlyStatement from './screens/MonthlyStatement.jsx';
@@ -218,6 +219,7 @@ export default function AppRoutes() {
           <Route path="/tenants/:id" element={<TenantRoute />} />
           <Route path="/verify" element={<Verify />} />
           <Route path="/requests" element={<Requests />} />
+          <Route path="/megaphone" element={<OwnerOnly><Megaphone /></OwnerOnly>} />
           <Route path="/reports" element={<Reports />} />
           <Route path="/reports/statement" element={<OwnerOnly><MonthlyStatement /></OwnerOnly>} />
           <Route path="/bills" element={<Bills />} />

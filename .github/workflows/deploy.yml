@@ -7,7 +7,7 @@ on:
     branches: [ main ]
 
 jobs:
-  # The gate: a fixed list of deterministic suites (login flow, the WhatsApp bot, platform manage, vacancies, sub meter split, monthly statement, ticket SLA) and the
+  # The gate: a fixed list of deterministic suites (login flow, the WhatsApp bot, platform manage, vacancies, sub meter split, monthly statement, ticket SLA, room bus) and the
   # owner-web build must pass on MariaDB 10.6 (the live version) before anything is deployed. The whole legacy suite is not the gate on purpose: some of it
   # opens many servers at once and can fail on port exhaustion, which says nothing about the change being shipped.
   test:
@@ -39,6 +39,7 @@ jobs:
           cache-dependency-path: |
             backend/package-lock.json
             owner-web/package-lock.json
+            tenant-web/package-lock.json
       - name: Backend tests
         working-directory: backend
         run: |
@@ -52,9 +53,15 @@ jobs:
             tests/vacancies.test.js \
             tests/submeter_split.test.js \
             tests/monthly_statement.test.js \
-            tests/ticket_sla.test.js
+            tests/ticket_sla.test.js \
+            tests/room_bus.test.js
       - name: Owner web build
         working-directory: owner-web
+        run: |
+          npm ci
+          npm run build
+      - name: Tenant web build
+        working-directory: tenant-web
         run: |
           npm ci
           npm run build
@@ -76,6 +83,9 @@ jobs:
             git fetch origin && git reset --hard origin/main
             cd backend && npm ci --omit=dev && npm run migrate
             cd ../owner-web && npm ci && npm run build
+            # The renter app is built for /my/ and copied to where nginx serves it (docs/DEPLOY_TENANT_WEB.md).
+            cd ../tenant-web && npm ci && VITE_API_BASE_URL=https://api.crawlup.in VITE_BASE_PATH=/my/ VITE_OWNER_APP_URL=https://tenant.crawlup.in npm run build
+            mkdir -p ../my && rsync -a --delete dist/ ../my/
             cd ..
             # OCR first (it is only in PM2 when ocr-service/.venv exists), then the API. Both pick up new environment values.
             pm2 restart crawlup-ocr --update-env || echo "crawlup-ocr is not managed by PM2 here, skipped"

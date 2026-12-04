@@ -13,6 +13,7 @@ import PageHeader from '../components/PageHeader.jsx';
 import VacatingBadge from '../components/VacatingBadge.jsx';
 import { useUpcomingVacancies } from '../state/useUpcomingVacancies.js';
 import UsageMeter from '../components/UsageMeter.jsx';
+import RoomBusDialog from '../components/RoomBusDialog.jsx';
 import Card from '../components/Card.jsx';
 import Chip from '../components/Chip.jsx';
 import Button from '../components/Button.jsx';
@@ -112,6 +113,7 @@ function UnitManage({ room, propertyId, bedBased }) {
           title={label}
           onClose={() => setStep(null)}
           actions={[
+            { key: 'bus', label: 'Room Bus and door QR', icon: 'message', onClick: () => setStep('bus') },
             { key: 'edit', label: 'Edit', icon: 'edit', onClick: () => navigate(`/rooms/${room.public_id}/edit`) },
             { key: 'beds', label: bedBased ? `Hold or release ${room.rent_basis === 'per_desk' ? 'desks' : 'beds'}` : '', icon: 'bed', hidden: !bedBased || bedCount === 0, onClick: () => setStep('beds') },
             { key: 'status', label: inactive ? 'Mark active' : 'Mark inactive', icon: 'eyeOff', onClick: () => setStep(inactive ? 'active' : 'inactive') },
@@ -119,6 +121,7 @@ function UnitManage({ room, propertyId, bedBased }) {
           ]}
         />
       ) : null}
+      {step === 'bus' ? <RoomBusDialog room={room} onClose={() => setStep(null)} /> : null}
       {step === 'beds' ? <BedHoldDialog room={room} propertyId={propertyId} onClose={() => setStep(null)} /> : null}
       {step === 'inactive' ? (
         <ConfirmDialog title={`Mark ${label} inactive?`} confirmLabel="Mark inactive" onConfirm={() => setStatus('inactive')} onCancel={() => setStep(null)}>

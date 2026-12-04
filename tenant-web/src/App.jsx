@@ -16,6 +16,7 @@ import Pay from './screens/Pay.jsx';
 import { Payments, Receipt } from './screens/Payments.jsx';
 import Bills from './screens/Bills.jsx';
 import Notices from './screens/Notices.jsx';
+import Room from './screens/Room.jsx';
 import { Requests, RequestDetail } from './screens/Requests.jsx';
 import Profile from './screens/Profile.jsx';
 import NotFound from './screens/NotFound.jsx';
@@ -88,6 +89,7 @@ export default function App() {
               <Route path="/pay" element={<Pay />} />
               <Route path="/payments" element={<Payments />} />
               <Route path="/payments/:id" element={<Receipt />} />
+              <Route path="/room" element={<Room />} />
               <Route path="/bills" element={<Bills />} />
               <Route path="/notices" element={<Notices />} />
               <Route path="/requests" element={<Requests />} />

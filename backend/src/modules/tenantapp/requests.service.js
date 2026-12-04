@@ -251,6 +251,7 @@ async function hostStatus(owner, publicId, body, ctx) {
       }, conn);
     });
   }
+  if (input.status !== r.status) require('../room_bus/roomBus.service').onTicketStatus(owner, r.public_id);
   return hostGet(owner, r.public_id);
 }
 

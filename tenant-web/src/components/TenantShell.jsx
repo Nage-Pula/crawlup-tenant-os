@@ -15,12 +15,14 @@ const ITEMS = [
   { to: '/dues', label: 'Dues', icon: 'rent' },
   { to: '/pay', label: 'Pay', icon: 'wallet' },
   { to: '/payments', label: 'Payments', icon: 'report' },
+  { to: '/room', label: 'Room', icon: 'rooms' },
   { to: '/bills', label: 'Bills', icon: 'bill' },
   { to: '/requests', label: 'Requests', icon: 'message' },
   { to: '/notices', label: 'Notices', icon: 'bell' },
   { to: '/profile', label: 'Profile', icon: 'user' },
 ];
-const BOTTOM = ['/home', '/pay', '/payments', '/requests', '/profile'];
+// Five compact tabs (they fit at 320px). Pay is the big button on Home and stays in the side nav.
+const BOTTOM = ['/home', '/room', '/payments', '/requests', '/profile'];
 
 function UserCard() {
   const { user, logout } = useAuth();

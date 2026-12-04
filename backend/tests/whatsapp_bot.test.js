@@ -96,13 +96,13 @@ describe('who gets an answer', () => {
 });
 
 describe('menu', () => {
-  it('HI, HELLO, MENU and 0 each open the list with the four choices, in any case', async () => {
+  it('HI, HELLO, MENU and 0 each open the list with the five choices (Room Sync is the fifth), in any case', async () => {
     for (const word of ['HI', 'Hello', ' menu ', '0', 'hi!']) {
       sent.length = 0;
       await say(word);
       assert.equal(sent.length, 1, word);
       assert.equal(sent[0].kind, 'menu');
-      assert.deepEqual(sent[0].rows, ['bot_pay', 'bot_receipt', 'bot_complaint', 'bot_vacate']);
+      assert.deepEqual(sent[0].rows, ['bot_pay', 'bot_receipt', 'bot_complaint', 'bot_vacate', 'bot_room']);
     }
   });
 

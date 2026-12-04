@@ -64,6 +64,7 @@ export async function request(method, path, { body, auth = true, cookies = false
 export const get = (path, opts) => request('GET', path, opts);
 export const post = (path, body, opts) => request('POST', path, { ...opts, body });
 export const patch = (path, body, opts) => request('PATCH', path, { ...opts, body });
+export const put = (path, body, opts) => request('PUT', path, { ...opts, body });
 
 // A picture that needs the login (a bill photo, a request photo) as a Blob for URL.createObjectURL.
 export async function getBlob(path) {

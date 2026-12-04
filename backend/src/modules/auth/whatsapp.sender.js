@@ -125,6 +125,14 @@ function sendTicketAlert(phoneE164, text, ctx) {
   return sendUtility('whatsapp.ticket_send_failed', name, phoneE164, [text], ctx);
 }
 
+// A critical room alert (locked out, missing key, emergency) as a utility template with one body value, for recipients whose 24 hour window has lapsed.
+// WHATSAPP_ROOM_ALERT_TEMPLATE_NAME names it; until it is approved and named nothing is sent and { skipped: 'no_template' } says so.
+function sendRoomAlert(phoneE164, text, ctx) {
+  const name = String(process.env.WHATSAPP_ROOM_ALERT_TEMPLATE_NAME || '').trim();
+  if (!name) return Promise.resolve({ sent: false, skipped: 'no_template' });
+  return sendUtility('whatsapp.room_alert_send_failed', name, phoneE164, [text], ctx);
+}
+
 // Monthly statement to the owner: {{1}} month, {{2}} rent collected, {{3}} pending dues, {{4}} expenses, {{5}} net operating income, {{6}} deposits held.
 // With WHATSAPP_MONTHLY_STATEMENT_TEMPLATE_NAME set it goes as that template (works any time). Without it the summary goes as a plain message, which
 // WhatsApp only delivers inside the 24 hour window the owner's own last message opened; outside it Meta refuses and { sent: false } comes back.
@@ -171,4 +179,4 @@ function whatsappConfigured() {
   return Boolean(WHATSAPP.accessToken && WHATSAPP.phoneNumberId);
 }
 
-module.exports = { sendBotText, sendBotMenu, sendTenantLoginLink, whatsappConfigured, sendWhatsAppOtp, sendRentDueReminder, sendPaymentReceiptConfirmation, sendUtilityBillNotice, sendTicketAlert, sendMonthlyStatement, buildPayload, bodyTemplate };
+module.exports = { sendBotText, sendBotMenu, sendTenantLoginLink, whatsappConfigured, sendWhatsAppOtp, sendRentDueReminder, sendPaymentReceiptConfirmation, sendUtilityBillNotice, sendTicketAlert, sendRoomAlert, sendMonthlyStatement, buildPayload, bodyTemplate };

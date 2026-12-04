@@ -27,6 +27,7 @@ const FILE_COLUMNS = [
 
 // Child to parent. Every table has owner_account_id.
 const ACCOUNT_TABLES = [
+  'room_post_seen', 'room_post', 'room_asset_event', 'room_asset', 'room_member_status',
   'tenant_request_message', 'tenant_request', 'structure_import',
   'import_row', 'import_mapping_pref', 'import_batch', 'opening_entry',
   'utility_charge_link', 'utility_bill', 'meter_reading', 'utility_account',

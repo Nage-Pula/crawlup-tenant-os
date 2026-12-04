@@ -16,6 +16,7 @@ const sender = require('../auth/whatsapp.sender');
 const ocrClient = require('../ocr/ocrClient');
 const media = require('./media');
 const tickets = require('../tenantapp/ticket.service');
+const roomBus = require('../room_bus/roomBus.service');
 const pub = require('../payments_p1/public.service');
 const { resolveUpi } = require('../payments_p1/upi');
 const { logSystemEvent } = require('../syslog/systemLog.service');
@@ -33,9 +34,29 @@ const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 const MAX_VACATE_DAYS = 366;
 
 const STEP = Object.freeze({ COMPLAINT: 'awaiting_complaint', VACATE: 'awaiting_vacate_date', UTR: 'awaiting_utr' });
-const ROW = Object.freeze({ PAY: 'bot_pay', RECEIPT: 'bot_receipt', COMPLAINT: 'bot_complaint', VACATE: 'bot_vacate' });
+const ROW = Object.freeze({ PAY: 'bot_pay', RECEIPT: 'bot_receipt', COMPLAINT: 'bot_complaint', VACATE: 'bot_vacate', ROOM: 'bot_room' });
+// Room Sync (Phase 5): one tap hand offs of the room's key and water can, your own status, and who is inside. Same free 24 hour window as every bot reply.
+const ROOM_ROW = Object.freeze({
+  bot_room_key_took: { preset: 'took_key' }, bot_room_key_rack: { preset: 'shoe_rack' }, bot_room_key_inside: { preset: 'inside' }, bot_room_water_empty: { preset: 'empty' },
+  bot_room_st_room: { status: 'at_room' }, bot_room_st_office: { status: 'at_office' }, bot_room_st_dnd: { status: 'sleeping' }, bot_room_who: { who: true },
+});
+const ROOM_MENU = {
+  body: 'Room Sync: update the key, water can or your status in one tap. To raise an urgent alarm for the whole room type: @room your message',
+  button: 'Choose',
+  title: 'Room Sync',
+  rows: [
+    { id: 'bot_room_key_took', title: 'Took key to office', description: 'You have the room key now' },
+    { id: 'bot_room_key_rack', title: 'Key at shoe-rack', description: 'The key is at the shoe-rack' },
+    { id: 'bot_room_key_inside', title: 'Key inside room', description: 'The key is inside the room' },
+    { id: 'bot_room_water_empty', title: 'Water can empty', description: 'Tell the room the can is empty' },
+    { id: 'bot_room_st_room', title: 'I am at the room', description: 'Share: At Room' },
+    { id: 'bot_room_st_office', title: 'I am at office', description: 'Share: At Office' },
+    { id: 'bot_room_st_dnd', title: 'Sleeping / DND', description: 'Share: Sleeping, no routine pings' },
+    { id: 'bot_room_who', title: 'Who is inside?', description: 'See who is in the room now' },
+  ],
+};
 const MENU_WORDS = new Set(['hi', 'hello', 'menu', '0']);
-const NUMBER_CHOICE = { 1: ROW.PAY, 2: ROW.RECEIPT, 3: ROW.COMPLAINT, 4: ROW.VACATE };
+const NUMBER_CHOICE = { 1: ROW.PAY, 2: ROW.RECEIPT, 3: ROW.COMPLAINT, 4: ROW.VACATE, 5: ROW.ROOM };
 
 const MENU = {
   body: 'Hello! What would you like to do?',
@@ -46,9 +67,10 @@ const MENU = {
     { id: ROW.RECEIPT, title: 'Upload Receipt', description: 'Send your UPI payment screenshot' },
     { id: ROW.COMPLAINT, title: 'Raise Complaint', description: 'Tell your host about a problem' },
     { id: ROW.VACATE, title: 'Vacate Notice', description: 'Tell your host your move out date' },
+    { id: ROW.ROOM, title: 'Room Sync (Key / Status)', description: 'Key, water can, who is inside' },
   ],
 };
-const MENU_FALLBACK = 'Reply 1 for Pay Rent / Dues, 2 for Upload Receipt, 3 for Raise Complaint, 4 for Vacate Notice.';
+const MENU_FALLBACK = 'Reply 1 for Pay Rent / Dues, 2 for Upload Receipt, 3 for Raise Complaint, 4 for Vacate Notice, 5 for Room Sync (Key / Status).';
 
 // ---------- small helpers ----------
 
@@ -89,7 +111,7 @@ async function findTenant(fromDigits) {
   if (!/^\d{10,15}$/.test(fromDigits)) return null;
   const [[row]] = await pool.query(
     `SELECT te.id AS tenant_id, te.name, te.user_id, te.owner_account_id, te.phone,
-            ty.id AS tenancy_id, ty.rent_paise, ty.property_id, p.public_id AS property_public_id, p.name AS property_name
+            ty.id AS tenancy_id, ty.rent_paise, ty.property_id, ty.room_id, (SELECT r0.name FROM room r0 WHERE r0.id = ty.room_id) AS room_name, p.public_id AS property_public_id, p.name AS property_name
        FROM \`tenant\` te
        JOIN \`owner_account\` a ON a.id = te.owner_account_id AND a.status = 'active' AND a.whatsapp_bot_enabled = 1
        JOIN \`tenancy\` ty ON ty.tenant_id = te.id AND ty.owner_account_id = te.owner_account_id AND ty.status = 'active'
@@ -327,6 +349,54 @@ async function onUtrText(t, text, session) {
   await reply(t, r.text);
 }
 
+// ---------- Room Sync ----------
+
+const roomMember = (t) => roomBus.memberFromBot(t, t.room_name);
+
+async function showRoomMenu(t) {
+  const r = await sender.sendBotMenu(`+${t.fromDigits}`, ROOM_MENU, { ownerAccountId: t.owner_account_id });
+  if (!r || !r.sent) await reply(t, 'Room Sync: type @room your message for an urgent alarm to the whole room. Or use the app for the key, water can and status. Send HI for the menu.');
+  record(t, 'room_menu', 'opened Room Sync');
+}
+
+async function onRoomRow(t, rowId) {
+  const act = ROOM_ROW[rowId];
+  const m = roomMember(t);
+  try {
+    if (act.preset) {
+      const a = await roomBus.presetByCode(m, act.preset);
+      await reply(t, `Done. ${a.icon} ${a.label}: ${a.holder ? `${a.holder.name} has it` : (a.status_note || 'updated')}${a.holder && a.status_note ? ` (${a.status_note.toLowerCase()})` : ''}. Your roommates can see it in the app.`);
+      record(t, 'room_asset', `updated ${a.label}`, { metadata: { preset: act.preset } });
+    } else if (act.status) {
+      const s = await roomBus.setStatus(m, act.status);
+      await reply(t, `Your status is now: ${s.label}. Only your roommates can see it. Send HI for the menu.`);
+      record(t, 'room_status', `set status ${act.status}`);
+    } else {
+      await reply(t, `${await roomBus.insideAnswer(m)}.`);
+      record(t, 'room_who', 'asked who is inside');
+    }
+  } catch (err) {
+    const why = sayError(err);
+    if (!why) throw err;
+    await reply(t, why);
+  }
+}
+
+// "@room <text>": a critical ping to everyone in the room (3 per room per IST day). The text is never written to the log.
+async function onRoomPing(t, message) {
+  if (!message.trim()) { await reply(t, 'Type @room and then your urgent message, for example: @room I am locked out. It goes to everyone in your room at once (3 per room per day).'); return; }
+  try {
+    const r = await roomBus.sendCritical(roomMember(t), { message });
+    await reply(t, `🚨 Sent to your roommates. ${r.quota.remaining} urgent ping${r.quota.remaining === 1 ? '' : 's'} left today for your room.`);
+    record(t, 'room_ping', 'sent an urgent room ping', { metadata: { used: r.quota.used } });
+  } catch (err) {
+    const why = sayError(err);
+    if (!why) throw err;
+    record(t, 'room_ping_refused', 'urgent room ping not sent', { level: 'warn' });
+    await reply(t, why);
+  }
+}
+
 // ---------- the router ----------
 
 async function choose(t, row, session) {
@@ -347,6 +417,7 @@ async function choose(t, row, session) {
     record(t, 'vacate_prompt', 'chose Vacate Notice');
     return reply(t, 'On which date do you plan to move out? Please send it like 15/01/2027.');
   }
+  if (row === ROW.ROOM) { await clearSession(t.fromDigits); return showRoomMenu(t); }
   return sendMenu(t);
 }
 
@@ -368,6 +439,10 @@ async function route(t, m) {
   }
 
   const word = text.toLowerCase().replace(/[.!\s]+$/g, '');
+  if (rowId && Object.prototype.hasOwnProperty.call(ROOM_ROW, rowId)) { if (session) { await dropKey(session.context); await clearSession(t.fromDigits); } return onRoomRow(t, rowId); }
+  // @room is urgent: it beats whatever step the chat was in.
+  const ping = /^@room\b[\s:,-]*([\s\S]*)$/i.exec(text);
+  if (ping) { if (session) { await dropKey(session.context); await clearSession(t.fromDigits); } return onRoomPing(t, ping[1]); }
   if (rowId && Object.values(ROW).includes(rowId)) return choose(t, rowId, session);
   if (MENU_WORDS.has(word)) { if (session) { await dropKey(session.context); await clearSession(t.fromDigits); } return sendMenu(t); }
   if (session) {

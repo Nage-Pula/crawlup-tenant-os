@@ -116,6 +116,9 @@ const ACTIONS = Object.freeze({
   VACANCY_CREATE:          'vacancy.create',
   VACANCY_UPDATE:          'vacancy.update',
   SUBMETER_BILLED:         'submeter.billed',
+  // Phase 5 Room Bus: the owner edits a room's shared items, or sends a building megaphone post. Never the text of a post.
+  ROOM_BUS_ASSET:          'room_bus.asset',
+  ROOM_BUS_BROADCAST:      'room_bus.broadcast',
 });
 
 // Reserved for a later brick. Do not use until the feature exists.

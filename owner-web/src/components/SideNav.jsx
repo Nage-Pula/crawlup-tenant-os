@@ -17,6 +17,7 @@ const ITEMS = [
   { to: '/verify', label: 'Payments to verify', icon: 'wallet' },
   { to: '/tenants', label: 'Tenants', icon: 'tenants' },
   { to: '/requests', label: 'Requests', icon: 'message' },
+  { to: '/megaphone', label: 'Megaphone', icon: 'bell', ownerOnly: true },
   { to: '/activity', label: 'Activity', icon: 'activity', ownerOnly: true },
   { to: '/bills', label: 'Bills', icon: 'bill' },
   { to: '/meters', label: 'Meter reading', icon: 'bolt' },

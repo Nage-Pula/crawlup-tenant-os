@@ -11,6 +11,7 @@ import './styles/tokens.css';
 import './styles/base.css';
 import './styles/vacancy-meter-statement.css';
 import './styles/tickets.css';
+import './styles/room-bus.css';
 
 loadPx();
 initDebug();

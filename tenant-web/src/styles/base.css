@@ -510,6 +510,7 @@ a {
   box-shadow: 0 14px 28px rgba(243, 112, 33, 0.4);
 }
 
+.btn.small { min-height: 36px; padding: 6px 12px; font-size: 14px; }
 .btn.ghost {
   background: #fff;
   color: var(--ink);

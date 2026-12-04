@@ -1,4 +1,4 @@
-import { get, patch, post, qs } from './client.js';
+import { get, patch, post, put, qs } from './client.js';
 
 // Everything a renter sees. tenancy is the public id of the selected tenancy (optional: the server picks the open one).
 const t = (tenancy, extra = {}) => qs({ tenancy_id: tenancy, ...extra });
@@ -37,3 +37,11 @@ export const createRequest = (tenancy, { type, text, photo }) => {
 };
 export const replyRequest = (id, text) => post(`/me/requests/${id}/reply`, { text });
 export const track = (events) => post('/analytics/track', { events });
+
+// Phase 5, the Room Bus. Only for a renter with an open tenancy: a renter who moved out gets 403 (their ledger stays readable elsewhere).
+export const getRoom = (tenancy) => get(`/me/room${t(tenancy)}`);
+export const setRoomStatus = (tenancy, status) => put(`/me/room/status${t(tenancy)}`, { status });
+export const roomHandoff = (tenancy, assetId, body) => post(`/me/room/assets/${assetId}/handoff${t(tenancy)}`, body);
+export const postRoomMessage = (tenancy, text) => post(`/me/room/messages${t(tenancy)}`, { body: text });
+export const pingRoom = (tenancy, message, notifyOwner) => post(`/me/room/pings${t(tenancy)}`, { message, notify_owner: Boolean(notifyOwner) });
+export const markRoomSeen = (tenancy) => post(`/me/room/seen${t(tenancy)}`, {});

@@ -1,0 +1,40 @@
+/* ---- Room Bus (owner): the live room card, the megaphone, and the printable door poster. Phone first. ---- */
+.rb-section { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.rb-section h3 { margin: 0; font-size: 14px; color: var(--label); text-transform: uppercase; letter-spacing: 0.04em; }
+.rb-inside { padding: 10px 12px; border-radius: var(--radius-md); background: var(--blue-50); font-weight: 600; min-width: 0; }
+.rb-members { display: flex; flex-wrap: wrap; gap: 6px; }
+.rb-member { display: inline-flex; gap: 6px; align-items: center; padding: 4px 10px; border-radius: var(--radius-pill); background: #fff; border: 1px solid var(--line); font-size: 13px; }
+.rb-member small { color: var(--muted); }
+.rb-assets { display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+.rb-asset { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius-md); background: #fff; min-width: 0; }
+.rb-asset .rb-icon { font-size: 22px; line-height: 1; }
+.rb-asset strong { font-size: 14px; }
+.rb-asset span { font-size: 13px; color: var(--muted); overflow-wrap: anywhere; }
+.rb-board { padding: 10px 12px; border-radius: var(--radius-md); background: var(--green-100); font-weight: 600; font-size: 14px; }
+.rb-board small { display: block; font-weight: 400; color: var(--muted); }
+.rb-feed { display: flex; flex-direction: column; gap: 6px; max-height: 260px; overflow: auto; }
+.rb-post { padding: 8px 10px; border-radius: var(--radius-md); background: #fff; border: 1px solid var(--line); font-size: 14px; overflow-wrap: anywhere; }
+.rb-post.critical { border-color: var(--red); background: var(--red-100); }
+.rb-post.pinned { border-color: var(--blue-300); background: var(--blue-50); }
+.rb-post small { display: block; color: var(--muted); font-size: 12px; margin-top: 2px; }
+.rb-picks { display: flex; flex-wrap: wrap; gap: 6px; }
+.rb-picks label { display: inline-flex; gap: 6px; align-items: center; padding: 6px 10px; border: 1.5px solid var(--line-strong); border-radius: var(--radius-pill); background: #fff; font-size: 14px; min-height: 36px; cursor: pointer; }
+.rb-picks label:has(input:checked) { border-color: var(--blue-600); background: var(--blue-50); }
+.rb-ok { padding: 10px 12px; border-radius: var(--radius-md); background: var(--green-100); font-weight: 600; }
+
+/* The poster: on screen a card, on paper the only thing printed. */
+.rb-poster { display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; padding: 20px 16px; border: 2px dashed var(--line-strong); border-radius: var(--radius-card); background: #fff; color: #000; }
+.rb-poster .rb-room { font-size: 56px; font-weight: 800; line-height: 1; }
+.rb-poster .rb-prop { font-size: 16px; color: #333; }
+.rb-poster .rb-qrs { display: flex; flex-wrap: wrap; justify-content: center; gap: 24px; }
+.rb-poster .rb-qr { display: flex; flex-direction: column; align-items: center; gap: 4px; font-weight: 700; }
+.rb-poster .rb-qr img { width: 200px; height: 200px; max-width: 100%; }
+.rb-poster ol { text-align: left; margin: 0; padding-left: 20px; font-size: 14px; }
+@media print {
+  body * { visibility: hidden !important; }
+  .rb-poster, .rb-poster * { visibility: visible !important; }
+  .rb-poster { position: absolute; left: 0; top: 0; width: 100%; border: 0; padding: 32px; }
+  .rb-poster .rb-room { font-size: 120px; }
+  .rb-poster .rb-qr img { width: 320px; height: 320px; }
+  .rb-poster ol { font-size: 20px; }
+}
