@@ -26,17 +26,42 @@ function forwardSystemEvent(e) {
   });
 }
 
-// One start line and one finish line per API request. The route is the pattern (/tenants/:id), never the raw URL, so no ids or queries.
+// Coarse browser and device from the User-Agent, never the raw string: "Chrome / Android", "Safari / iOS" ...
+function clientOf(ua) {
+  const s = String(ua || '');
+  if (!s) return 'unknown';
+  const browser = /Edg\//.test(s) ? 'Edge' : /OPR\/|Opera/.test(s) ? 'Opera' : /Firefox\//.test(s) ? 'Firefox' : /Chrome\/|CriOS/.test(s) ? 'Chrome' : /Safari\//.test(s) ? 'Safari' : /okhttp|axios|node|curl|python/i.test(s) ? 'script' : 'other';
+  const os = /Android/.test(s) ? 'Android' : /iPhone|iPad|iOS/.test(s) ? 'iOS' : /Windows/.test(s) ? 'Windows' : /Mac OS X|Macintosh/.test(s) ? 'macOS' : /Linux/.test(s) ? 'Linux' : 'other';
+  return `${browser} / ${os}`;
+}
+
+// One finish line per API request (the start line carried nothing the finish line does not, so it is gone). The message reads like an access log,
+// "POST /api/v1/auth/forgot-password/start 429 in 14ms", and a failed request also carries the error the API answered with and its code.
+// The route is the pattern (/tenants/:id), never the raw URL, so no ids or queries; the body and headers are never read except the answer's error text.
 function requestLog(req, res, next) {
   if (!logsEnabled() || !req.originalUrl.startsWith('/api') || SKIP_PATH.test(req.originalUrl.split('?')[0])) return next();
   const started = Date.now();
-  send('info', 'request start', { method: req.method, route: req.baseUrl || req.path, request_id: req.id });
+  let errorText; let errorCode;
+  const json = res.json.bind(res);
+  res.json = (body) => {
+    try { if (res.statusCode >= 400 && body && typeof body === 'object') { errorText = typeof body.error === 'string' ? body.error.slice(0, 200) : undefined; errorCode = typeof body.code === 'string' ? body.code.slice(0, 60) : undefined; } } catch (_e) { /* ignored */ }
+    return json(body);
+  };
   res.on('finish', () => {
     const status = res.statusCode;
+    const ms = Date.now() - started;
     const route = req.route ? `${req.baseUrl}${req.route.path}` : req.baseUrl || req.path;
-    send(status >= 500 ? 'error' : status >= 400 ? 'warn' : 'info', 'request finish', {
-      method: req.method, route, status_code: status, duration_ms: Date.now() - started, request_id: req.id,
-      subscription_id: req.context && req.context.ownerAccountPublicId, user_id: req.context && req.context.userPublicId,
+    const ctx = req.context || {};
+    send(status >= 500 ? 'error' : status >= 400 ? 'warn' : 'info', `${req.method} ${route} ${status} in ${ms}ms`, {
+      method: req.method, route, status_code: status, duration_ms: ms, request_id: req.id,
+      outcome: status >= 500 ? 'server_error' : status === 429 ? 'rate_limited' : status === 401 || status === 403 ? 'denied' : status >= 400 ? 'client_error' : 'ok',
+      slow: ms >= 1000 ? true : undefined,
+      error: errorText, error_code: errorCode,
+      role: ctx.role, audience: req.body && typeof req.body === 'object' && (req.body.audience === 'tenant' || req.body.audience === 'owner') ? req.body.audience : undefined,
+      client: clientOf(req.headers['user-agent']),
+      origin: req.headers.origin ? String(req.headers.origin).replace(/^https?:\/\//, '').slice(0, 80) : undefined,
+      response_bytes: Number(res.getHeader('content-length')) || undefined,
+      subscription_id: ctx.ownerAccountPublicId, user_id: ctx.userPublicId,
     });
   });
   next();

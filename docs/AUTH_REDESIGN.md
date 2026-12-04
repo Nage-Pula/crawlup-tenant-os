@@ -10,7 +10,7 @@ Principle: a WhatsApp message is billed, so it is sent only when it is really ne
 | Second step, only for a person who switched WhatsApp on in Integrations, after a RIGHT password, and only when they pick it | POST /auth/second-factor/send | 1 code (second_factor) |
 | Platform admin sign in | POST /platform/auth/login (email, password, authenticator code) | none, no WhatsApp |
 
-Never sent: password login, Google login, a trusted browser, the authenticator second step, a wrong password, an unknown phone. Rate limit: 3 codes per phone per purpose per 15 minutes
+Never sent: password login, Google login, a trusted browser, the authenticator second step, a wrong password, an unknown phone. Rate limit: 5 codes per phone per purpose per 15 minutes
 (an unknown phone is counted the same way, so the limit leaks nothing). tests/auth_redesign.test.js counts the stubbed WhatsApp calls to prove every line of this table.
 
 ## Flows as built

@@ -513,7 +513,7 @@ describe('forgot password', () => {
       assert.deepEqual(shape(b.body), shape(a.body), 'the same shape (devCode exists only in development)');
       assert.equal(wa.calls.length, 1, 'only the real number got a message');
       const ghost = `+91${f.randomPhone()}`;
-      for (let i = 0; i < 3; i += 1) assert.equal((await post('/forgot-password/start', { phone: ghost })).status, 200);
+      for (let i = 0; i < 5; i += 1) assert.equal((await post('/forgot-password/start', { phone: ghost })).status, 200);
       assert.equal((await post('/forgot-password/start', { phone: ghost })).status, 429, 'the limit holds for unknown phones too');
       assert.equal((await post('/forgot-password/reset', { phone: ghost, code: '123456', password: 'Brand-New-Pass-3' })).status, 401);
       phones.push(ghost);

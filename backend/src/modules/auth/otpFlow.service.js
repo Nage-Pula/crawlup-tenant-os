@@ -16,7 +16,7 @@ const { authError } = require('./errors');
 const { sendWhatsAppOtp } = require('./whatsapp.sender');
 
 const PURPOSES = ['verify_phone', 'reset_password', 'second_factor'];
-const MAX_PER_WINDOW = 3;
+const MAX_PER_WINDOW = 5;
 const WINDOW_MINUTES = 15;
 const MAX_ATTEMPTS = 5;
 const RESEND_SECONDS = 45;
