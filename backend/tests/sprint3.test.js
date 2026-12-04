@@ -90,6 +90,20 @@ describe('onboarding form builder', () => {
     assert.equal(aptForm.fields.find((x) => x.key === 'agreed_rent').value, 18000);
   });
 
+  it('builds the link on APP_BASE_URL (where /join is served), and deletes a form so its link stops working', async () => {
+    const savedApp = config.TENANT_APP_URL;
+    try {
+      config.TENANT_APP_URL = 'https://marketing.test.example';
+      const made = must(await w.o.post('/onboarding-forms', { property_id: w.pg.propertyId, title: 'Temp form' })).body.form;
+      assert.ok(made.link.startsWith('https://app.test.example/join/'), `link is on the APP_BASE_URL origin, got ${made.link}`);
+      assert.equal(must(await join(made.slug), 200).status, 200);
+      assert.equal((await w.s.del(`/onboarding-forms/${made.public_id}`)).status, 403, 'owner only');
+      must(await w.o.del(`/onboarding-forms/${made.public_id}`), 200);
+      assert.equal((await join(made.slug)).status, 404);
+      assert.equal((await w.o.get(`/onboarding-forms/${made.public_id}`)).status, 404);
+    } finally { config.TENANT_APP_URL = savedApp; }
+  });
+
   it('shows the public page only what was included, with the free beds of a PG and the free flats of an apartment', async () => {
     const slug = pgForm.slug;
     const page = must(await join(slug), 200).body;

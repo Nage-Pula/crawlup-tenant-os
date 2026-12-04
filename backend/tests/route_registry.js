@@ -303,6 +303,7 @@ module.exports = [
   { method: 'POST', path: `${P}/onboarding-forms`, roles: OWNER, bodyIds: ['property_id'], body: (ids) => ({ property_id: ids.propertyId, title: 'Join us' }) },
   { method: 'GET', path: `${P}/onboarding-forms/:formId`, roles: OWNER },
   { method: 'PATCH', path: `${P}/onboarding-forms/:formId`, roles: OWNER, body: () => ({ is_active: true }) },
+  { method: 'DELETE', path: `${P}/onboarding-forms/:formId`, roles: OWNER },
   { method: 'GET', path: `${P}/onboarding-forms/:formId/submissions`, roles: OWNER },
   { method: 'GET', path: `${P}/tenants/:tenantId/onboarding`, roles: OS },
   { method: 'GET', path: `${P}/public/join/:slug`, roles: PUBLIC },

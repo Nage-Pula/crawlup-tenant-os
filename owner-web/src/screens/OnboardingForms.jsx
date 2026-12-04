@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { createForm, getFormCatalog, getPublicJoin, listFormSubmissions, listForms, updateForm } from '../api/onboarding.js';
+import { createForm, deleteForm, getFormCatalog, getPublicJoin, listFormSubmissions, listForms, updateForm } from '../api/onboarding.js';
 import { useSelectedProperty } from '../state/useSelectedProperty.js';
 import { formatIstDay } from '../lib/datetime.js';
 import AppShell from '../components/AppShell.jsx';
@@ -9,8 +9,8 @@ import PageHeader from '../components/PageHeader.jsx';
 import Card from '../components/Card.jsx';
 import Button from '../components/Button.jsx';
 import Field from '../components/Field.jsx';
-import Switch from '../components/Switch.jsx';
 import Icon from '../components/Icon.jsx';
+import { ConfirmDialog } from '../components/Dialog.jsx';
 import WhatsAppIcon from '../components/WhatsAppIcon.jsx';
 import EmptyState from '../components/EmptyState.jsx';
 import ErrorState from '../components/ErrorState.jsx';
@@ -138,6 +138,7 @@ export default function OnboardingForms() {
   const [editing, setEditing] = useState(params.get('form') || null);
   const [showSubs, setShowSubs] = useState(null);
   const [error, setError] = useState('');
+  const [askDelete, setAskDelete] = useState(null);
   const forms = useQuery({ queryKey: ['onboarding-forms'], queryFn: listForms });
   const make = useMutation({
     mutationFn: () => createForm({ property_id: propertyId || properties[0].public_id }),
@@ -145,6 +146,11 @@ export default function OnboardingForms() {
     onError: (e) => setError(e.message),
   });
   const toggle = useMutation({ mutationFn: ({ id, on }) => updateForm(id, { is_active: on }), onSuccess: () => qc.invalidateQueries({ queryKey: ['onboarding-forms'] }), onError: (e) => setError(e.message) });
+  const remove = useMutation({
+    mutationFn: (id) => deleteForm(id),
+    onSuccess: async (_r, id) => { setError(''); if (editing === id) setEditing(null); if (showSubs === id) setShowSubs(null); await qc.invalidateQueries({ queryKey: ['onboarding-forms'] }); },
+    onError: (e) => setError(e.message),
+  });
   const list = forms.data ? forms.data.forms : [];
   const open = (id) => { setEditing(id); if (params.get('form')) setParams({}, { replace: true }); };
   return (
@@ -168,12 +174,19 @@ export default function OnboardingForms() {
         {forms.isPending ? <ScreenSkeleton /> : forms.isError ? <ErrorState error={forms.error} onRetry={() => forms.refetch()} /> : list.length === 0 ? (
           <EmptyState icon="tenants" title="No form yet" text="Make a form for a property and share its link with new tenants." />
         ) : list.map((f) => (
-          <Card key={f.public_id} title={f.title} action={<span className={`occ-chip ${f.is_active ? 'occupied' : 'vacant'}`}>{f.is_active ? 'On' : 'Off'}</span>}>
+          <Card key={f.public_id} title={f.title} action={
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+              <span className={`occ-chip ${f.is_active ? 'occupied' : 'vacant'}`}>{f.is_active ? 'Taking invitees' : 'Paused'}</span>
+              <button type="button" className="icon-btn" aria-label={`Delete form ${f.title}`} title="Delete form" onClick={() => setAskDelete(f)}><Icon name="trash" size={18} /></button>
+            </span>
+          }>
             <div className="stack">
               <p className="muted wrap-any" style={{ margin: 0 }}>{f.property.name} · {f.submissions} {f.submissions === 1 ? 'person' : 'people'} filled it</p>
               <SharePanel form={f} />
-              <Switch label="Accepting new submissions" hint="Switch off to make the link stop working." checked={f.is_active} onChange={(on) => toggle.mutate({ id: f.public_id, on })} disabled={toggle.isPending} />
               <div className="of-actions">
+                <Button variant={f.is_active ? 'ghost' : undefined} disabled={toggle.isPending} onClick={() => toggle.mutate({ id: f.public_id, on: !f.is_active })}>
+                  <Icon name={f.is_active ? 'pause' : 'play'} size={16} />{f.is_active ? 'Pause' : 'Continue'}
+                </Button>
                 <Button variant="ghost" onClick={() => open(editing === f.public_id ? null : f.public_id)}><Icon name="edit" size={16} />{editing === f.public_id ? 'Close editor' : 'Choose fields and preview'}</Button>
                 <Button variant="ghost" onClick={() => setShowSubs(showSubs === f.public_id ? null : f.public_id)}><Icon name="tenants" size={16} />Who filled it</Button>
               </div>
@@ -183,6 +196,11 @@ export default function OnboardingForms() {
           </Card>
         ))}
       </div>
+      {askDelete ? (
+        <ConfirmDialog title={`Delete "${askDelete.title}"?`} confirmLabel="Delete form" danger onCancel={() => setAskDelete(null)} onConfirm={() => remove.mutateAsync(askDelete.public_id)}>
+          <p>Its link stops working for good. People who already filled it stay in Tenants.</p>
+        </ConfirmDialog>
+      ) : null}
     </AppShell>
   );
 }

@@ -30,8 +30,12 @@ const parse = (v) => {
   try { return JSON.parse(v); } catch (_e) { return null; }
 };
 
+// The /join page is served by the same web app as /pay, so the link is built on APP_BASE_URL (what pay links use). TENANT_APP_URL is only a fallback:
+// on live it points at the marketing site, where /join is a 404.
 function shareBase() {
-  try { if (config.TENANT_APP_URL) return new URL(config.TENANT_APP_URL).origin; } catch (_e) { /* fall through */ }
+  for (const v of [config.APP_BASE_URL, config.TENANT_APP_URL]) {
+    try { if (v) return new URL(v).origin; } catch (_e) { /* try the next */ }
+  }
   return 'https://tenant.crawlup.in';
 }
 const linkOf = (slug) => `${shareBase()}/join/${slug}`;
@@ -126,6 +130,14 @@ async function update(owner, publicId, body, ctx) {
     await audit.record(ctx, { action: ACTIONS.ONBOARDING_FORM, entityType: 'onboarding_form', entityPublicId: row.public_id, propertyPublicId: row.property_public_id, summary: `Changed the onboarding form ${audit.quote(row.title)}${b.is_active === false ? ' (switched off)' : ''}` });
   }
   return { form: formView(await findForm(owner, publicId)) };
+}
+
+// Delete the form for good. Its link stops working at once. People who already filled it stay in Tenants (only the form record and its submission log go).
+async function remove(owner, publicId, ctx) {
+  const row = await findForm(owner, publicId);
+  await pool.query('DELETE FROM `onboarding_form` WHERE `id` = ? AND `account_id` = ?', [row.id, owner]);
+  await audit.record(ctx, { action: ACTIONS.ONBOARDING_FORM, entityType: 'onboarding_form', entityPublicId: row.public_id, propertyPublicId: row.property_public_id, summary: `Deleted the onboarding form ${audit.quote(row.title)}` });
+  return { deleted: true };
 }
 
 async function listSubmissions(owner, publicId) {
@@ -401,4 +413,4 @@ async function submit(slug, body, meta) {
   return { reference, property_name: form.property_name, status: 'received', locked: true };
 }
 
-module.exports = { list, get, create, update, listSubmissions, reviewByTenantPublicId, reviewOf, publicForm, submit, catalogFor: catalog.catalogFor, defaultConfig: catalog.defaultConfig, linkOf };
+module.exports = { list, get, create, update, remove, listSubmissions, reviewByTenantPublicId, reviewOf, publicForm, submit, catalogFor: catalog.catalogFor, defaultConfig: catalog.defaultConfig, linkOf };

@@ -28,6 +28,7 @@ host.get('/onboarding-forms',                         ownerOnly, wrap((req) => s
 host.post('/onboarding-forms',                        ownerOnly, wrap((req, ctx) => svc.create(req.context.ownerAccountId, req.body, ctx), 201));
 host.get('/onboarding-forms/:formId',                 ownerOnly, wrap((req) => svc.get(req.context.ownerAccountId, req.params.formId)));
 host.patch('/onboarding-forms/:formId',               ownerOnly, wrap((req, ctx) => svc.update(req.context.ownerAccountId, req.params.formId, req.body, ctx)));
+host.delete('/onboarding-forms/:formId',              ownerOnly, wrap((req, ctx) => svc.remove(req.context.ownerAccountId, req.params.formId, ctx)));
 host.get('/onboarding-forms/:formId/submissions',     ownerOnly, wrap((req) => svc.listSubmissions(req.context.ownerAccountId, req.params.formId)));
 // How one tenant came in (form, reference, the stay they asked for). Read on the /tenants review.
 host.get('/tenants/:tenantId/onboarding',             [requireAuth, requireRole('owner', 'staff')], wrap((req) => svc.reviewByTenantPublicId(req.context.ownerAccountId, req.params.tenantId)));
