@@ -82,6 +82,8 @@ export default function Profile() {
                 <div className="list-row"><span className="k">Name</span><span className="v wrap-any">{profile.name}</span></div>
                 {profile.email ? <div className="list-row"><span className="k">Email</span><span className="v wrap-any">{profile.email}</span></div> : null}
                 <div className="list-row"><span className="k">Mobile</span><span className="v wrap-any">{profile.phone}</span></div>
+                {profile.details ? [['Gender', profile.details.gender], ['Date of birth', profile.details.date_of_birth], ['Emergency contact', [profile.details.emergency_contact_name, profile.details.emergency_contact_phone].filter(Boolean).join(', ')], ['Occupation', profile.details.occupation], ['Company or college', profile.details.company_or_college], ['Work shift', profile.details.work_shift], ['Vehicle', profile.details.vehicle_number], ['Home address', profile.details.home_address]]
+                  .filter(([, v]) => v).map(([k, v]) => <div className="list-row" key={k}><span className="k">{k}</span><span className="v wrap-any">{v}</span></div>) : null}
                 <div className="list-row"><span className="k">ID on file</span><span className="v wrap-any">{profile.id_on_file ? `${profile.id_on_file.type}, ${profile.id_on_file.masked}` : 'None'}</span></div>
               </div>
               {profile.can_edit ? null : <p className="muted" style={{ fontSize: 14, marginTop: 8 }}>To change these, ask your host.</p>}

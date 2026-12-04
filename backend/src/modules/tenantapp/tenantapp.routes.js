@@ -37,7 +37,7 @@ host.post('/tenants/:tenantId/app-access/enable',  ownerOnly, wrap((req, ctx) =>
 host.post('/tenants/:tenantId/app-access/disable', ownerOnly, wrap((req, ctx) => access.disable(req.context.ownerAccountId, req.params.tenantId, ctx)));
 host.post('/tenants/:tenantId/app-access/invite',  ownerOnly, wrap((req, ctx) => access.invite(req.context.ownerAccountId, req.params.tenantId, ctx, req.body)));
 host.post('/tenants/:tenantId/app-access/regenerate-password', ownerOnly, wrap((req, ctx) => access.regeneratePassword(req.context.ownerAccountId, req.params.tenantId, ctx)));
-host.post('/tenants/:tenantId/app-access/send-login-link', ownerOnly, wrap((req, ctx) => access.sendLoginLink(req.context.ownerAccountId, req.params.tenantId, ctx, req)));
+host.post('/tenants/:tenantId/app-access/send-login-link', ownerOnly, wrap((req, ctx) => access.sendLoginLink(req.context.ownerAccountId, req.params.tenantId, ctx, req, req.body)));
 host.put('/tenants/:tenantId/self-edit',           ownerOnly, wrap((req, ctx) => access.setSelfEdit(req.context.ownerAccountId, req.params.tenantId, req.body, ctx)));
 
 host.get('/requests',                         staffOk, wrap((req) => requests.hostList(req.context.ownerAccountId, req.query)));

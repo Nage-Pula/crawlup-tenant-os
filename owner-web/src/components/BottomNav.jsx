@@ -15,7 +15,7 @@ const ITEMS = [
 ];
 
 const STAFF_ITEM = { to: '/tenants', label: 'Tenants', icon: 'tenants' };
-const MORE_PATHS = ['/tenants', '/reports', '/verify', '/requests', '/megaphone', '/bills', '/meters', '/integrations', '/team', '/account'];
+const MORE_PATHS = ['/tenants', '/reports', '/verify', '/requests', '/megaphone', '/whatsapp', '/onboarding-forms', '/bills', '/meters', '/integrations', '/team', '/account'];
 
 function MoreSheet({ onClose, waiting, bills }) {
   const { logout, user } = useAuth();
@@ -78,6 +78,12 @@ function MoreSheet({ onClose, waiting, bills }) {
           <span className="row" style={{ gap: 10 }}><Icon name="reports" size={20} />Reports</span>
           <Icon name="chevronRight" size={18} />
         </Link>
+        {owner ? (
+          <Link to="/whatsapp" className="sheet-item" onClick={onClose}>
+            <span className="row" style={{ gap: 10 }}><Icon name="message" size={20} />WhatsApp</span>
+            <Icon name="chevronRight" size={18} />
+          </Link>
+        ) : null}
         {owner ? (
           <Link to="/integrations" className="sheet-item" onClick={onClose}>
             <span className="row" style={{ gap: 10 }}><Icon name="plug" size={20} />Integrations</span>

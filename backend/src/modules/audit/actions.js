@@ -119,6 +119,12 @@ const ACTIONS = Object.freeze({
   // Phase 5 Room Bus: the owner edits a room's shared items, or sends a building megaphone post. Never the text of a post.
   ROOM_BUS_ASSET:          'room_bus.asset',
   ROOM_BUS_BROADCAST:      'room_bus.broadcast',
+  // Sprint 3: the onboarding form (host makes or changes it, a person fills it) and the WhatsApp hub (template, send, bot menu item). Never message text or phone numbers.
+  ONBOARDING_FORM:         'onboarding.form',
+  ONBOARDING_SUBMIT:       'onboarding.submit',
+  WHATSAPP_TEMPLATE:       'whatsapp.template',
+  WHATSAPP_BROADCAST:      'whatsapp.broadcast',
+  WHATSAPP_BOT_ITEM:       'whatsapp.bot_item',
 });
 
 // Reserved for a later brick. Do not use until the feature exists.

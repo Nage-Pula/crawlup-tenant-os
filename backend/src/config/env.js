@@ -99,6 +99,7 @@ module.exports = {
     get reminderTemplate() { return rt().get('WHATSAPP_REMINDER_TEMPLATE_NAME'); },
     get receiptTemplate() { return rt().get('WHATSAPP_RECEIPT_TEMPLATE_NAME'); },
     get loginLinkTemplate() { return rt().get('WHATSAPP_LOGIN_LINK_TEMPLATE_NAME'); },
+    get loginPasswordTemplate() { return rt().get('WHATSAPP_LOGIN_PASSWORD_TEMPLATE_NAME'); },
     get verifyToken() { return rt().get('WHATSAPP_VERIFY_TOKEN'); },
     get appSecret() { return rt().get('WHATSAPP_APP_SECRET'); },
     // Not in the vault: rarely changed.

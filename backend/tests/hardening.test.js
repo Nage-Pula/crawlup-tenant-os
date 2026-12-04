@@ -171,6 +171,15 @@ describe('the database and the trail', () => {
     assert.deepEqual(problems, []);
   });
 
+  it('every table keyed by account_id (Sprint 3 onboarding forms and WhatsApp hub included) is removed by the platform account delete', async () => {
+    const { ACCOUNT_ID_TABLES } = require('../src/modules/platform/accountPurge.service');
+    const [rows] = await f.fx.query("SELECT DISTINCT `table_name` AS name FROM `information_schema`.`columns` WHERE `table_schema` = DATABASE() AND `column_name` = 'account_id'");
+    const keyed = rows.map((r) => r.name || r.TABLE_NAME).filter((n) => !['owner_notification', 'platform_impersonation'].includes(n));
+    for (const t of ['onboarding_form', 'onboarding_submission', 'whatsapp_custom_template', 'whatsapp_broadcast_log', 'whatsapp_bot_custom_item']) assert.ok(keyed.includes(t), `${t} exists`);
+    const missing = keyed.filter((n) => !ACCOUNT_ID_TABLES.includes(n));
+    assert.deepEqual(missing, [], 'a table keyed by account_id that the account delete would leave behind');
+  });
+
   it('the notification bell and the omnisearch (Sprint 2) answer only for their own account and carry no internal id', async () => {
     const a = await buildWorld('Hn');
     const b = await buildWorld('Hm');

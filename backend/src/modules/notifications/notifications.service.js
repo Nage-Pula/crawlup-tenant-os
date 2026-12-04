@@ -7,7 +7,7 @@ const pool = require('../../db/pool');
 const { propError } = require('../properties/errors');
 const { newPublicId, isUuid } = require('../../utils/ids');
 
-const CATEGORIES = Object.freeze(['payment', 'ticket', 'sla', 'vacate', 'room_alert']);
+const CATEGORIES = Object.freeze(['payment', 'ticket', 'sla', 'vacate', 'room_alert', 'onboarding']);
 const DEFAULT_LIMIT = 30;
 const MAX_LIMIT = 100;
 

@@ -38,6 +38,8 @@ import MeterReading from './screens/MeterReading.jsx';
 import ScanMeter from './screens/ScanMeter.jsx';
 import MonthlyStatement from './screens/MonthlyStatement.jsx';
 import Integrations from './screens/Integrations.jsx';
+import OnboardingForms from './screens/OnboardingForms.jsx';
+import WhatsAppHub from './screens/WhatsAppHub.jsx';
 import Account from './screens/Account.jsx';
 import EmptyState from './components/EmptyState.jsx';
 import { useSelectedProperty } from './state/useSelectedProperty.js';
@@ -229,6 +231,8 @@ export default function AppRoutes() {
           {/* System logs live only in the platform Super Admin (/platform/logs). An old bookmark goes home. */}
           <Route path="/system-logs" element={<Navigate to="/home" replace />} />
           <Route path="/integrations" element={<OwnerOnly><Integrations /></OwnerOnly>} />
+          <Route path="/onboarding-forms" element={<OwnerOnly><OnboardingForms /></OwnerOnly>} />
+          <Route path="/whatsapp" element={<OwnerOnly><WhatsAppHub /></OwnerOnly>} />
         </Route>
       </Route>
       <Route path="*" element={<NotFound />} />

@@ -178,6 +178,16 @@ const TENANT_RULES = {
   gstin,
   notes:         optString(500),
   external_ref:  optString(80),
+  // Sprint 3: what the onboarding form collects. The host can edit all of it; the tenant app shows it.
+  gender:                 nullableEnum(['male', 'female', 'other']),
+  date_of_birth:          nullableDate,
+  emergency_contact_name: optString(120),
+  emergency_contact_phone: optPhone,
+  occupation:             optString(120),
+  company_or_college:     optString(150),
+  work_shift:             nullableEnum(['day', 'night', 'flexible']),
+  vehicle_number:         optString(20),
+  home_address:           optString(300),
 };
 
 const FIELD_MAPS = {

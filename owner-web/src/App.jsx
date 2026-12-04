@@ -4,14 +4,15 @@ import { AuthProvider } from './state/AuthContext.jsx';
 import AppRoutes from './routes.jsx';
 import PwaStatus from './components/PwaStatus.jsx';
 import PayPage from './screens/PayPage.jsx';
+import JoinPage from './screens/JoinPage.jsx';
 import PlatformApp from './platform/PlatformApp.jsx';
 import SupportBanner from './platform/SupportBanner.jsx';
 import PlanLimitModal from './components/PlanLimitModal.jsx';
 import { getRuntimeConfig } from './lib/runtimeConfig.js';
 import { AuthStore } from './state/authStore.js';
 
-// Queries that work without an owner session: the tenant pay page, the sign in config, and the platform area (its own login).
-const isPublicQuery = (key) => Array.isArray(key) && (key[0] === 'public-pay' || key[0] === 'auth-config' || String(key[0]).startsWith('plat-'));
+// Queries that work without an owner session: the tenant pay page, the onboarding form (/join), the sign in config, and the platform area (its own login).
+const isPublicQuery = (key) => Array.isArray(key) && (key[0] === 'public-pay' || key[0] === 'public-join' || key[0] === 'auth-config' || String(key[0]).startsWith('plat-'));
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -47,6 +48,8 @@ export default function App() {
         <Routes>
           {/* The tenant's pay page is outside the login shell: no AuthProvider, so nothing about a session is read or sent. */}
           <Route path="/pay/:token" element={<PayPage />} />
+          {/* The tenant onboarding form: public, no AuthProvider, so no session is read or sent. */}
+          <Route path="/join/:slug" element={<JoinPage />} />
           {/* CrawlUP staff area: its own login and token, never an owner session. */}
           <Route path="/platform/*" element={<PlatformApp />} />
           <Route path="*" element={<AuthProvider><SupportBanner /><AppRoutes /><PlanLimitModal /></AuthProvider>} />

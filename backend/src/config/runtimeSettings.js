@@ -30,6 +30,7 @@ const DEFS = [
   { key: 'WHATSAPP_REMINDER_TEMPLATE_NAME', category: 'whatsapp', type: 'name', def: 'rent_reminder_upi', description: 'Approved utility template for rent reminders.' },
   { key: 'WHATSAPP_RECEIPT_TEMPLATE_NAME', category: 'whatsapp', type: 'name', def: 'rent_receipt_confirmed', description: 'Approved utility template for payment receipts.' },
   { key: 'WHATSAPP_LOGIN_LINK_TEMPLATE_NAME', category: 'whatsapp', type: 'name', def: 'tenant_app_login_link', description: 'Approved utility template for the tenant app login link ({{1}} first name, {{2}} app link).' },
+  { key: 'WHATSAPP_LOGIN_PASSWORD_TEMPLATE_NAME', category: 'whatsapp', type: 'name', description: 'Optional approved utility template for the FIRST login message that also carries the starting password ({{1}} first name, {{2}} app link, {{3}} password). Empty: the password goes only inside the 24 hour window (free message); outside it the plain login link template is sent and the host shares the password.' },
   { key: 'WHATSAPP_VERIFY_TOKEN', category: 'whatsapp', secret: true, type: 'text', max: 200, envAlias: 'WHATSAPP_WEBHOOK_VERIFY_TOKEN', description: 'Webhook verify token: any random string you choose. Enter the same value as "Verify token" in the Meta dashboard (WhatsApp, Configuration, Webhook).' },
   { key: 'WHATSAPP_APP_SECRET', category: 'whatsapp', secret: true, type: 'text', max: 200, description: 'Meta app secret (App settings, Basic, App secret). Used to verify the signature of webhook calls. Empty: signatures are not checked.' },
 

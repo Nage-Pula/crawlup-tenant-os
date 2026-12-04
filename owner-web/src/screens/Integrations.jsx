@@ -48,8 +48,23 @@ export default function Integrations() {
           </ul>
         </Card>
         <Link className="btn ghost" to="/properties/settings?tab=utilities">Open Utilities settings</Link>
+        <h2 className="section-title" style={{ fontSize: 18, margin: '8px 0 0' }}>Tenant onboarding</h2>
+        <Card title="Onboarding forms">
+          <div className="int-row">
+            <span className="util-ico" aria-hidden="true"><Icon name="tenants" size={22} /></span>
+            <div className="rc-row-text"><strong>Let new tenants fill their own details</strong><span className="muted">Choose the fields, share one link on WhatsApp or as a QR. They appear in Tenants at once.</span></div>
+          </div>
+          <Link className="btn" to="/onboarding-forms">Open onboarding forms</Link>
+        </Card>
         <h2 className="section-title" style={{ fontSize: 18, margin: '8px 0 0' }}>WhatsApp</h2>
         <WhatsAppBotCard />
+        <Card title="WhatsApp hub">
+          <div className="int-row">
+            <span className="util-ico" aria-hidden="true"><Icon name="message" size={22} /></span>
+            <div className="rc-row-text"><strong>Templates, targeted messages and your own bot menu</strong><span className="muted">Message all tenants, one property, exact rooms or only those who owe rent. Add WiFi, food timings and house rules to the bot.</span></div>
+          </div>
+          <Link className="btn" to="/whatsapp">Open WhatsApp</Link>
+        </Card>
         <h2 className="section-title" style={{ fontSize: 18, margin: '8px 0 0' }}>Sign in and security</h2>
         <SecurityIntegrations />
       </div>

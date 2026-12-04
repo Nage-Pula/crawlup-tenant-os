@@ -325,7 +325,7 @@ const SELF_FIELDS = ['name', 'email', 'business_name'];
 
 async function selfEditState(t, db = pool) {
   const [[r]] = await db.query(
-    'SELECT te.`email`, te.`business_name`, te.`self_edit_allowed`, te.`app_password_shared`, a.`allow_tenant_edit` FROM `tenant` te JOIN `owner_account` a ON a.`id` = te.`owner_account_id` WHERE te.`id` = ? AND te.`owner_account_id` = ? LIMIT 1',
+    'SELECT te.`email`, te.`business_name`, te.`self_edit_allowed`, te.`app_password_shared`, te.`gender`, te.`date_of_birth`, te.`emergency_contact_name`, te.`emergency_contact_phone`, te.`occupation`, te.`company_or_college`, te.`work_shift`, te.`vehicle_number`, te.`home_address`, a.`allow_tenant_edit` FROM `tenant` te JOIN `owner_account` a ON a.`id` = te.`owner_account_id` WHERE te.`id` = ? AND te.`owner_account_id` = ? LIMIT 1',
     [t.id, t.accountId]
   );
   return { row: r, allowed: Boolean(r && r.allow_tenant_edit && r.self_edit_allowed) };
@@ -340,6 +340,12 @@ async function profile(req) {
       name: t.name,
       email: row.email || null,
       business_name: row.business_name || null,
+      // What the host (or the onboarding form) keeps about the person. Read only here; the host edits it on /tenants.
+      details: {
+        gender: row.gender || null, date_of_birth: row.date_of_birth || null, emergency_contact_name: row.emergency_contact_name || null,
+        emergency_contact_phone: row.emergency_contact_phone ? maskPhone(row.emergency_contact_phone) : null, occupation: row.occupation || null,
+        company_or_college: row.company_or_college || null, work_shift: row.work_shift || null, vehicle_number: row.vehicle_number || null, home_address: row.home_address || null,
+      },
       phone: maskPhone(t.phone),
       id_on_file: t.idLast4 ? { type: t.idProofType || 'id', masked: `XXXX ${t.idLast4}` } : null,
       can_edit: allowed,

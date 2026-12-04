@@ -1,0 +1,72 @@
+/* Sprint 3: the public onboarding form (/join/:slug), the onboarding form builder, the "Onboarded via Form" badge and the WhatsApp hub (/whatsapp).
+   Scoped class names (join-, of-, wh-). Every rule keeps working at 320px: no fixed widths, wrapping text, buttons that wrap. */
+
+/* ---- public form ---- */
+.join-page { min-height: 100vh; min-height: 100dvh; background: linear-gradient(180deg, #e7f6ee 0%, #eaf1ff 55%, #f7f9ff 100%); padding: 16px 0 40px; }
+.join-card { width: 100%; max-width: 560px; margin: 0 auto; box-sizing: border-box; padding: 0 16px; }
+.join-head { border-radius: 22px 22px 0 0; padding: 20px 18px 18px; color: #fff; background: linear-gradient(135deg, #047857 0%, #1f5fd0 100%); }
+.join-brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 17px; letter-spacing: 0.01em; }
+.join-head h1 { margin: 12px 0 4px; font-size: 22px; line-height: 1.25; color: #fff; }
+.join-prop { display: flex; align-items: center; gap: 6px; margin: 0; font-size: 15px; opacity: 0.95; }
+.join-desc { margin: 10px 0 0; font-size: 14px; opacity: 0.95; }
+.join-form, .join-done { background: #fff; border: 1px solid var(--line); border-top: 0; border-radius: 0 0 22px 22px; padding: 18px; box-sizing: border-box; min-width: 0; }
+.join-page .join-card > .spinner, .join-card > div:only-child.join-done { border-top: 1px solid var(--line); border-radius: 22px; }
+.join-group { border: 1px solid var(--line); border-radius: 16px; padding: 4px 14px 12px; margin: 0; min-width: 0; }
+.join-group legend { padding: 0 6px; font-weight: 700; font-size: 14px; color: var(--navy-800); }
+.join-group .field { margin-top: 12px; }
+.join-group .input, .join-group select, .join-group textarea { width: 100%; min-width: 0; box-sizing: border-box; font-size: 16px; }
+.join-req { color: var(--red); }
+.join-opt, .join-note { font-size: 13px; font-weight: 400; }
+.join-done { text-align: center; display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 28px 18px; }
+.join-done h2 { margin: 0; font-size: 22px; }
+.join-done p { margin: 0; max-width: 40ch; }
+.join-done-ico { display: grid; place-items: center; width: 64px; height: 64px; border-radius: 50%; background: var(--green-100); color: var(--green-text); }
+.join-ref { display: flex; flex-direction: column; gap: 2px; padding: 12px 22px; border-radius: 14px; background: var(--blue-50); border: 1px dashed var(--blue-300); }
+.join-ref strong { font-size: 22px; letter-spacing: 0.08em; word-break: break-all; }
+
+/* ---- builder ---- */
+.of-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.of-actions .btn { flex: 1 1 auto; justify-content: center; min-width: 0; }
+.btn.wa { background: #1faa59; border-color: #1faa59; color: #fff; display: inline-flex; align-items: center; gap: 8px; text-decoration: none; }
+.of-link { font-size: 14px; min-width: 0; width: 100%; box-sizing: border-box; }
+.of-qr-wrap { display: grid; place-items: center; padding: 8px; }
+.of-qr { max-width: 100%; height: auto; border: 1px solid var(--line); border-radius: 12px; background: #fff; }
+.of-group { border: 1px solid var(--line); border-radius: 14px; padding: 4px 12px 8px; margin: 0; min-width: 0; }
+.of-group legend { padding: 0 6px; font-weight: 700; font-size: 14px; color: var(--navy-800); }
+.of-field { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 10px 0; border-bottom: 1px solid var(--sep); }
+.of-field:last-child { border-bottom: 0; }
+.of-field-main { display: flex; flex-direction: column; flex: 1 1 160px; min-width: 0; }
+.of-field-name { font-size: 15px; font-weight: 600; }
+.of-field-note { font-size: 12px; }
+.of-check { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; font-size: 14px; cursor: pointer; }
+.of-check input { width: 18px; height: 18px; }
+.of-rent { flex: 1 1 140px; min-width: 0; }
+.of-preview { border: 2px dashed var(--blue-200); border-radius: 22px; overflow: hidden; background: #f4faf7; }
+.of-preview .join-form { border-radius: 0; }
+.of-subs { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.of-subs li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 8px 0; border-bottom: 1px solid var(--sep); font-size: 14px; }
+.of-badge { display: inline-block; margin-left: 8px; padding: 2px 9px; border-radius: 999px; background: #dff3e8; color: #04694a; font-size: 11px; font-weight: 700; letter-spacing: 0.02em; vertical-align: middle; white-space: nowrap; }
+.tenant-card-row .of-badge, .due-card .of-badge { margin-left: 0; margin-top: 2px; align-self: flex-start; }
+
+/* ---- WhatsApp hub ---- */
+.wh-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.wh-chip { min-height: 34px; padding: 4px 10px; border: 1px solid var(--blue-200); border-radius: 999px; background: var(--blue-50); color: var(--blue-700); font: 600 13px/1 var(--font-body); cursor: pointer; max-width: 100%; overflow-wrap: anywhere; }
+.wh-chip:hover { background: var(--blue-100); }
+.wh-modes { border: 1px solid var(--line); border-radius: 14px; padding: 6px 12px 12px; margin: 0; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+.wh-modes legend { padding: 0 6px; font-weight: 700; font-size: 14px; }
+.wh-mode { display: flex; gap: 10px; align-items: flex-start; padding: 10px; border: 1px solid var(--line); border-radius: 12px; cursor: pointer; min-width: 0; }
+.wh-mode.on { border-color: var(--blue-500); background: var(--blue-50); }
+.wh-mode input { margin-top: 3px; flex: none; }
+.wh-mode span { display: flex; flex-direction: column; gap: 2px; min-width: 0; font-size: 14px; }
+.wh-body { margin: 0; white-space: pre-wrap; font-size: 15px; }
+.wh-small { font-size: 12px; margin: 0; }
+.wh-summary { margin: 0; padding: 12px 14px; border-radius: 14px; background: var(--blue-50); border: 1px solid var(--blue-200); font-weight: 600; font-size: 15px; overflow-wrap: anywhere; }
+.wh-sample { padding: 10px 12px; border-radius: 14px; background: #e7f6ee; border: 1px solid #bfe3cf; }
+.wh-sample p { margin: 4px 0 0; white-space: pre-wrap; font-size: 14px; }
+.wh-people, .wh-history { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.wh-people li { display: flex; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--sep); font-size: 14px; min-width: 0; }
+.wh-people li .ellipsis { flex: 1 1 auto; min-width: 0; }
+.wh-history li { display: flex; flex-direction: column; gap: 4px; padding: 10px 0; border-bottom: 1px solid var(--sep); min-width: 0; }
+.wh-hrow { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 10px; }
+.wh textarea.input { min-height: 90px; }
+.wh select.input, .wh .input { max-width: 100%; box-sizing: border-box; }

@@ -18,7 +18,7 @@ const LABELS = {
   menu: 'Opened the menu', pay_info: 'Asked what is due', receipt_prompt: 'Chose Upload Receipt', receipt: 'Sent a payment screenshot',
   receipt_needs_utr: 'Screenshot needs a UTR', receipt_refused: 'Payment screenshot refused', receipt_failed: 'Payment screenshot problem',
   complaint_prompt: 'Chose Raise Complaint', complaint: 'Raised a complaint', complaint_refused: 'Complaint refused',
-  vacate_prompt: 'Chose Vacate Notice', vacate: 'Gave a move out date', send_failed: 'Reply could not be sent', error: 'Bot error',
+  vacate_prompt: 'Chose Vacate Notice', vacate: 'Gave a move out date', info_menu: 'Opened House Info', info_item: 'Read a house info item', send_failed: 'Reply could not be sent', error: 'Bot error',
 };
 
 async function activity(owner, limit = 20) {

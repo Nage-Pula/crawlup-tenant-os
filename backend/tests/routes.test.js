@@ -151,8 +151,11 @@ describe('ids in paths, bodies and queries', () => {
     const govt = util.body.utility_accounts.find((u) => u.utility_type === 'water').public_id;
     const utilityBill = must(await oa.post(`/utility-accounts/${meterAccount}/readings`, { period_ym: '2026-03', curr_reading: 50, prev_reading: 0 })).body.bill.public_id;
     const vacancy = must(await oa.post('/vacancies', { tenancy_id: tenancy.public_id, planned_date: '2026-03-25' })).body.vacancy.public_id;
+    const formId = must(await oa.post('/onboarding-forms', { property_id: a.pg.propertyId })).body.form.public_id;
+    const templateId = must(await oa.post('/whatsapp/templates', { name: 'Reg template', body: 'Hi {{tenant_name}}' })).body.template.public_id;
+    const itemId = must(await oa.post('/whatsapp/bot-items', { title: 'Reg item', body: 'Info' })).body.item.public_id;
     ids = {
-      vacancyId: vacancy, utilityAccountId: meterAccount, govtAccountId: govt, utilityBillId: utilityBill,
+      formId, templateId, itemId, vacancyId: vacancy, utilityAccountId: meterAccount, govtAccountId: govt, utilityBillId: utilityBill,
       submissionId: sub.public_id, staffId: a.staff.userPublicId, recurringChargeId: recurring,
       propertyId: a.pg.propertyId, buildingId: a.pg.buildingId, floorId: a.pg.floorId, meterGroupId: meter, roomId: a.pg.roomId, bedId: a.pg.bedA,
       tenantId: tenant.public_id, tenancyId: tenancy.public_id, occupantId: occupant, extraId: extra, paymentId: payment, flat2Id: a.apt.flat2Id,

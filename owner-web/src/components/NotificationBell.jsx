@@ -6,7 +6,7 @@ import { useDismiss } from '../lib/useDismiss.js';
 import { formatIstDay, formatIstTime } from '../lib/datetime.js';
 import Icon from './Icon.jsx';
 
-const ICON = { payment: 'wallet', ticket: 'message', sla: 'bell', vacate: 'tenants', room_alert: 'bell' };
+const ICON = { payment: 'wallet', ticket: 'message', sla: 'bell', vacate: 'tenants', room_alert: 'bell', onboarding: 'tenants' };
 
 // The header bell. The badge is the unread count (polled every 30 seconds and when the tab is focused). The panel has All and Unread tabs, a dot on every
 // row that flips it between read and unread, and Mark all read. A click on the row opens its page and marks it read.

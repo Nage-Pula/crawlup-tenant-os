@@ -66,6 +66,12 @@ export default function Tenants() {
       actions={
         <>
           {isOwner ? (
+            <Link to="/onboarding-forms" className="btn ghost mobile-hide-label" aria-label="Share onboarding form">
+              <Icon name="qr" size={18} />
+              <span>Share Onboarding Form</span>
+            </Link>
+          ) : null}
+          {isOwner ? (
             <Link to="/import" className="btn ghost mobile-hide-label" aria-label="Import from a file">
               <Icon name="download" size={18} />
               <span>Import</span>
@@ -142,7 +148,7 @@ export default function Tenants() {
                       <Link to={`/tenants/${t.public_id}`} className="row-link" aria-current={isSel ? 'true' : undefined}>
                         <span className="avatar small" aria-hidden="true">{initials(t.name)}</span>
                         <span className="stack" style={{ gap: 0, minWidth: 0 }}>
-                          <span className="ellipsis" title={t.name}>{t.name}</span>
+                          <span className="ellipsis" title={t.name}>{t.name}{t.onboarded_via_form ? <span className="of-badge" title="This person filled your onboarding form">Onboarded via Form</span> : null}</span>
                           <span className="s-line ellipsis" title={t.phone}>{t.phone.replace(/^\+91/, '+91 ')}</span>
                         </span>
                       </Link>
@@ -166,6 +172,7 @@ export default function Tenants() {
                       <span className="avatar small" aria-hidden="true">{initials(t.name)}</span>
                       <div className="grow">
                         <span className="t ellipsis" title={t.name}>{t.name}</span>
+                        {t.onboarded_via_form ? <span className="of-badge">Onboarded via Form</span> : null}
                         <span className="s wrap-any">{cur ? cur.unit.label : t.status === 'archived' ? 'Archived' : 'No unit yet'}</span>
                       </div>
                       <div className="right">

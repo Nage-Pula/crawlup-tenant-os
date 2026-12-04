@@ -7,7 +7,8 @@ export const enableAppAccess = (tenantId, body = {}) => post(`/tenants/${tenantI
 export const disableAppAccess = (tenantId) => post(`/tenants/${tenantId}/app-access/disable`, {});
 export const inviteAppAccess = (tenantId, body = {}) => post(`/tenants/${tenantId}/app-access/invite`, body);
 export const regenerateAppPassword = (tenantId) => post(`/tenants/${tenantId}/app-access/regenerate-password`, {});
-export const sendLoginLink = (tenantId) => post(`/tenants/${tenantId}/app-access/send-login-link`, {});
+// initialPassword: only on the first activation, the password enable just made, so the same WhatsApp message carries it (the server checks it first).
+export const sendLoginLink = (tenantId, initialPassword) => post(`/tenants/${tenantId}/app-access/send-login-link`, initialPassword ? { initial_password: initialPassword } : {});
 export const setSelfEdit = (tenantId, allowed) => put(`/tenants/${tenantId}/self-edit`, { allowed });
 
 export const listRequests = (params) => get(`/requests${qs(params)}`);

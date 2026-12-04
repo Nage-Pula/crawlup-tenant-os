@@ -9,7 +9,7 @@ const assert = require('node:assert/strict');
 const { randomUUID } = require('node:crypto');
 const { f, API, call, must, buildWorld, makeTenant, makeTenancy, pay, clock } = require('./helpers/world');
 const kit = require('./helpers/authkit');
-const { ACCOUNT_TABLES } = require('../src/modules/platform/accountPurge.service');
+const { ACCOUNT_TABLES, ACCOUNT_ID_TABLES } = require('../src/modules/platform/accountPurge.service');
 const { getStorage } = require('../src/storage');
 
 let token; let admin;
@@ -37,8 +37,8 @@ async function populate(label) {
 }
 async function rowsOf(accountId) {
   const out = {};
-  for (const table of [...ACCOUNT_TABLES, 'platform_impersonation', 'owner_notification']) {
-    const col = ['platform_impersonation', 'owner_notification'].includes(table) ? 'account_id' : 'owner_account_id';
+  for (const table of [...ACCOUNT_TABLES, 'platform_impersonation', 'owner_notification', ...ACCOUNT_ID_TABLES]) {
+    const col = ['platform_impersonation', 'owner_notification', ...ACCOUNT_ID_TABLES].includes(table) ? 'account_id' : 'owner_account_id';
     out[table] = Number((await f.fx.query(`SELECT COUNT(*) AS c FROM \`${table}\` WHERE \`${col}\` = ?`, [accountId]))[0][0].c);
   }
   out.owner_account = Number((await f.fx.query('SELECT COUNT(*) AS c FROM `owner_account` WHERE `id` = ?', [accountId]))[0][0].c);

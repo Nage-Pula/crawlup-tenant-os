@@ -85,6 +85,10 @@ async function deleteAccount(admin, publicId, body, opts = {}) {
     await conn.query('DELETE FROM `platform_impersonation` WHERE `account_id` = ?', [a.id]);
     // The notification bell rows are keyed by account_id (not owner_account_id), so they go here rather than through ACCOUNT_TABLES.
     await conn.query('DELETE FROM `owner_notification` WHERE `account_id` = ?', [a.id]);
+    // Sprint 3 tables are keyed by account_id. Submissions first (they point at tenants and tenancies), then the forms; the WhatsApp hub rows point at rooms and properties.
+    for (const table of ['onboarding_submission', 'onboarding_form', 'whatsapp_broadcast_log', 'whatsapp_custom_template', 'whatsapp_bot_custom_item']) {
+      await conn.query(`DELETE FROM \`${table}\` WHERE \`account_id\` = ?`, [a.id]);
+    }
     // WhatsApp bot chat state hangs off the tenant (no owner column), so it goes first, through the tenant.
     await conn.query('DELETE s FROM `whatsapp_bot_session` s JOIN `tenant` t ON t.id = s.tenant_id WHERE t.owner_account_id = ?', [a.id]);
     for (const table of ACCOUNT_TABLES) await conn.query(`DELETE FROM \`${table}\` WHERE \`owner_account_id\` = ?`, [a.id]);
@@ -116,4 +120,5 @@ async function deleteOwnerUser(admin, userPublicId, body) {
   return { ...r, user_public_id: userPublicId.toLowerCase() };
 }
 
-module.exports = { deleteAccount, deleteOwnerUser, preview, ACCOUNT_TABLES };
+const ACCOUNT_ID_TABLES = ['onboarding_submission', 'onboarding_form', 'whatsapp_broadcast_log', 'whatsapp_custom_template', 'whatsapp_bot_custom_item'];
+module.exports = { ACCOUNT_ID_TABLES, deleteAccount, deleteOwnerUser, preview, ACCOUNT_TABLES };

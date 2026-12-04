@@ -35,7 +35,9 @@ const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 const MAX_VACATE_DAYS = 366;
 
 const STEP = Object.freeze({ COMPLAINT: 'awaiting_complaint', VACATE: 'awaiting_vacate_date', UTR: 'awaiting_utr' });
-const ROW = Object.freeze({ PAY: 'bot_pay', RECEIPT: 'bot_receipt', COMPLAINT: 'bot_complaint', VACATE: 'bot_vacate', ROOM: 'bot_room' });
+const ROW = Object.freeze({ PAY: 'bot_pay', RECEIPT: 'bot_receipt', COMPLAINT: 'bot_complaint', VACATE: 'bot_vacate', ROOM: 'bot_room', INFO: 'bot_info' });
+// Sprint 3: the host's own info rows (WiFi, food timings, house rules...). A row id is this prefix plus the item's public id.
+const ITEM_PREFIX = 'bot_item_';
 // Room Sync (Phase 5): one tap hand offs of the room's key and water can, your own status, and who is inside. Same free 24 hour window as every bot reply.
 const ROOM_ROW = Object.freeze({
   bot_room_key_took: { preset: 'took_key' }, bot_room_key_rack: { preset: 'shoe_rack' }, bot_room_key_inside: { preset: 'inside' }, bot_room_water_empty: { preset: 'empty' },
@@ -167,11 +169,44 @@ function record(t, action, message, { level = 'info', metadata = null } = {}) {
 
 // ---------- the four choices ----------
 
+// The built in choices, then the host's own rows that apply to this tenant's property and room: up to four directly, and one
+// "More / House Info" row that opens the rest. Never more than 10 rows (the WhatsApp list limit). Reading them must never break the menu.
+async function menuFor(t) {
+  let items = [];
+  try { items = await require('../whatsapp_hub/hub.service').itemsForTenant(t.owner_account_id, t.property_id, t.room_id); } catch (_e) { items = []; }
+  const main = items.filter((i) => i.placement === 'main').slice(0, 4);
+  const more = items.filter((i) => i.placement === 'more');
+  const rows = [...MENU.rows, ...main.map((i) => ({ id: `${ITEM_PREFIX}${i.public_id}`, title: i.title, description: 'From your host' }))];
+  if (more.length > 0) rows.push({ id: ROW.INFO, title: 'More / House Info', description: 'WiFi, timings, rules and more' });
+  const extra = main.map((i, n) => `${6 + n} for ${i.title}`).concat(more.length > 0 ? [`${6 + main.length} for More / House Info`] : []);
+  return { menu: { ...MENU, rows }, fallback: extra.length > 0 ? `${MENU_FALLBACK.replace(/\.$/, '')}, ${extra.join(', ')}.` : MENU_FALLBACK, map: [...main.map((i) => `${ITEM_PREFIX}${i.public_id}`), ...(more.length > 0 ? [ROW.INFO] : [])] };
+}
+
 async function sendMenu(t) {
-  const r = await sender.sendBotMenu(`+${t.fromDigits}`, MENU, { ownerAccountId: t.owner_account_id });
+  const m = await menuFor(t);
+  const r = await sender.sendBotMenu(`+${t.fromDigits}`, m.menu, { ownerAccountId: t.owner_account_id });
   // A failed interactive send (or WhatsApp not configured) still gets the choices as plain text.
-  if (!r || !r.sent) await reply(t, `${MENU.body}\n${MENU_FALLBACK}`);
+  if (!r || !r.sent) await reply(t, `${MENU.body}\n${m.fallback}`);
   record(t, 'menu', 'opened the menu');
+}
+
+// "More / House Info": a list of the host's rows placed under More.
+async function showInfoMenu(t) {
+  const hub = require('../whatsapp_hub/hub.service');
+  const items = (await hub.itemsForTenant(t.owner_account_id, t.property_id, t.room_id)).filter((i) => i.placement === 'more');
+  record(t, 'info_menu', 'opened House Info');
+  if (items.length === 0) return reply(t, 'Your host has not added any house information yet. Send HI for the menu.');
+  const rows = items.slice(0, 10).map((i) => ({ id: `${ITEM_PREFIX}${i.public_id}`, title: i.title, description: '' }));
+  const r = await sender.sendBotMenu(`+${t.fromDigits}`, { body: 'House Info: choose one', button: 'Choose', title: 'House Info', rows }, { ownerAccountId: t.owner_account_id });
+  if (!r || !r.sent) await reply(t, `House Info:\n${items.slice(0, 10).map((i) => `- ${i.title}`).join('\n')}\nSend HI for the menu.`);
+  return undefined;
+}
+
+async function onItem(t, rowId) {
+  const item = await require('../whatsapp_hub/hub.service').itemForTenant(t.owner_account_id, t.property_id, t.room_id, rowId.slice(ITEM_PREFIX.length));
+  if (!item) return reply(t, 'That information is not available any more. Send HI for the menu.');
+  record(t, 'info_item', `read ${clip(item.title, 40)}`);
+  return reply(t, `${item.title}\n${item.body}\n\nSend HI for the menu.`);
 }
 
 // "₹12,500" for a button label (20 characters at most, whole rupees, Indian grouping).
@@ -435,6 +470,7 @@ async function choose(t, row, session) {
     return reply(t, 'On which date do you plan to move out? Please send it like 15/01/2027.');
   }
   if (row === ROW.ROOM) { await clearSession(t.fromDigits); return showRoomMenu(t); }
+  if (row === ROW.INFO) { await clearSession(t.fromDigits); return showInfoMenu(t); }
   return sendMenu(t);
 }
 
@@ -460,6 +496,7 @@ async function route(t, m) {
   // @room is urgent: it beats whatever step the chat was in.
   const ping = /^@room\b[\s:,-]*([\s\S]*)$/i.exec(text);
   if (ping) { if (session) { await dropKey(session.context); await clearSession(t.fromDigits); } return onRoomPing(t, ping[1]); }
+  if (rowId && rowId.startsWith(ITEM_PREFIX)) { if (session) { await dropKey(session.context); await clearSession(t.fromDigits); } return onItem(t, rowId); }
   if (rowId && Object.values(ROW).includes(rowId)) return choose(t, rowId, session);
   if (MENU_WORDS.has(word)) { if (session) { await dropKey(session.context); await clearSession(t.fromDigits); } return sendMenu(t); }
   if (session) {
@@ -468,6 +505,12 @@ async function route(t, m) {
     if (session.step === STEP.UTR) return onUtrText(t, text, session);
   }
   if (NUMBER_CHOICE[word]) return choose(t, NUMBER_CHOICE[word], session);
+  // 6, 7 ... are the host's own rows, in the order the text menu listed them.
+  if (/^\d{1,2}$/.test(word) && Number(word) > 5) {
+    const target = (await menuFor(t)).map[Number(word) - 6];
+    if (target === ROW.INFO) return choose(t, ROW.INFO, session);
+    if (target) return onItem(t, target);
+  }
   await reply(t, 'Send HI to see what I can do.');
   return undefined;
 }

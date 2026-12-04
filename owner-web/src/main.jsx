@@ -14,6 +14,7 @@ import './styles/vacancy-meter-statement.css';
 import './styles/tickets.css';
 import './styles/room-bus.css';
 import './styles/sprint2.css';
+import './styles/sprint3.css';
 
 installRecovery();
 loadPx();

@@ -29,6 +29,7 @@ import PayLinkCard from './PayLinkCard.jsx';
 import TenantAppAccess from './TenantAppAccess.jsx';
 import TenantLoginLink from './TenantLoginLink.jsx';
 import TenancyDocuments from './TenancyDocuments.jsx';
+import TenantProfileEdit from './TenantProfileEdit.jsx';
 
 // All the data of one tenant screen: the tenant, and the tenancy that is open (or the one picked).
 export function useTenantData(tenantId) {
@@ -348,6 +349,7 @@ export default function TenantBody({ tenantId }) {
         </>
       )}
 
+      <TenantProfileEdit tenant={tenant} hasStay={Boolean(open)} />
       {owner ? <TenantAppAccess tenant={tenant} /> : null}
       <Details tenant={tenant} tenancy={ty} />
       {ty ? <TenancyDocuments key={ty.public_id} tenancy={ty} /> : null}

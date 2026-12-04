@@ -122,6 +122,26 @@ function sendTenantLoginLink(phoneE164, d, ctx) {
   return sendUtility('whatsapp.login_link_send_failed', WHATSAPP.loginLinkTemplate, phoneE164, [d.firstName, d.appUrl], ctx);
 }
 
+// First time activation: {{1}} first name, {{2}} app link, {{3}} the starting password. Needs WHATSAPP_LOGIN_PASSWORD_TEMPLATE_NAME (approved). Without it
+// { sent: false, skipped: 'no_template' } says so and the caller falls back to the plain link. The password is never logged.
+function sendTenantLoginWithPassword(phoneE164, d, ctx) {
+  const name = String(WHATSAPP.loginPasswordTemplate || '').trim();
+  if (!name) return Promise.resolve({ sent: false, skipped: 'no_template' });
+  return sendUtility('whatsapp.login_link_send_failed', name, phoneE164, [d.firstName, d.appUrl, d.password], ctx);
+}
+
+// A host's own template (WhatsApp hub). values go in the order the template's {{1}}, {{2}} ... expect; lang is the language it was approved in.
+async function sendCustomTemplate(phoneE164, d, ctx) {
+  if (!WHATSAPP.accessToken || !WHATSAPP.phoneNumberId) return { sent: false, skipped: 'not_configured' };
+  try {
+    await postPayload(bodyTemplate(phoneE164, d.name, d.values, d.lang || WHATSAPP.templateLang));
+    return { sent: true };
+  } catch (err) {
+    logSystemEvent(ctx, { source: 'whatsapp', level: 'error', code: 'whatsapp.custom_template_send_failed', status: 502, message: String(err && err.message).slice(0, 300), metadata: { template: d.name } });
+    return { sent: false, error: true };
+  }
+}
+
 // Sub meter bill notice to a tenant: {{1}} tenant, {{2}} amount, {{3}} unit, {{4}} property, {{5}} month, {{6}} units used. The template name comes from
 // WHATSAPP_UTILITY_BILL_TEMPLATE_NAME (an environment setting); until the template is approved and named, nothing is sent and { skipped: 'no_template' } says so.
 function sendUtilityBillNotice(phoneE164, d, ctx) {
@@ -207,4 +227,4 @@ function whatsappConfigured() {
   return Boolean(WHATSAPP.accessToken && WHATSAPP.phoneNumberId);
 }
 
-module.exports = { sendBotText, sendBotMenu, sendBotCtaUrl, sendTenantLoginLink, whatsappConfigured, sendWhatsAppOtp, sendRentDueReminder, sendPaymentReceiptConfirmation, sendUtilityBillNotice, sendTicketAlert, sendRoomAlert, sendMonthlyStatement, buildPayload, bodyTemplate };
+module.exports = { sendTenantLoginWithPassword, sendCustomTemplate, sendBotText, sendBotMenu, sendBotCtaUrl, sendTenantLoginLink, whatsappConfigured, sendWhatsAppOtp, sendRentDueReminder, sendPaymentReceiptConfirmation, sendUtilityBillNotice, sendTicketAlert, sendRoomAlert, sendMonthlyStatement, buildPayload, bodyTemplate };

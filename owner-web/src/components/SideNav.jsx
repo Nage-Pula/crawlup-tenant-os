@@ -23,6 +23,7 @@ const ITEMS = [
   { to: '/bills', label: 'Bills', icon: 'bill' },
   { to: '/meters', label: 'Meter reading', icon: 'bolt' },
   { to: '/reports', label: 'Reports', icon: 'reports' },
+  { to: '/whatsapp', label: 'WhatsApp', icon: 'message', ownerOnly: true },
   { to: '/integrations', label: 'Integrations', icon: 'plug', ownerOnly: true },
   { to: '/team', label: 'Team', icon: 'users', ownerOnly: true },
   { to: '/account', label: 'Account', icon: 'user' },

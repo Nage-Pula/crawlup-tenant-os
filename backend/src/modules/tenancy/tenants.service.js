@@ -11,9 +11,9 @@ const { parseBody, queryText, queryEnum, queryUuid, queryLimit, single } = requi
 const { n, notFound, pathId, iso, today, TENANCY_SELECT, serializeTenancy, dueTotals, emptyDue } = require('./common');
 const ledger = require('./ledger');
 
-const TENANT_COLUMNS = ['name', 'phone', 'email', 'id_proof_type', 'id_last4', 'business_name', 'gstin', 'notes', 'external_ref'];
+const TENANT_COLUMNS = ['name', 'phone', 'email', 'id_proof_type', 'id_last4', 'business_name', 'gstin', 'notes', 'external_ref', 'gender', 'date_of_birth', 'emergency_contact_name', 'emergency_contact_phone', 'occupation', 'company_or_college', 'work_shift', 'vehicle_number', 'home_address'];
 // Personal and tax values are never written to the audit trail: the change is logged, the value is not.
-const HIDDEN_IN_AUDIT = new Set(['phone', 'email', 'id_last4', 'gstin', 'notes']);
+const HIDDEN_IN_AUDIT = new Set(['phone', 'email', 'id_last4', 'gstin', 'notes', 'date_of_birth', 'emergency_contact_name', 'emergency_contact_phone', 'home_address']);
 
 function duplicateTenantError(err) {
   return propError(409, /external_ref/.test(err.message || '') ? 'a tenant with this external_ref already exists' : 'a tenant with this phone number already exists');
@@ -31,6 +31,17 @@ function serializeTenant(row) {
     gstin:         row.gstin || null,
     notes:         row.notes || null,
     external_ref:  row.external_ref || null,
+    gender:        row.gender || null,
+    date_of_birth: row.date_of_birth ? (row.date_of_birth instanceof Date ? row.date_of_birth.toISOString().slice(0, 10) : String(row.date_of_birth).slice(0, 10)) : null,
+    emergency_contact_name:  row.emergency_contact_name || null,
+    emergency_contact_phone: row.emergency_contact_phone || null,
+    occupation:    row.occupation || null,
+    company_or_college: row.company_or_college || null,
+    work_shift:    row.work_shift || null,
+    vehicle_number: row.vehicle_number || null,
+    home_address:  row.home_address || null,
+    onboarded_via_form: Boolean(row.onboarded_at),
+    onboarded_at:  row.onboarded_at ? iso(row.onboarded_at) : null,
     status:        row.status,
     created_at:    iso(row.created_at),
     updated_at:    iso(row.updated_at),

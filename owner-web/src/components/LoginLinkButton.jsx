@@ -17,14 +17,16 @@ export default function LoginLinkButton({ tenant }) {
   const [stamp, setStamp] = useState(null);
   const [ask, setAsk] = useState(false);
   const [fresh, setFresh] = useState(null);
+  const [pwSent, setPwSent] = useState(false);
   const on = tenant.app_access === 'invited' || tenant.app_access === 'active';
   const last = stamp || tenant.login_link_sent_at;
 
-  async function send() {
+  async function send(initialPassword) {
     setPhase('sending'); setNote('');
     try {
-      const r = await sendLoginLink(tenant.public_id);
+      const r = await sendLoginLink(tenant.public_id, initialPassword);
       setPhase(r.sent ? 'sent' : 'failed');
+      setPwSent(Boolean(r.password_sent));
       if (r.sent) { setStamp(r.tenant_app.login_link_sent_at); qc.invalidateQueries({ queryKey: ['tenants'] }); }
       else setNote(r.message || 'Could not send. Try again.');
       return r;
@@ -41,7 +43,8 @@ export default function LoginLinkButton({ tenant }) {
       if (made.credentials) setFresh(made);
       else setAsk(false);
       qc.invalidateQueries({ queryKey: ['tenants'] });
-      await send();
+      // First activation: the starting password rides in the same WhatsApp message as the link (only when this call just made it).
+      await send(made.credentials ? made.credentials.password : undefined);
     } catch (e) {
       setPhase('failed'); setNote(e.message || 'Could not switch the app on.');
       setAsk(false);
@@ -67,13 +70,13 @@ export default function LoginLinkButton({ tenant }) {
           <div className="stack dlg-body">
             {fresh ? (
               <>
-                <p className={phase === 'sent' ? 'saved-note' : 'inline-info'} role="status">{phase === 'sent' ? `The link was sent to ${tenant.name} on WhatsApp.` : note || 'The app is on. Sending the link.'}</p>
+                <p className={phase === 'sent' ? 'saved-note' : 'inline-info'} role="status">{phase === 'sent' ? (pwSent ? `The link and starting password were sent to ${tenant.name} on WhatsApp.` : `The link was sent to ${tenant.name} on WhatsApp. Share the password below with them.`) : note || 'The app is on. Sending the link.'}</p>
                 <SharedPassword phone={tenant.phone} password={fresh.credentials.password} text={fresh.invite.text} />
                 <Button block variant="ghost" onClick={() => { setAsk(false); setFresh(null); }}>Done</Button>
               </>
             ) : (
               <>
-                <p className="wrap-any">The renter app is off for {tenant.name}. Switch it on and send the login link on WhatsApp? A password is made for them and shown here once, so you can share it.</p>
+                <p className="wrap-any">The renter app is off for {tenant.name}. Switch it on and send the login link on WhatsApp? A starting password is made for them, sent in the same WhatsApp message with a reminder to change it, and shown here once.</p>
                 <Button block disabled={phase === 'sending'} onClick={enableAndSend}>{phase === 'sending' ? 'Please wait' : 'Switch on and send'}</Button>
                 <Button block variant="ghost" disabled={phase === 'sending'} onClick={() => setAsk(false)}>Cancel</Button>
               </>
