@@ -364,6 +364,7 @@ module.exports = [
   { method: 'DELETE', path: `${P}/onboarding-forms/:formId`, roles: OWNER },
   { method: 'GET', path: `${P}/onboarding-forms/:formId/submissions`, roles: OWNER },
   { method: 'GET', path: `${P}/tenants/:tenantId/onboarding`, roles: OS },
+  { method: 'POST', path: `${P}/tenants/:tenantId/onboarding/confirm-unit`, roles: OS },
   { method: 'GET', path: `${P}/public/join/:slug`, roles: PUBLIC },
   { method: 'POST', path: `${P}/public/join/:slug`, roles: PUBLIC, body: () => ({ answers: { full_name: 'A Person', mobile: '9876543210' } }) },
   { method: 'GET', path: `${P}/whatsapp/status`, roles: OWNER },

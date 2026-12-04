@@ -374,14 +374,8 @@ async function submit(slug, body, meta) {
       stay.unit_id = unit.bedPublic || unit.roomPublic;
       const [[open]] = await conn.query("SELECT COUNT(*) AS c FROM `tenancy` WHERE `tenant_id` = ? AND `status` = 'active'", [tenant.id]);
       if (unit.joinTenancyId) {
-        if (Number(open.c) === 0) {
-          const [[dup]] = await conn.query('SELECT 1 AS x FROM `tenancy_occupant` WHERE `tenancy_id` = ? AND `phone` = ? LIMIT 1', [unit.joinTenancyId, clean.mobile]);
-          if (!dup) await conn.query(
-            'INSERT INTO `tenancy_occupant` (`public_id`, `owner_account_id`, `tenancy_id`, `name`, `relation`, `id_last4`, `phone`) VALUES (?, ?, ?, ?, ?, ?, ?)',
-            [newPublicId(), ownerId, unit.joinTenancyId, String(tenant.name).slice(0, 120), 'Flatmate', clean.id_number || null, clean.mobile]
-          );
-          stay.shared_unit = true;
-        }
+        // Someone already holds this whole unit. The person waits in the host's queue (pending_stay) until the host confirms: nothing is added to the flat here.
+        stay.shared_unit = true;
       } else if (created && clean.move_in_date && Number(open.c) === 0) {
         tenancyInternal = { unit, start: clean.move_in_date };
       }
@@ -432,10 +426,39 @@ async function submit(slug, body, meta) {
   }).catch(() => {});
   await notifications.notify(ownerId, {
     category: 'onboarding', title: `${done.tenant.name} joined via your form`,
-    body: `${form.property_name}${done.stay && done.stay.unit_label ? ` · ${done.stay.unit_label}` : ''}${done.stay && done.stay.shared_unit ? ' · added to the shared unit' : outcome === 'stay_created' ? ' · stay created' : outcome === 'pending_stay' ? ' · choose the stay' : ''}`,
+    body: `${form.property_name}${done.stay && done.stay.unit_label ? ` · ${done.stay.unit_label}` : ''}${done.stay && done.stay.shared_unit ? ' · waiting for you to confirm the shared unit' : outcome === 'stay_created' ? ' · stay created' : outcome === 'pending_stay' ? ' · choose the stay' : ''}`,
     targetUrl: `/tenants/${done.tenant.public_id}`,
   });
   return { reference, property_name: form.property_name, status: 'received', locked: true };
 }
 
-module.exports = { list, get, create, update, remove, listSubmissions, reviewByTenantPublicId, reviewOf, publicForm, submit, catalogFor: catalog.catalogFor, defaultConfig: catalog.defaultConfig, linkOf };
+// The host confirms a queued person into a shared whole unit: they become one more occupant of the tenancy that holds it. Until then they only wait.
+async function confirmSharedUnit(owner, tenantPublicId, ctx) {
+  return withTransaction(async (conn) => {
+    const [[t]] = await conn.query('SELECT * FROM `tenant` WHERE `public_id` = ? AND `owner_account_id` = ? LIMIT 1 FOR UPDATE', [pathId(tenantPublicId, 'tenant'), owner]);
+    if (!t) throw notFound('tenant');
+    const [[sub]] = await conn.query('SELECT `id`, `outcome`, `submitted_payload_json` FROM `onboarding_submission` WHERE `account_id` = ? AND `tenant_id` = ? ORDER BY `id` DESC LIMIT 1 FOR UPDATE', [owner, t.id]);
+    const payload = sub ? (parse(sub.submitted_payload_json) || {}) : {};
+    const stay = payload.stay;
+    if (!sub || !stay || !stay.shared_unit || !isUuid(stay.unit_id)) throw propError(409, 'this person is not waiting for a shared unit');
+    if (sub.outcome === 'stay_created') throw propError(409, 'this person is already confirmed');
+    const [[mine]] = await conn.query("SELECT COUNT(*) AS c FROM `tenancy` WHERE `tenant_id` = ? AND `status` = 'active'", [t.id]);
+    if (Number(mine.c) > 0) throw propError(409, 'this person already has a stay');
+    const [[room]] = await conn.query('SELECT `id`, `name` FROM `room` WHERE `public_id` = ? AND `owner_account_id` = ? LIMIT 1', [stay.unit_id, owner]);
+    if (!room) throw notFound('unit');
+    const [[ty]] = await conn.query("SELECT `id`, `public_id` FROM `tenancy` WHERE `owner_account_id` = ? AND `room_id` = ? AND `bed_id` IS NULL AND `status` = 'active' ORDER BY `id` LIMIT 1 FOR UPDATE", [owner, room.id]);
+    if (!ty) throw propError(409, `nobody holds ${room.name} now, so assign it to this person as a normal stay`);
+    const [[cnt]] = await conn.query('SELECT COUNT(*) AS c FROM `tenancy_occupant` WHERE `tenancy_id` = ?', [ty.id]);
+    if (1 + Number(cnt.c) >= MAX_PEOPLE_IN_UNIT) throw propError(409, `${room.name} already has ${MAX_PEOPLE_IN_UNIT} people`);
+    const [[dup]] = await conn.query('SELECT 1 AS x FROM `tenancy_occupant` WHERE `tenancy_id` = ? AND `phone` = ? LIMIT 1', [ty.id, t.phone]);
+    if (!dup) await conn.query(
+      'INSERT INTO `tenancy_occupant` (`public_id`, `owner_account_id`, `tenancy_id`, `name`, `relation`, `id_last4`, `phone`) VALUES (?, ?, ?, ?, ?, ?, ?)',
+      [newPublicId(), owner, ty.id, String(t.name).slice(0, 120), 'Flatmate', t.id_last4 || null, t.phone || null]
+    );
+    await conn.query("UPDATE `onboarding_submission` SET `outcome` = 'stay_created', `tenancy_id` = ? WHERE `id` = ?", [ty.id, sub.id]);
+    await audit.record(ctx, { action: ACTIONS.TENANCY_UPDATE, entityType: 'tenancy', entityPublicId: ty.public_id, summary: `Confirmed ${audit.quote(t.name)} into ${audit.quote(room.name)} from the onboarding queue` }, conn);
+    return { confirmed: true, unit: room.name };
+  });
+}
+
+module.exports = { confirmSharedUnit, list, get, create, update, remove, listSubmissions, reviewByTenantPublicId, reviewOf, publicForm, submit, catalogFor: catalog.catalogFor, defaultConfig: catalog.defaultConfig, linkOf };

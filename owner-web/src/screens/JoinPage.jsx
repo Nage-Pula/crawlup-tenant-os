@@ -37,7 +37,7 @@ function UnitPicker({ page, value, onChange, label, id, describedBy }) {
         <option value="">{page.unit_words.pick}</option>
         {Object.entries(byFloor).map(([floor, list]) => (
           <optgroup key={floor} label={floor}>
-            {list.map((u) => <option key={u.room_id} value={u.room_id}>{u.mode === 'bed' ? `${u.name} (${u.beds.length} free)` : u.shared ? `${u.name} (${u.people} already in, you join them)` : u.name}</option>)}
+            {list.map((u) => <option key={u.room_id} value={u.room_id}>{u.mode === 'bed' ? `${u.name} (${u.beds.length} free)` : u.shared ? `${u.name} (${u.people} already in, your host confirms you)` : u.name}</option>)}
           </optgroup>
         ))}
       </select>

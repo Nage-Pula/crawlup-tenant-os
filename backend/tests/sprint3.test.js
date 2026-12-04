@@ -650,7 +650,12 @@ describe('public form: host earliest move-in date, and a shared flat stays open 
     assert.equal(flat.shared, true);
     for (const n of ['Second', 'Third']) must(await submit(form.slug, one(f.randomPhone(), `${n} Person`)), 201);
     assert.equal(await f.count("SELECT COUNT(*) FROM `tenancy` WHERE `owner_account_id` = ? AND `room_id` = (SELECT `id` FROM `room` WHERE `public_id` = ?) AND `status` = 'active'", [w.owner.accountId, w.apt.flatId]), 1, 'one tenancy, never three');
-    assert.equal(await f.count('SELECT COUNT(*) FROM `tenancy_occupant` WHERE `owner_account_id` = ?', [w.owner.accountId]), 2);
-    assert.equal(await f.count('SELECT COUNT(*) FROM `tenant` WHERE `owner_account_id` = ?', [w.owner.accountId]), 3, 'all three are people in Tenants');
+    assert.equal(await f.count('SELECT COUNT(*) FROM `tenancy_occupant` WHERE `owner_account_id` = ?', [w.owner.accountId]), 0, 'nobody is added to the flat before the host confirms');
+    assert.equal(await f.count('SELECT COUNT(*) FROM `tenant` WHERE `owner_account_id` = ?', [w.owner.accountId]), 3, 'all three are people in Tenants, waiting in the queue');
+    const [[q]] = await f.fx.query("SELECT te.public_id FROM `tenant` te JOIN `onboarding_submission` s ON s.tenant_id = te.id WHERE te.owner_account_id = ? AND s.outcome = 'pending_stay' ORDER BY te.id LIMIT 1", [w.owner.accountId]).then(([r]) => [r]);
+    assert.ok(q, 'a queued person');
+    must(await w.o.post(`/tenants/${q.public_id}/onboarding/confirm-unit`, {}), 200);
+    assert.equal(await f.count('SELECT COUNT(*) FROM `tenancy_occupant` WHERE `owner_account_id` = ?', [w.owner.accountId]), 1, 'confirmed: now an occupant');
+    assert.equal((await w.o.post(`/tenants/${q.public_id}/onboarding/confirm-unit`, {})).status, 409, 'confirming twice does nothing');
   });
 });

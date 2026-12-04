@@ -11,3 +11,4 @@ export const getTenantOnboarding = (tenantId) => get(`/tenants/${tenantId}/onboa
 
 export const getPublicJoin = (slug) => get(`/public/join/${encodeURIComponent(slug)}`, { auth: false });
 export const sendPublicJoin = (slug, answers) => post(`/public/join/${encodeURIComponent(slug)}`, { answers }, { auth: false });
+export const confirmSharedUnit = (tenantId) => post(`/tenants/${tenantId}/onboarding/confirm-unit`, {});

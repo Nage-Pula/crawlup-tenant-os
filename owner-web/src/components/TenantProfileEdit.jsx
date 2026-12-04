@@ -1,10 +1,10 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { looksLikeNumber, NUMBER_NAME } from '../lib/tenantName.js';
 import { useRefreshMoney } from '../state/useMoney.js';
 import { updateTenant } from '../api/rent.js';
-import { getTenantOnboarding } from '../api/onboarding.js';
+import { confirmSharedUnit, getTenantOnboarding } from '../api/onboarding.js';
 import { formatDay } from '../lib/ist.js';
 import Card from './Card.jsx';
 import Button from './Button.jsx';
@@ -86,6 +86,14 @@ export default function TenantProfileEdit({ tenant, hasStay }) {
   const review = useQuery({ queryKey: ['tenant-onboarding', tenant.public_id], queryFn: () => getTenantOnboarding(tenant.public_id), enabled: Boolean(tenant.onboarded_via_form), retry: false });
   const o = review.data ? review.data.onboarding : null;
   const stay = o && o.stay_request;
+  const qc = useQueryClient();
+  const [confirmError, setConfirmError] = useState('');
+  const confirm = useMutation({
+    mutationFn: () => confirmSharedUnit(tenant.public_id),
+    onSuccess: async () => { setConfirmError(''); await qc.invalidateQueries(); },
+    onError: (e) => setConfirmError(e.message),
+  });
+  const waiting = Boolean(stay && stay.shared_unit && o.outcome !== 'stay_created' && !hasStay && tenant.status === 'active');
   return (
     <>
       <Card title="Profile" action={<Button variant="ghost" onClick={() => setOpen(true)}><Icon name="edit" size={16} />Edit details</Button>}>
@@ -102,7 +110,14 @@ export default function TenantProfileEdit({ tenant, hasStay }) {
             <p className="muted wrap-any" style={{ margin: 0 }}>{o.form_title} · reference {o.reference} · {formatDay(o.submitted_at.slice(0, 10))}</p>
             {stay && stay.unit_label ? <p style={{ margin: 0 }} className="wrap-any">They asked for <strong>{stay.unit_label}</strong>{stay.move_in_date ? ` from ${formatDay(stay.move_in_date)}` : ''}.</p> : null}
             {o.extra && (o.extra.deposit_paid_rupees || o.extra.deposit_utr) ? <p className="muted wrap-any" style={{ margin: 0 }}>They say they paid a deposit of ₹{o.extra.deposit_paid_rupees || '?'}{o.extra.deposit_utr ? ` (UTR ${o.extra.deposit_utr})` : ''}. Check it before you record it.</p> : null}
-            {!hasStay && tenant.status === 'active' ? <Link to={`/tenancies/new?tenant=${tenant.public_id}`} className="btn"><Icon name="plus" size={18} />{stay && stay.unit_label ? 'Assign the unit' : 'Assign a unit'}</Link> : null}
+            {waiting ? (
+              <div className="stack" style={{ gap: 8 }}>
+                <p className="muted" style={{ margin: 0 }}>{stay.unit_label} already has people. This person waits in your queue until you confirm.</p>
+                {confirmError ? <div className="inline-error" role="alert">{confirmError}</div> : null}
+                <Button disabled={confirm.isPending} onClick={() => confirm.mutate()}>{confirm.isPending ? 'Confirming' : `Confirm into ${stay.unit_label}`}</Button>
+              </div>
+            ) : null}
+            {!hasStay && !waiting && tenant.status === 'active' ? <Link to={`/tenancies/new?tenant=${tenant.public_id}`} className="btn"><Icon name="plus" size={18} />{stay && stay.unit_label ? 'Assign the unit' : 'Assign a unit'}</Link> : null}
           </div>
         </Card>
       ) : null}

@@ -33,13 +33,15 @@ host.get('/onboarding-forms/:formId/submissions',     ownerOnly, wrap((req) => s
 // How one tenant came in (form, reference, the stay they asked for). Read on the /tenants review.
 host.get('/tenants/:tenantId/onboarding',             [requireAuth, requireRole('owner', 'staff')], wrap((req) => svc.reviewByTenantPublicId(req.context.ownerAccountId, req.params.tenantId)));
 
+host.post('/tenants/:tenantId/onboarding/confirm-unit', [requireAuth, requireRole('owner', 'staff')], wrap((req, ctx) => svc.confirmSharedUnit(req.context.ownerAccountId, req.params.tenantId, ctx)));
+
 // Public side: no login, no cookies, never cached or indexed. The same 404 for an unknown, switched off or badly shaped link.
 function limiter(limit, windowMs, keyOf) {
   return rateLimit({ windowMs, limit, standardHeaders: false, legacyHeaders: false, validate: false, keyGenerator: keyOf, handler: (req, res) => res.status(429).json({ error: 'too many requests, please try again later' }) });
 }
 
 function createJoinRouter(limits = {}) {
-  const l = { viewMax: 120, submitMax: 20, windowMs: 60 * 60 * 1000, ...limits };
+  const l = { viewMax: 600, submitMax: 100, windowMs: 60 * 60 * 1000, ...limits };
   const router = express.Router();
   router.use((req, res, next) => { res.set({ 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer', 'X-Robots-Tag': 'noindex, nofollow' }); next(); });
   const ip = (req) => req.ip || 'unknown';
