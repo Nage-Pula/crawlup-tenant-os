@@ -527,7 +527,7 @@ function AccountDetail() {
             {properties.length === 0 ? <p className="muted">No property added yet.</p> : <ul className="plat-audit">{properties.map((p) => <li key={p.public_id}><strong className="wrap-any">{p.name}</strong><span className="muted">{[p.type, p.city, p.status].filter(Boolean).join(', ')}</span></li>)}</ul>}
           </Card>
           <Card title="People">
-            <ul className="plat-audit">{users.map((u) => <li key={u.public_id}><strong className="wrap-any">{u.name}</strong><span className="muted">{[u.role, u.status, u.phone_masked, u.authenticator_confirmed ? 'authenticator on' : 'no authenticator', u.google_linked ? 'Google linked' : 'no Google', u.signup_pending ? 'sign up not finished' : null].filter(Boolean).join(', ')}</span></li>)}</ul>
+            <ul className="plat-audit">{users.map((u) => <li key={u.public_id}><strong className="wrap-any">{u.name}</strong><span className="muted">{[u.role, u.status, u.phone_masked, u.authenticator_confirmed ? 'authenticator on' : 'no authenticator', u.signup_pending ? 'sign up not finished' : null].filter(Boolean).join(', ')}</span></li>)}</ul>
           </Card>
         </div>
       </div>
