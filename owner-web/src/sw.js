@@ -26,8 +26,9 @@ registerRoute(({ url }) => url.pathname.includes('/api/'), new NetworkOnly(), 'D
 
 // Page navigations get the app shell. Paths with a file extension (manifest, icons, downloads) are left alone.
 registerRoute(new NavigationRoute(createHandlerBoundToURL('index.html'), {
-  // /login-tenant is the renter app (nginx serves it), so the owner shell must never answer it.
-  denylist: [/\/api\//, /\.[a-z0-9]+$/i, /^\/login-tenant\/?$/],
+  // /login-tenant and everything under /my/ is the renter app (nginx serves it), so the owner shell must never answer them. Without the /my/ rule an
+  // owner worker already installed in the browser answered /my/home with the owner shell, which showed the owner 404 page.
+  denylist: [/\/api\//, /\.[a-z0-9]+$/i, /^\/login-tenant\/?$/, /^\/my(\/|$)/],
 }));
 
 setCatchHandler(async ({ request }) => {
