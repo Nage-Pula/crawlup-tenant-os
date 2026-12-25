@@ -11,7 +11,7 @@ function isSecretKey(key) {
   // Dotted telemetry keys such as http.response.status_code are kept by their last part.
   if (KEEP.has(k) || KEEP.has(k.split('.').pop())) return false;
   const words = k.split(/[^a-z0-9]+/).filter(Boolean);
-  return SECRET_WORDS.some((w) => (w.includes('_') ? k.includes(w) : words.includes(w) || k.includes(w) && w.length > 4));
+  return SECRET_WORDS.some((w) => (w.includes('_') ? k.replace(/-/g, '_').includes(w) : words.includes(w) || k.includes(w) && w.length > 4));
 }
 
 function scrubString(s) {

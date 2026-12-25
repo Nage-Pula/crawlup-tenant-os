@@ -78,3 +78,5 @@
 .pay-row-wrap { display: flex; flex-direction: column; align-items: flex-start; border-bottom: 1px solid var(--line, #e5e7eb); }
 .pay-row-wrap .pay-row { width: 100%; border-bottom: 0; }
 .del-impact { margin: 0; padding-left: 20px; display: grid; gap: 4px; }
+.wh-code { margin: 0; padding: 12px; border-radius: 12px; background: #0f2547; color: #eef4ff; font: 12px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; max-width: 100%; overflow-x: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
+.wh-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; }

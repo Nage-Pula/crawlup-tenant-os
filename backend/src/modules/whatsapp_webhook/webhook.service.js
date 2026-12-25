@@ -10,6 +10,8 @@ const bot = require('../whatsapp_bot/bot.service');
 const access = require('../tenantapp/access.service');
 const payRequest = require('../tenantapp/payRequest.service');
 const reminderSchedule = require('../tenancy/reminderSchedule.service');
+const bspLog = require('../whatsapp_bsp/log.service');
+const bspAccounts = require('../whatsapp_bsp/accounts.service');
 
 const STATUSES = ['sent', 'delivered', 'read', 'failed', 'deleted', 'warning'];
 
@@ -93,8 +95,17 @@ function processPayload(body) {
       for (const change of (entry && Array.isArray(entry.changes) ? entry.changes : [])) {
         const value = change && change.value;
         if (!value || typeof value !== 'object') continue;
-        for (const s of (Array.isArray(value.statuses) ? value.statuses : [])) if (s && typeof s === 'object') logStatus(s);
-        for (const m of (Array.isArray(value.messages) ? value.messages : [])) { logInbound(m); work.push(noteInbound(m).then(() => reminderSchedule.noteTenantReply(m)).then(() => access.handleLoginDetailsTap(m)).then((handled) => (handled ? true : payRequest.handlePayTap(m))).then((handled) => (handled ? undefined : bot.handleInbound(m)))); }
+        for (const s of (Array.isArray(value.statuses) ? value.statuses : [])) {
+          if (!s || typeof s !== 'object') continue;
+          logStatus(s);
+          work.push(bspLog.applyStatus(s).catch((err) => console.warn(`whatsapp status update failed code=${err && err.code}`)));
+        }
+        const messages = Array.isArray(value.messages) ? value.messages : [];
+        if (messages.length === 0) continue;
+        const phoneNumberId = value.metadata && value.metadata.phone_number_id;
+        // What arrives on a client's own number is theirs: the CrawlUP tenant bot and the 24 hour window table never see it.
+        const theirs = bspAccounts.isClientNumber(phoneNumberId).catch(() => false);
+        for (const m of messages) { logInbound(m); work.push(theirs.then((client) => (client ? undefined : noteInbound(m).then(() => reminderSchedule.noteTenantReply(m)).then(() => access.handleLoginDetailsTap(m)).then((handled) => (handled ? true : payRequest.handlePayTap(m))).then((handled) => (handled ? undefined : bot.handleInbound(m)))))); }
       }
     }
   } catch (err) {

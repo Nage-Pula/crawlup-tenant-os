@@ -21,13 +21,16 @@ import Icon from '../components/Icon.jsx';
 import EmptyState from '../components/EmptyState.jsx';
 import ErrorState from '../components/ErrorState.jsx';
 import { ScreenSkeleton } from '../components/Spinner.jsx';
+import NumbersTab from '../components/WhatsAppNumbers.jsx';
+import DevelopersTab from '../components/WhatsAppDevelopers.jsx';
+import ReportsTab from '../components/WhatsAppReports.jsx';
 
 // The WhatsApp hub (owner only): reusable templates, a targeted send with a live cost preview, and the host's own rows in the tenant bot menu.
 const VARS = [
   { key: 'tenant_name', label: 'Tenant name' }, { key: 'room_number', label: 'Room' }, { key: 'property_name', label: 'Property' },
   { key: 'due_amount', label: 'Amount due' }, { key: 'upi_id', label: 'UPI id' },
 ];
-const TABS = [{ key: 'templates', label: 'Templates' }, { key: 'send', label: 'Send' }, { key: 'bot', label: 'Bot menu' }];
+const TABS = [{ key: 'templates', label: 'Templates' }, { key: 'send', label: 'Send' }, { key: 'bot', label: 'Bot menu' }, { key: 'numbers', label: 'Numbers' }, { key: 'api', label: 'API keys' }, { key: 'reports', label: 'Delivery reports' }];
 const rupees = (paise) => `₹${(paise / 100).toFixed(2)}`;
 
 function useDebounced(value, ms = 400) {
@@ -389,7 +392,12 @@ export default function WhatsAppHub() {
         <ChipRow role="tablist" aria-label="WhatsApp sections">
           {TABS.map((t) => <Chip key={t.key} active={tab === t.key} onClick={() => setParams({ tab: t.key }, { replace: true })}>{t.label}</Chip>)}
         </ChipRow>
-        {tab === 'templates' ? <TemplatesTab status={status.data} /> : tab === 'send' ? <SendTab status={status.data} /> : <BotTab />}
+        {tab === 'templates' ? <TemplatesTab status={status.data} /> : null}
+        {tab === 'send' ? <SendTab status={status.data} /> : null}
+        {tab === 'bot' ? <BotTab /> : null}
+        {tab === 'numbers' ? <NumbersTab /> : null}
+        {tab === 'api' ? <DevelopersTab /> : null}
+        {tab === 'reports' ? <ReportsTab /> : null}
       </div>
     </AppShell>
   );

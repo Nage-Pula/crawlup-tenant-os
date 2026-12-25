@@ -159,7 +159,12 @@ describe('ids in paths, bodies and queries', () => {
     const category = must(await oa.get('/expense-categories'), 200).body.categories[0].public_id;
     const recurringBill = must(await oa.post('/recurring-bills', { property_id: a.pg.propertyId, category_id: category, label: 'Meter 1' })).body.recurring_bill.public_id;
     const expense = must(await oa.post('/expenses', { property_id: a.pg.propertyId, category_id: category, month: '2026-03', amount_paise: 5000 })).body.expense.public_id;
+    // A connected number needs Meta to create through the API, so it goes in directly.
+    const connectionId = randomUUID();
+    await f.fx.query("INSERT INTO `whatsapp_connected_account` (`public_id`, `account_id`, `business_name`, `waba_id`, `phone_number_id`, `status`) VALUES (?, ?, 'Reg', '100000', ?, 'pending')", [connectionId, a.owner.accountId, String(Date.now())]);
+    const keyId = must(await oa.post('/whatsapp/api-keys', { label: 'Reg key' })).body.key.public_id;
     ids = {
+      connectionId, keyId,
       chargeHeadId: chargeHead, categoryId: category, recurringBillId: recurringBill, expenseId: expense,
       formId, templateId, itemId, vacancyId: vacancy, utilityAccountId: meterAccount, govtAccountId: govt, utilityBillId: utilityBill,
       submissionId: sub.public_id, staffId: a.staff.userPublicId, recurringChargeId: recurring,

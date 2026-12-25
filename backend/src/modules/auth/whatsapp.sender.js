@@ -8,6 +8,11 @@ const config = require('../../config/env');
 const { WHATSAPP } = config;
 const { logSystemEvent } = require('../syslog/systemLog.service');
 const templates = require('../message_templates/registry');
+const { viaOwnNumber } = require('../whatsapp_bsp/appRoute');
+
+// Tenant facing hooks without a quick reply button: these may leave from the host's own connected number.
+const OWN_NUMBER_HOOKS = new Set(['rent_reminder', 'receipt_confirmation', 'login_link', 'rent_due', 'utility_bill']);
+const ownerOf = (ctx) => (ctx && ((ctx.context && ctx.context.ownerAccountId) || ctx.ownerAccountId)) || null;
 
 // Meta error codes that mean "this number cannot receive it": 131026 not on WhatsApp or undeliverable, 131030 not on the allowed list (test mode),
 // 131021 sender and recipient are the same number.
@@ -104,12 +109,15 @@ const bodyTemplate = (phoneE164, name, values, lang = WHATSAPP.templateLang, url
 function sendHook(code, hookKey, phoneE164, named, ctx, { urlSuffix = null, payload = null } = {}) {
   const p = templates.pick(hookKey);
   if (!p.name) return Promise.resolve({ sent: false, skipped: 'no_template' });
-  return sendUtility(code, p.name, phoneE164, p.order.map((k) => (named[k] !== undefined ? named[k] : '')), ctx, urlSuffix, payload, p.lang);
+  const owner = OWN_NUMBER_HOOKS.has(hookKey) && !payload ? ownerOf(ctx) : null;
+  return sendUtility(code, p.name, phoneE164, p.order.map((k) => (named[k] !== undefined ? named[k] : '')), ctx, urlSuffix, payload, p.lang, owner);
 }
 
 // Utility templates never throw: a Meta failure is logged to system_event_log (source 'whatsapp') and { sent: false } comes back,
 // so the host's request carries on. ctx is the Express req or { ownerAccountId }.
-async function sendUtility(code, templateName, phoneE164, values, ctx, urlSuffix = null, quickReplyPayload = null, lang = undefined) {
+async function sendUtility(code, templateName, phoneE164, values, ctx, urlSuffix = null, quickReplyPayload = null, lang = undefined, owner = null) {
+  const own = await viaOwnNumber(owner, bodyTemplate(phoneE164, templateName, values, lang || undefined, urlSuffix, quickReplyPayload));
+  if (own) return own === true ? { sent: true } : { sent: false, error: true };
   if (!WHATSAPP.accessToken || !WHATSAPP.phoneNumberId) return { sent: false, skipped: 'not_configured' };
   try {
     await postPayload(bodyTemplate(phoneE164, templateName, values, lang || undefined, urlSuffix, quickReplyPayload));
@@ -164,6 +172,8 @@ function sendPayRequestTemplate(phoneE164, d, ctx) {
 
 // A host's own template (WhatsApp hub). values go in the order the template's {{1}}, {{2}} ... expect; lang is the language it was approved in.
 async function sendCustomTemplate(phoneE164, d, ctx) {
+  const own = await viaOwnNumber(ownerOf(ctx), bodyTemplate(phoneE164, d.name, d.values, d.lang || WHATSAPP.templateLang));
+  if (own) return own === true ? { sent: true } : { sent: false, error: true };
   if (!WHATSAPP.accessToken || !WHATSAPP.phoneNumberId) return { sent: false, skipped: 'not_configured' };
   try {
     await postPayload(bodyTemplate(phoneE164, d.name, d.values, d.lang || WHATSAPP.templateLang));

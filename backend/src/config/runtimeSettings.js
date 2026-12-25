@@ -41,6 +41,9 @@ const DEFS = [
   { key: 'WHATSAPP_VERIFY_TOKEN', category: 'whatsapp', secret: true, type: 'text', max: 200, envAlias: 'WHATSAPP_WEBHOOK_VERIFY_TOKEN', description: 'Webhook verify token: any random string you choose. Enter the same value as "Verify token" in the Meta dashboard (WhatsApp, Configuration, Webhook).' },
   { key: 'WHATSAPP_APP_SECRET', category: 'whatsapp', secret: true, type: 'text', max: 200, description: 'Meta app secret (App settings, Basic, App secret). Used to verify the signature of webhook calls. Empty: signatures are not checked.' },
 
+  { key: 'META_APP_ID', category: 'whatsapp', type: 'name', description: 'Meta app id used by Embedded Signup (WhatsApp gateway). Needs WHATSAPP_APP_SECRET of the same app.' },
+  { key: 'META_CONFIG_ID', category: 'whatsapp', type: 'name', description: 'Configuration id of Facebook Login for Business (WhatsApp Embedded Signup). Empty: hosts connect their number by hand.' },
+  { key: 'WHATSAPP_BSP_PLATFORM_FALLBACK', category: 'whatsapp', type: 'bool', def: 'false', description: 'On: an API caller with no number of their own may send their own approved templates from the platform number. Leave off unless you accept their messages under your number and bill.' },
   { key: 'GOOGLE_CLIENT_ID', category: 'auth', type: 'text', max: 200, description: 'Google OAuth client id (Google Cloud Console, Credentials, OAuth client ID, Web application). A client id is public by design. Empty: the Google button is hidden.' },
   { key: 'GOOGLE_CLIENT_SECRET', category: 'auth', secret: true, type: 'text', max: 200, description: 'Google OAuth client secret. Stored for a server side code flow; the sign in button (ID token flow) does not need it.' },
 

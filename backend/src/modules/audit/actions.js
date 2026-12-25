@@ -125,6 +125,8 @@ const ACTIONS = Object.freeze({
   WHATSAPP_TEMPLATE:       'whatsapp.template',
   WHATSAPP_BROADCAST:      'whatsapp.broadcast',
   WHATSAPP_BOT_ITEM:       'whatsapp.bot_item',
+  WHATSAPP_NUMBER:         'whatsapp.number',
+  WHATSAPP_API_KEY:        'whatsapp.api_key',
   // Record deletion (owner only): a mistaken payment, charge, bill, tenant, tenancy, ticket, or a unit or property with what is inside it. Money rows are written strictly, in the same transaction.
   PAYMENT_DELETED:          'payment.deleted_by_owner',
   PAYMENT_SUBMISSION_DELETED: 'payment_submission.deleted_by_owner',

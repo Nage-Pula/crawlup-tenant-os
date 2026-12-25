@@ -11,6 +11,9 @@ const { isUuid } = require('../utils/ids');
 const ID_KEY = /^(id|.+_id|.+Id)$/;
 const ALLOWED_LITERALS = { property_id: new Set(['all']) };
 
+// Ids that belong to Meta, not to our database. They are strings, so a numeric database id under the same name still fails.
+const META_VALUES = { message_id: /^wamid\./, waba_id: /^\d{5,32}$/, phone_number_id: /^\d{5,32}$/, app_id: /^\d{5,32}$/, config_id: /^\d{5,32}$/ };
+
 function enabled(isProduction) {
   if (isProduction) return false;
   return process.env.NODE_ENV === 'test' || process.env.RESPONSE_ID_GUARD === 'true';
@@ -27,7 +30,7 @@ function findLeak(value, path, depth) {
   }
   for (const [key, v] of Object.entries(value)) {
     if (ID_KEY.test(key) && v !== null && v !== undefined && typeof v !== 'object') {
-      const literal = ALLOWED_LITERALS[key] && ALLOWED_LITERALS[key].has(v);
+      const literal = (ALLOWED_LITERALS[key] && ALLOWED_LITERALS[key].has(v)) || (META_VALUES[key] && typeof v === 'string' && META_VALUES[key].test(v));
       if (!literal && !isUuid(v)) return `${path}.${key}`;
     }
     const leak = findLeak(v, `${path}.${key}`, depth + 1);

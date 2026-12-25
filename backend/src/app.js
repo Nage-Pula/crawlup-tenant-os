@@ -32,6 +32,7 @@ const purgeRouter      = require('./modules/purge/purge.routes');
 const { createPublicRouter } = require('./modules/payments_p1/public.routes');
 const { host: onboardingHostRouter, createJoinRouter } = require('./modules/onboarding/onboarding.routes');
 const { host: whatsappHubRouter } = require('./modules/whatsapp_hub/hub.routes');
+const { host: whatsappBspRouter, gateway: bspGatewayRouter } = require('./modules/whatsapp_bsp/bsp.routes');
 const { maintenance } = require('./middleware/maintenance');
 const { requestId }    = require('./middleware/requestId');
 const { requestLog }   = require('./observability/logger');
@@ -103,6 +104,9 @@ app.get('/health/db', async (req, res) => {
 // WhatsApp webhook: public, raw body for the HMAC check, its own generous limiter, outside the app limiter and the maintenance gate.
 app.use('/api/v1/whatsapp/webhook', makeLimiter(1200, 60 * 1000), express.raw({ type: () => true, limit: '1mb' }), whatsappWebhookRouter);
 
+// The developer API of the WhatsApp gateway: signed with an API key, its own limiters (inside the router), so it sits outside the app limiter.
+app.use('/api/v1/bsp', (_req, res, next) => { res.set('Cache-Control', 'no-store'); next(); }, maintenance, express.json({ limit: '64kb' }), responseIdGuard(IS_PRODUCTION), bspGatewayRouter);
+
 app.use('/api', apiLimiter);
 // Nothing under /api may be kept by a browser or a proxy: a cached answer replays its old X-Refreshed-Token header on a 304 and signs the
 // person out. A route that needs another value (a file download) sets its own Cache-Control later and wins.
@@ -136,6 +140,7 @@ app.use('/api/v1',         roomBusHostRouter);
 app.use('/api/v1',         notificationsRouter);
 app.use('/api/v1',         onboardingHostRouter);
 app.use('/api/v1',         whatsappHubRouter);
+app.use('/api/v1',         whatsappBspRouter);
 app.use('/api/v1',         searchRouter);
 app.use('/api/v1',         purgeRouter);
 app.use('/api/v1',         tenancyRouter);
